@@ -1,60 +1,226 @@
-import { Tokens } from "tokens.slint";
+import { Colors, Fonts, Look, Motion, Sizes } from "tokens.slint";
+import { Icons } from "icons.slint";
+import { Account, Menus, Music, Pages, Pictures, Toast } from "state.slint";
+import { Button } from "pieces/buttons.slint";
+import { Dialog, PageMessage, ToastView } from "pieces/messages.slint";
+import { Piece } from "pieces/tokens.slint";
+import { Backdrop } from "frame/backdrop.slint";
+import { MenuLayer } from "frame/menus.slint";
+import { PlayerBar } from "frame/player-bar.slint";
+import { SidePanel } from "frame/side-panel.slint";
+import { Sidebar } from "frame/sidebar.slint";
+import { Frame } from "frame/tokens.slint";
+import { WelcomeScreen } from "frame/welcome.slint";
+import { WindowControls } from "frame/window-controls.slint";
+import { Appearance } from "pages/appearance.slint";
+import { Home } from "pages/home.slint";
+import { PageBody, PageTitle } from "pages/page.slint";
+import { Search } from "pages/search.slint";
 import { SignIn } from "sign-in.slint";
-import { Playing, Row, TestScreen } from "test-screen.slint";
-import { WindowControls } from "window-controls.slint";
 
-export { SignIn }
+export { Account, Icons, Look, Menus, Music, Pages, Pictures, SignIn, Toast }
+
+component SupportDialog inherits Dialog {
+    title: "Support Ciel";
+    text: "Support Ciel, visit the website, or join the Discord Server.";
+    no: "Close";
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: Piece.dialog-button-gap;
+        for link in [
+            { label: "Donate", address: "https://ko-fi.com/diimhaze" },
+            { label: "Discord Server", address: "https://discord.gg/SErc8vKExE" },
+            { label: "Website", address: "https://ciel.party" },
+        ]: Button {
+            label: link.label;
+            clicked => {
+                Platform.open-url(link.address);
+                root.cancelled();
+            }
+        }
+    }
+}
 
 export component App inherits Window {
-    // The page on screen, as today's addresses name it, such as /album/MPREb_123.
-    in property <string> page: "/";
+    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance";
+    property <bool> busy: !Look.welcomed || Pages.dialog != "";
+    property <float> asking: Pages.dialog != "" ? 1 : 0;
+    // Go up to ask the open page for something.
+    property <int> asked-top;
+    property <int> asked-search;
+    property <int> presses: Pages.presses;
+    property <string> page: Pages.page;
+    animate asking { duration: Motion.dialog; easing: Motion.settle; }
 
-    in property notice <=> test.notice;
-    in property results <=> test.results;
-    in property queue <=> test.queue;
-    in property now <=> test.now;
-    in property channels <=> test.channels;
-    in property channel <=> test.channel;
-    callback search <=> test.search;
-    callback play-result <=> test.play-result;
-    callback queue-result <=> test.queue-result;
-    callback jump <=> test.jump;
-    callback remove <=> test.remove;
-    callback back <=> test.back;
-    callback play-pause <=> test.play-pause;
-    callback next <=> test.next;
-    callback seek <=> test.seek;
-    callback set-volume <=> test.set-volume;
-    callback mute <=> test.mute;
-    callback shuffle <=> test.shuffle;
-    callback repeat <=> test.repeat;
-    callback autoplay <=> test.autoplay;
-    callback set-crossfade <=> test.set-crossfade;
-    callback radio <=> test.radio;
-    callback like <=> test.like;
-    callback sign-in <=> test.sign-in;
-    callback sign-out <=> test.sign-out;
-    callback choose-channel <=> test.choose-channel;
+    function to-search() {
+        // The page takes the cursor by itself when it opens.
+        if Pages.page == "/search" { root.asked-search += 1; } else { Pages.open("/search"); }
+    }
+
+    // Today's shortcuts. Typing, menus and dialogs get their keys first.
+    function shortcut(event: KeyEvent) -> EventResult {
+        if root.busy || event.modifiers.alt { return reject; }
+        if event.modifiers.control && event.text.to-lowercase() == "f" {
+            root.to-search();
+            return accept;
+        }
+        if Pages.typing { return reject; }
+        if event.text == Key.UpArrow || event.text == Key.DownArrow {
+            if event.modifiers.shift { return reject; }
+            Music.nudge(event.text == Key.UpArrow ? 0.05 : -0.05);
+            bar.reveal-volume();
+            return accept;
+        }
+        if event.modifiers.control {
+            if event.text == Key.RightArrow {
+                Music.next();
+                return accept;
+            }
+            if event.text == Key.LeftArrow {
+                Music.back();
+                return accept;
+            }
+            return reject;
+        }
+        if event.text == "/" {
+            root.to-search();
+            return accept;
+        }
+        if event.text == Key.Escape {
+            bar.panel = "";
+            return accept;
+        }
+        if event.modifiers.shift { return reject; }
+        if event.text == " " {
+            Music.play-pause();
+            return accept;
+        }
+        if event.text.to-lowercase() == "m" {
+            Music.mute();
+            bar.reveal-volume();
+            return accept;
+        }
+        if event.text.to-lowercase() == "l" {
+            bar.panel = bar.panel == "lyrics" ? "" : "lyrics";
+            return accept;
+        }
+        reject
+    }
 
     title: "Ciel";
     icon: @image-url("../assets/icon.png");
-    background: Tokens.page;
+    background: Colors.page;
+    default-font-family: Fonts.family;
     no-frame: true;
-    resize-border-width: Tokens.window-edge;
-    preferred-width: Tokens.window-width;
-    preferred-height: Tokens.window-height;
-    min-width: Tokens.window-min-width;
-    min-height: Tokens.window-min-height;
+    resize-border-width: Sizes.window-edge;
+    preferred-width: Sizes.window-width;
+    preferred-height: Sizes.window-height;
+    min-width: Sizes.window-min-width;
+    min-height: Sizes.window-min-height;
+    forward-focus: keys;
+    init => { Sizes.window-now = root.width; }
+    changed presses => { if Pages.dialog == "" && Menus.open == "" { keys.focus(); } }
+    // Search takes the keyboard by itself, and can’t say so when it goes.
+    changed page => {
+        if root.page != "/search" {
+            Pages.typing = false;
+            keys.focus();
+        }
+    }
+    changed width => { Sizes.window-now = root.width; }
 
-    test := TestScreen {
+    keys := FocusScope {
         width: 100%;
         height: 100%;
-        page: root.page;
+        key-pressed(event) => { root.shortcut(event) }
+
+        Rectangle {
+            background: Colors.page;
+            animate background { duration: Motion.theme; }
+
+            if Look.live-background: Backdrop { }
+
+            content := Rectangle {
+                x: side.width;
+                width: root.width - self.x;
+
+                if Pages.page == "/": Home {
+                    property <int> asked: root.asked-top;
+                    changed asked => { self.to-top(); }
+                }
+
+                if Pages.page == "/search": Search {
+                    property <int> asked: root.asked-search;
+                    changed asked => { self.focus-field(); }
+                }
+
+                if Pages.page == "/settings/appearance": Appearance { }
+
+                if !root.known-page: PageBody {
+                    PageTitle {
+                        title: Pages.page == "/explore" ? "Explore" : Pages.page == "/radio" ? "Radio" : Pages.page == "/library" ? "Library" : "";
+                        back: Pages.can-go-back;
+                    }
+
+                    PageMessage {
+                        title: "This page comes next";
+                        text: "Phase 4 brings it over from today’s Ciel.";
+                        button: "Go Home";
+                        pressed => { Pages.open("/"); }
+                    }
+                }
+            }
+
+            side := Sidebar {
+                x: 0px;
+                to-top => { root.asked-top += 1; }
+            }
+
+            panel := SidePanel {
+                x: root.width - self.width * self.openness;
+                panel: bar.panel;
+            }
+
+            bar := PlayerBar {
+                property <length> room: root.width - side.width;
+                property <bool> moves: root.width >= Frame.panel-window;
+
+                x: side.width + (self.room - self.width) / 2 - panel.openness * (self.moves ? Frame.panel / 2 : (Frame.panel + Frame.pill-bottom) / 2);
+                y: root.height - self.height - Frame.pill-bottom;
+                width: min(Frame.pill-width, self.room - Frame.pill-margin - (self.moves ? 0px : panel.openness * (Frame.panel + Frame.pill-bottom)));
+            }
+
+            ToastView {
+                x: side.width + (root.width - side.width - self.width) / 2;
+                y: root.height - self.height - Piece.toast-bottom;
+            }
+        }
+
+        MenuLayer {
+            closed => { keys.focus(); }
+        }
+
+        if Pages.dialog == "support": SupportDialog {
+            opacity: root.asking;
+            cancelled => {
+                Pages.dialog = "";
+                keys.focus();
+            }
+        }
+
+        if !Look.welcomed: WelcomeScreen {
+            entered => {
+                Look.welcomed = true;
+                Look.save();
+                keys.focus();
+            }
+        }
     }
 
     WindowMoveArea {
         y: 0px;
-        height: Tokens.drag-height;
+        height: Sizes.drag-height;
     }
 
     WindowControls {

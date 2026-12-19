@@ -3,7 +3,7 @@
 The new Ciel desktop app: same look, same features, same data, without a browser inside.
 Today's app lives in [Ciel-Desktop](https://github.com/diimhaze/Ciel-Desktop) and stays there untouched.
 
-**Where it stands:** Phase 2 of 9, YouTube Music and the player core. A bare test screen searches, plays, seeks, skips, fades and remembers your place. Ciel's own screens start in phase 3. Songs play signed out only, so age-restricted ones do not. Still to try: signing in to a real account. Still open: updating from the real 2.0.5.
+**Where it stands:** Phase 3 of 9, the frame and shared pieces. Ciel's sidebar, player bar, Up Next panel, welcome screen, themes and shortcuts are here. Home shows YouTube Music's shelves, Search finds songs, and the other pages come in phase 4. Songs play signed out only, so age-restricted ones do not. Still to try: signing in to a real account, and updating from the real 2.0.5.
 
 | Folder | What it holds |
 | --- | --- |

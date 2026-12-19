@@ -1,0 +1,40 @@
+import { Pages } from "../state.slint";
+import { PageMessage } from "../pieces/messages.slint";
+import { ShelfSkeleton, ShelfView } from "../pieces/shelf.slint";
+import { Piece } from "../pieces/tokens.slint";
+import { PageBody, PageTitle } from "page.slint";
+import { Page } from "tokens.slint";
+
+// YouTube Music's own shelves, more of them as the page scrolls.
+export component Home inherits PageBody {
+    property <bool> near-end: Pages.home-has-more && Pages.home-problem == "" && !Pages.home-loading && root.scrolled + 2 * root.height + Page.ahead > root.whole;
+
+    changed near-end => {
+        if root.near-end { Pages.load-more-home(); }
+    }
+
+    PageTitle { title: "Home"; }
+
+    for shelf in Pages.home: holder := Rectangle {
+        height: view.height;
+
+        view := ShelfView {
+            y: 0px;
+            shelf: shelf;
+            near: holder.y + self.height > root.scrolled - Piece.ahead && holder.y < root.scrolled + root.height + Piece.ahead;
+        }
+    }
+
+    if Pages.home-loading: ShelfSkeleton { layout: Pages.home.length == 0 ? "tracks" : "square"; }
+
+    if Pages.home-loading && Pages.home.length == 0: ShelfSkeleton { }
+
+    if Pages.home-problem != "": PageMessage {
+        title: Pages.home.length == 0 ? "Couldn’t load this page" : "Couldn’t load more.";
+        text: Pages.home-problem;
+        button: "Try Again";
+        pressed => {
+            if Pages.home.length == 0 { Pages.load-home(); } else { Pages.load-more-home(); }
+        }
+    }
+}

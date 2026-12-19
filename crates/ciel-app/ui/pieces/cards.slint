@@ -1,0 +1,197 @@
+// One album, video, artist or song on a shelf.
+
+import { Colors, Fonts, Motion } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Item, Menus, Music, Pages } from "../state.slint";
+import { Label, Pressable, SongTitle } from "basics.slint";
+import { IconButton } from "buttons.slint";
+import { Artwork, PlayingBars } from "art.slint";
+import { Piece } from "tokens.slint";
+
+component MoreButton inherits IconButton {
+    in property <Item> item;
+
+    label: "More options for " + root.item.title;
+    icon: Icons.more;
+    clicked => { Menus.show-song("song", root.item, 0, self.absolute-position, self.width); }
+}
+
+// A square or wide picture with its name under it.
+export component PictureCard inherits Pressable {
+    in property <Item> item;
+    in property <bool> near;
+    in property <bool> wide;
+    property <bool> plays: root.item.kind == "song" || root.item.kind == "video";
+    property <bool> pointed: root.hovered || play.hovered || more.hovered;
+
+    height: art.height + Piece.card-text;
+    radius: Piece.art-radius;
+    label: (root.plays ? "Play " : "") + root.item.title;
+    clicked => { Pages.pick(root.item); }
+
+    art := Artwork {
+        y: 0px;
+        height: self.width * (root.wide ? 9 / 16 : 1);
+        border-radius: Piece.art-radius;
+        source: root.item.art;
+        near: root.near;
+
+        Rectangle {
+            background: Colors.art-hover;
+            opacity: root.pointed ? 1 : 0;
+            animate opacity { duration: Motion.quick; }
+        }
+    }
+
+    if root.plays && Music.now.item.id == root.item.id: PlayingBars {
+        x: Piece.play-inset;
+        y: art.height - self.height - Piece.play-inset;
+        visible: !root.pointed;
+    }
+
+    play := IconButton {
+        x: Piece.play-inset;
+        y: art.height - self.height - Piece.play-inset;
+        width: Piece.play-button;
+        height: Piece.play-button;
+        label: root.label;
+        icon: Icons.play;
+        icon-size: Piece.play-icon;
+        tint: Colors.primary;
+        hover-tint: Colors.on-color;
+        fill: Colors.thick-platter;
+        hover-fill: Colors.key-fill;
+        visible: root.plays && root.pointed;
+        reachable: false;
+        clicked => { Pages.pick(root.item); }
+    }
+
+    more := MoreButton {
+        x: root.width - self.width - Piece.more-inset;
+        y: Piece.more-inset;
+        item: root.item;
+        tint: Colors.primary;
+        hover-tint: Colors.on-color;
+        fill: Colors.thick-platter;
+        hover-fill: Colors.key-fill;
+        opacity: root.pointed || self.focused ? 1 : 0;
+        visible: root.plays;
+    }
+
+    VerticalLayout {
+        y: art.height + Piece.card-gap;
+        height: self.preferred-height;
+        spacing: Piece.card-line-gap;
+        SongTitle {
+            text: root.item.title;
+            explicit: root.item.explicit;
+            style: Fonts.card-title;
+        }
+
+        Label {
+            text: root.item.detail;
+            style: Fonts.callout;
+            color: Colors.secondary;
+        }
+    }
+}
+
+export component CircleCard inherits Pressable {
+    in property <Item> item;
+    in property <bool> near;
+
+    height: art.height + Piece.circle-text;
+    radius: Piece.art-radius;
+    label: root.item.title;
+    clicked => { Pages.pick(root.item); }
+
+    art := Artwork {
+        y: 0px;
+        height: self.width;
+        border-radius: self.width / 2;
+        source: root.item.art;
+        near: root.near;
+
+        Rectangle {
+            background: Colors.art-hover;
+            opacity: root.hovered ? 1 : 0;
+            animate opacity { duration: Motion.quick; }
+        }
+    }
+
+    Label {
+        y: art.height + Piece.card-gap;
+        width: 100%;
+        text: root.item.title;
+        horizontal-alignment: center;
+    }
+}
+
+// The cover at the start of a row, with what the row is doing over it.
+export component RowArt inherits Artwork {
+    in property <bool> current;
+    in property <bool> pointed;
+
+    width: Piece.row-art;
+    height: Piece.row-art;
+
+    if root.current: PlayingBars { }
+
+    if root.pointed && !root.current: Rectangle {
+        background: Colors.art-hover;
+        Image {
+            width: Piece.play-icon;
+            source: Icons.play;
+            colorize: Colors.on-color;
+        }
+    }
+}
+
+// A song as a short row: cover, name and artist.
+export component SongRow inherits Pressable {
+    in property <Item> item;
+    in property <bool> near;
+    property <bool> pointed: root.hovered || more.hovered;
+
+    height: Piece.row;
+    radius: Piece.row-radius;
+    label: "Play " + root.item.title;
+    clicked => { Pages.pick(root.item); }
+
+    HorizontalLayout {
+        spacing: Piece.shelf-row-gap;
+        VerticalLayout {
+            alignment: center;
+            RowArt {
+                source: root.item.art;
+                near: root.near;
+                current: Music.now.item.id == root.item.id;
+                pointed: root.pointed;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            SongTitle {
+                text: root.item.title;
+                explicit: root.item.explicit;
+            }
+
+            Label {
+                text: root.item.detail;
+                style: Fonts.callout;
+                color: Colors.secondary;
+            }
+        }
+
+        Rectangle { width: Piece.icon-button; }
+    }
+
+    more := MoreButton {
+        x: root.width - self.width;
+        item: root.item;
+        tint: Colors.key;
+        hover-tint: Colors.key;
+        opacity: root.pointed || self.focused ? 1 : 0;
+    }
+}

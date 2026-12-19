@@ -1,0 +1,208 @@
+// What the screens show and what their buttons ask for. The Rust side fills these in.
+
+
+// Anything a shelf, a list or the queue can hold.
+export struct Item {
+    // "song" and "video" play; the rest open a page.
+    kind: string,
+    id: string,
+    title: string,
+    detail: string,
+    album: string,
+    duration: string,
+    art: string,
+    explicit: bool,
+}
+
+export struct Shelf {
+    title: string,
+    strapline: string,
+    // "tracks", "square", "video" or "circle".
+    layout: string,
+    items: [Item],
+    // The page its title leads to, if any.
+    link: string,
+}
+
+export struct QueueRow {
+    item: Item,
+    place: int,
+    // Where AutoPlay's own songs begin; `item` is empty.
+    heading: bool,
+}
+
+export struct Now {
+    item: Item,
+    playing: bool,
+    loading: bool,
+    position: int,
+    duration: int,
+    volume: float,
+    muted: bool,
+    shuffle: bool,
+    // "off", "all" or "one".
+    repeat: string,
+    autoplay: bool,
+    crossfade: int,
+    problem: string,
+}
+
+export global Music {
+    in property <Now> now;
+    in property <[QueueRow]> queue;
+    in property <string> playing-from;
+    in property <bool> can-clear;
+    in property <bool> liked;
+    out property <bool> has-song: root.now.item.id != "";
+    out property <float> level: root.now.muted ? 0 : root.now.volume;
+
+    callback play-pause;
+    callback next;
+    callback back;
+    callback seek(float);
+    callback set-volume(float);
+    callback mute;
+    callback shuffle;
+    callback repeat;
+    callback autoplay;
+    callback set-crossfade(int);
+    callback like;
+    callback jump(int);
+    callback play-next-again(int);
+    callback remove(int);
+    callback move(int, int);
+    callback clear;
+
+    // Songs on a page, by their id.
+    callback play(string);
+    callback play-list(int);
+    callback play-next(string);
+    callback add(string);
+    callback start-radio(string);
+
+    public function nudge(by: float) {
+        root.set-volume(clamp(root.now.volume + by, 0, 1));
+    }
+
+    public pure function clock(seconds: int) -> string {
+        return floor(seconds / 60) + ":" + (mod(seconds, 60) < 10 ? "0" : "") + mod(seconds, 60);
+    }
+}
+
+export global Pages {
+    // Counts presses on buttons. Each one hands the keyboard back to the window, since
+    // the button may be gone a moment later and would take every shortcut with it.
+    in-out property <int> presses;
+    // The page on screen, as today's addresses name it, such as /album/MPREb_123.
+    in property <string> page: "/";
+    in property <bool> can-go-back;
+    callback open(string);
+    callback back;
+
+    in property <[Shelf]> home;
+    in property <bool> home-loading;
+    in property <string> home-problem;
+    in property <bool> home-has-more;
+    callback load-home;
+    callback load-more-home;
+
+    in-out property <string> query;
+    in property <[Item]> found;
+    in property <bool> searching;
+    in property <bool> searched;
+    in property <string> search-problem;
+    callback search(string);
+
+    // Any of these being set stops the shortcuts that would type or act behind it.
+    in-out property <bool> typing;
+    in-out property <string> dialog;
+
+    public function pick(item: Item) {
+        if item.kind == "song" || item.kind == "video" {
+            Music.play(item.id);
+        } else {
+            root.open("/" + item.kind + "/" + item.id);
+        }
+    }
+}
+
+export struct MenuRow {
+    id: string,
+    text: string,
+    // "" for a choice, or "line", "heading" or "hidden".
+    kind: string,
+    icon: image,
+    picture: string,
+    checked: bool,
+    trailing: string,
+    danger: bool,
+    disabled: bool,
+}
+
+export global Account {
+    in property <bool> signed-in;
+    in property <string> name;
+    in property <string> picture;
+    // The channels to choose from, under their account's address.
+    in property <[MenuRow]> menu;
+    callback picked(string);
+}
+
+// The one menu that can be open, and what it belongs to.
+export global Menus {
+    in-out property <string> open;
+    out property <Item> item;
+    out property <int> place;
+    out property <length> x;
+    out property <length> y;
+    out property <length> anchor-width;
+    out property <length> anchor-height;
+    out property <bool> above;
+
+    public function show(menu: string, corner: Point, width: length, height: length, above: bool) {
+        root.x = corner.x;
+        root.y = corner.y;
+        root.anchor-width = width;
+        root.anchor-height = height;
+        root.above = above;
+        root.open = menu;
+    }
+
+    public function show-song(menu: string, item: Item, place: int, corner: Point, size: length) {
+        root.item = item;
+        root.place = place;
+        root.show(menu, corner, size, size, false);
+    }
+}
+
+// A short message at the bottom of the window.
+export global Toast {
+    out property <string> text;
+    out property <string> link;
+    out property <bool> shown;
+    // Goes up with every message, so the same one twice stays its full time.
+    out property <int> count;
+
+    public function say(text: string) {
+        root.offer(text, "");
+    }
+
+    // With a button that opens the link.
+    public function offer(text: string, link: string) {
+        root.text = text;
+        root.link = link;
+        root.count += 1;
+        root.shown = true;
+    }
+
+    public function hide() {
+        root.shown = false;
+    }
+}
+
+// Covers and other pictures from the internet. Asking for one starts loading it, and
+// `loaded` goes up when any arrives, so everything on screen asks again.
+export global Pictures {
+    in property <int> loaded;
+    pure callback find(string, length, int) -> image;
+}

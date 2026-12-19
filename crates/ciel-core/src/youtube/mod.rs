@@ -13,7 +13,7 @@ mod streams;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub use catalogue::{Library, Part};
-pub use client::{MUSIC, YouTube};
+pub use client::{MUSIC, USER_AGENT, YouTube};
 pub use history::{History, Play, Report, State};
 pub use regions::Feed;
 pub use session::{Account, Accounts, Channel, Cookies, Login};

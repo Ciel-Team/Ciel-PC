@@ -56,9 +56,17 @@ impl YouTube {
         self.call("browse", json!({ "continuation": token }))
     }
 
+    /// The countries asked for, or the one YouTube sees this computer in.
+    fn countries(&self, chosen: &[String]) -> Vec<String> {
+        match chosen {
+            [] => vec![self.country.clone()],
+            _ => chosen.to_vec(),
+        }
+    }
+
     /// Home, as the given countries see it; their shelves are merged.
     pub fn home(&self, countries: &[String]) -> Result<Feed> {
-        Feed::read(countries, |country| {
+        Feed::read(&self.countries(countries), |country| {
             self.in_country(country).page("FEmusic_home")
         })
     }
@@ -68,13 +76,13 @@ impl YouTube {
     }
 
     pub fn explore(&self, countries: &[String]) -> Result<Feed> {
-        Feed::read(countries, |country| {
+        Feed::read(&self.countries(countries), |country| {
             self.in_country(country).page("FEmusic_explore")
         })
     }
 
     pub fn new_releases(&self, countries: &[String]) -> Result<Feed> {
-        Feed::read(countries, |country| {
+        Feed::read(&self.countries(countries), |country| {
             self.in_country(country).page("FEmusic_new_releases")
         })
     }

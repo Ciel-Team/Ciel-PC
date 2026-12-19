@@ -1,0 +1,108 @@
+import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Music, Pages } from "../state.slint";
+import { Label } from "../pieces/basics.slint";
+import { IconButton } from "../pieces/buttons.slint";
+import { PageMessage } from "../pieces/messages.slint";
+import { SongList, SongListSkeleton } from "../pieces/song-list.slint";
+import { PageBody } from "page.slint";
+import { Page } from "tokens.slint";
+
+component SearchField inherits Rectangle {
+    forward-focus: input;
+
+    height: Page.field-height;
+    border-radius: Page.field-radius;
+    border-width: input.has-focus ? Sizes.focus-width : 0px;
+    border-color: Colors.focus;
+
+    Image {
+        x: Page.field-inset;
+        width: Page.field-icon;
+        source: Icons.search;
+        colorize: Colors.secondary;
+    }
+
+    Rectangle {
+        x: Page.field-inset + Page.field-icon + Page.field-gap;
+        width: root.width - self.x - Page.clear - Page.field-gap;
+        clip: true;
+
+        if input.text == "": Label {
+            x: 0px;
+            text: "Artists, Songs, Lyrics, and More";
+            color: Colors.tertiary;
+        }
+
+        input := TextInput {
+            text <=> Pages.query;
+            font-size: Fonts.body.size;
+            color: Colors.primary;
+            selection-background-color: Colors.key-fill;
+            selection-foreground-color: Colors.on-color;
+            text-cursor-width: Page.cursor;
+            vertical-alignment: center;
+            single-line: true;
+            accessible-role: text-input;
+            accessible-label: "Search";
+            accessible-value: self.text;
+            accessible-action-set-value(text) => { self.text = text; }
+            accepted => { Pages.search(self.text); }
+            changed has-focus => { Pages.typing = self.has-focus; }
+        }
+    }
+
+    if input.text != "": IconButton {
+        x: root.width - self.width - Page.field-gap;
+        width: Page.clear;
+        height: Page.clear;
+        label: "Clear search";
+        icon: Icons.close;
+        icon-size: Page.clear-icon;
+        clicked => {
+            input.text = "";
+            input.focus();
+        }
+    }
+}
+
+// Phase 4 adds suggestions and the other kinds of results; songs work now.
+export component Search inherits PageBody {
+    public function focus-field() { field.focus(); }
+
+    init => { field.focus(); }
+
+    Rectangle {
+        height: Page.field-top + Page.field-height + 2 * Page.field-margin;
+        field := SearchField {
+            y: Page.field-top + Page.field-margin;
+            width: min(Page.field-width, root.width - 2 * Sizes.margin);
+        }
+    }
+
+    results := HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-right: Sizes.margin;
+
+        if Pages.searching: SongListSkeleton { }
+
+        if !Pages.searching && Pages.found.length > 0: SongList {
+            songs: Pages.found;
+            scrolled: root.scrolled - results.y;
+            room: root.height;
+            picked(at) => { Music.play-list(at); }
+        }
+
+        if !Pages.searching && Pages.search-problem != "": PageMessage {
+            title: "Couldn’t load this page";
+            text: Pages.search-problem;
+            button: "Try Again";
+            pressed => { Pages.search(Pages.query); }
+        }
+
+        if !Pages.searching && Pages.searched && Pages.search-problem == "" && Pages.found.length == 0: PageMessage {
+            title: "No Results";
+            text: "Try a different search.";
+        }
+    }
+}

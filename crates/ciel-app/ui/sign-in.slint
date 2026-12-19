@@ -1,12 +1,12 @@
-import { Tokens } from "tokens.slint";
+import { Colors, Sizes } from "tokens.slint";
 
 // The service's own sign-in page fills this window.
 export component SignIn inherits Window {
     title: "Ciel";
     icon: @image-url("../assets/icon.png");
-    background: Tokens.page;
-    width: Tokens.sign-in-width;
-    height: Tokens.sign-in-height;
+    background: Colors.page;
+    width: Sizes.sign-in-width;
+    height: Sizes.sign-in-height;
 
     Text {
         width: 100%;
@@ -14,6 +14,6 @@ export component SignIn inherits Window {
         horizontal-alignment: center;
         vertical-alignment: center;
         text: "Opening…";
-        color: Tokens.secondary;
+        color: Colors.secondary;
     }
 }

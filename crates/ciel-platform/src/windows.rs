@@ -5,8 +5,12 @@ use std::path::Path;
 use anyhow::{Result, ensure};
 use windows_registry::CURRENT_USER;
 use windows_sys::Win32::UI::{
+    Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
     Shell::SetCurrentProcessExplicitAppUserModelID,
-    WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow, MB_ICONERROR, MB_OK, MessageBoxW},
+    WindowsAndMessaging::{
+        ASFW_ANY, AllowSetForegroundWindow, MB_ICONERROR, MB_OK, MessageBoxW,
+        SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SystemParametersInfoW,
+    },
 };
 
 /// Groups Ciel's windows and shortcuts under its own ID on the taskbar.
@@ -32,6 +36,34 @@ pub fn open_ciel_links(exe: &Path) -> Result<()> {
     key.create(r"shell\open\command")?
         .set_string("", format!("\"{}\" \"%1\"", exe.display()))?;
     Ok(())
+}
+
+/// Whether Windows' high-contrast themes are on.
+pub fn wants_contrast() -> bool {
+    let mut answer = HIGHCONTRASTW {
+        cbSize: size_of::<HIGHCONTRASTW>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: Windows fills in the struct, whose size it is told twice.
+    let known = unsafe {
+        SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            answer.cbSize,
+            (&raw mut answer).cast(),
+            0,
+        )
+    };
+    known != 0 && answer.dwFlags & HCF_HIGHCONTRASTON != 0
+}
+
+/// Whether "Animation effects" is off.
+pub fn wants_stillness() -> bool {
+    let mut animates = 1i32;
+    // SAFETY: Windows writes one BOOL, which is an i32, into `animates`.
+    let known = unsafe {
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut animates).cast(), 0)
+    };
+    known != 0 && animates == 0
 }
 
 pub(crate) fn show_problem(text: &str) {
