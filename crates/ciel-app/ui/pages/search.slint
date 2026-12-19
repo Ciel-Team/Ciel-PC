@@ -56,7 +56,10 @@ export component SearchField inherits Rectangle {
             accessible-role: text-input;
             accessible-label: root.placeholder;
             accessible-value: self.text;
-            accessible-action-set-value(text) => { self.text = text; }
+            accessible-action-set-value(text) => {
+                self.text = text;
+                root.edited(text);
+            }
             accepted => { root.accepted(self.text); }
             edited => { root.edited(self.text); }
             changed has-focus => { Pages.typing = self.has-focus; }

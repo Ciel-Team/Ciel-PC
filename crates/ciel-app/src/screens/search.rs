@@ -7,7 +7,7 @@ use std::sync::{
     atomic::{AtomicU32, Ordering::Relaxed},
 };
 
-use ciel_core::model::{CategoryGroup, Item, Layout, SearchResults, Shelf};
+use ciel_core::model::{CategoryGroup, Item, Kind, Layout, SearchResults, Shelf};
 use slint::{ComponentHandle, ModelRc};
 
 use super::{Screen, browse, card, list, pages, track};
@@ -54,13 +54,45 @@ fn search(screen: &Screen, asked: &Arc<AtomicU32>, words: &str) {
                         .chain(&results.songs)
                         .chain(&results.videos);
                     songs.know(all.filter_map(track));
-                    view.set_top(list(results.top.iter().map(card)));
+                    view.set_top(list(results.top.iter().map(top)));
                     view.set_shelves(list(shelves(results).iter().map(pages::shelf)));
                 }
                 Err(problem) => view.set_problem(format!("{problem:#}").into()),
             }
         },
     );
+}
+
+/// A best match says what it is, then who by, as today: "Song · Radiohead".
+fn top(item: &Item) -> crate::Item {
+    let kind = match item.kind {
+        Kind::Song => "Song",
+        Kind::Video => "Video",
+        Kind::Album => "Album",
+        Kind::Playlist => "Playlist",
+        Kind::Artist => "Artist",
+        Kind::Episode => "Episode",
+        Kind::Podcast => "Podcast",
+        Kind::Unknown => "",
+    };
+    let by: Vec<&str> = item
+        .artists
+        .iter()
+        .map(|artist| artist.name.as_str())
+        .collect();
+    let by = if item.kind == Kind::Artist {
+        String::new()
+    } else {
+        by.join(", ")
+    };
+    let line: Vec<&str> = [kind, by.as_str()]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect();
+    crate::Item {
+        detail: line.join(" · ").into(),
+        ..card(item)
+    }
 }
 
 /// Today's order: artists, albums, songs, playlists, then videos.

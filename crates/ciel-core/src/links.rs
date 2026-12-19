@@ -90,6 +90,15 @@ fn is_id(text: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
 }
 
+/// The words of a search address, `/search?q=…`, as a link gives it.
+pub fn searched(page: &str) -> Option<String> {
+    let query = page.strip_prefix("/search?")?;
+    let mut pairs = url::form_urlencoded::parse(query.as_bytes());
+    pairs
+        .find(|(key, _)| key == "q")
+        .map(|(_, words)| words.into_owned())
+}
+
 fn encode(text: &str) -> String {
     byte_serialize(text.as_bytes())
         .collect::<String>()
@@ -101,6 +110,13 @@ mod tests {
     use super::resolve;
 
     /// From `shared/src/cielLinks.test.ts` in Ciel-Desktop.
+    #[test]
+    fn a_search_link_gives_its_words() {
+        let page = resolve("https://ciel.party/search?q=hello%20world").unwrap();
+        assert_eq!(super::searched(&page).as_deref(), Some("hello world"));
+        assert_eq!(super::searched("/search"), None);
+    }
+
     #[test]
     fn opens_the_same_pages_as_today() {
         for (link, page) in [

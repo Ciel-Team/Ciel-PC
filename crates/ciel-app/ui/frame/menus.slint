@@ -13,6 +13,9 @@ export component MenuLayer inherits Rectangle {
     property <float> openness: Menus.open != "" ? 1 : 0;
     property <string> showing;
     property <string> open: Menus.open;
+    // The full player covers whatever a menu was opened from.
+    property <bool> full: Music.full;
+    changed full => { Menus.open = ""; }
     animate openness {
         duration: Menus.open != "" ? Motion.menu-open : Motion.menu-close;
         easing: Motion.settle;

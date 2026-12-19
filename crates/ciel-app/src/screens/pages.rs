@@ -63,6 +63,13 @@ impl Pages {
     fn open(&self, page: &str) {
         let app = self.screen.window.unwrap();
         let view = app.global::<View>();
+        if let Some(words) = ciel_core::links::searched(page) {
+            self.open("/search");
+            let find = app.global::<crate::Find>();
+            find.set_query(words.as_str().into());
+            find.invoke_search(words.into());
+            return;
+        }
         let current = view.get_page();
         if current != page {
             self.before.borrow_mut().push(current.into());

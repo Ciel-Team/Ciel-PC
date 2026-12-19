@@ -45,10 +45,11 @@ component SectionRow inherits Pressable {
             colorize: Colors.secondary;
         }
 
-        Label {
+        VerticalLayout {
             horizontal-stretch: 1;
-            vertical-alignment: center;
-            text: root.section.title;
+            alignment: center;
+
+            Label { text: root.section.title; }
         }
 
         Image {

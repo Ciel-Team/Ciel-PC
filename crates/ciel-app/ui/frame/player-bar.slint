@@ -104,6 +104,9 @@ component Track inherits Rectangle {
             width: Frame.art;
             height: Frame.art;
             mouse-cursor: pointer;
+            accessible-role: button;
+            accessible-label: "Open Now Playing";
+            accessible-action-default => { Music.full = true; }
             clicked => { Music.full = true; }
         }
 

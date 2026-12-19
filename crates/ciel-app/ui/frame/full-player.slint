@@ -201,8 +201,8 @@ export component SongInfo inherits Dialog {
             height: row.value == "" ? 0px : Frame.info-row;
             visible: row.value != "";
 
-            Label { width: Frame.info-label; text: row.label; style: Fonts.callout; color: Colors.secondary; vertical-alignment: center; }
-            Label { text: row.value; horizontal-alignment: right; vertical-alignment: center; }
+            Label { width: Frame.info-label; text: row.label; style: Fonts.callout; color: Colors.secondary; vertical-alignment: center; height: Frame.info-row; }
+            Label { text: row.value; horizontal-alignment: right; vertical-alignment: center; height: Frame.info-row; }
         }
     }
 }
