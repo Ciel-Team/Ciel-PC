@@ -2,7 +2,8 @@
 
 import { Colors, Fonts, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Account, Browse, Pages } from "../state.slint";
+import { Account, Browse, Music, Pages } from "../state.slint";
+import { Button } from "../pieces/buttons.slint";
 import { Label, Pressable } from "../pieces/basics.slint";
 import { PageMessage } from "../pieces/messages.slint";
 import { PageBody, PageTitle } from "page.slint";
@@ -141,6 +142,32 @@ export component NotFoundPage inherits PageBody {
                 style: Fonts.title-3;
                 color: Colors.key;
             }
+        }
+    }
+}
+
+// A song someone shared: ciel.party/watch?v=ID.
+export component WatchPage inherits PageBody {
+    // Links are checked as they come in; this catches a hand-typed address.
+    property <bool> valid: Pages.page.starts-with("/watch?v=") && Pages.page.character-count == 20;
+
+    PageTitle { title: "Shared song"; back: true; }
+
+    HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-top: Page.missing-top;
+        alignment: start;
+
+        if root.valid: Button {
+            kind: "primary";
+            label: "Play song";
+            clicked => { Music.play-video(Pages.page); }
+        }
+
+        if !root.valid: Label {
+            text: "This song link is invalid.";
+            style: Fonts.title-3;
+            color: Colors.secondary;
         }
     }
 }

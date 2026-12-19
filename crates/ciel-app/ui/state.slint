@@ -92,6 +92,8 @@ export global Music {
     callback open-song-page(string, string);
     callback add(string);
     callback start-radio(string);
+    // A shared song, known only by its page: /watch?v=ID.
+    callback play-video(string);
 
     public function nudge(by: float) {
         root.set-volume(clamp(root.now.volume + by, 0, 1));

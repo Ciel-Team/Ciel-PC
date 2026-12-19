@@ -194,6 +194,21 @@ fn songs(music: &Music<'_>, screen: &Screen) {
         player.edit(move |queue, _| queue.play_one(track, &source));
     });
 
+    let player = screen.player.clone();
+    music.on_play_video(move |id| {
+        let track = Track {
+            video_id: id.trim_start_matches("/watch?v=").into(),
+            title: "Shared song".into(),
+            ..Track::default()
+        };
+        let source = Source {
+            title: "Shared song".into(),
+            kind: SourceKind::Other,
+            id: None,
+        };
+        player.edit(move |queue, _| queue.play_one(track, &source));
+    });
+
     let (player, known) = (screen.player.clone(), screen.songs.clone());
     music.on_start_radio(move |id| {
         if let Some(track) = known.get(&id) {
