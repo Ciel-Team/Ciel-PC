@@ -3,7 +3,7 @@
 The new Ciel desktop app: same look, same features, same data, without a browser inside.
 Today's app lives in [Ciel-Desktop](https://github.com/diimhaze/Ciel-Desktop) and stays there untouched.
 
-**Where it stands:** Phase 4 of 9, the everyday pages, built and waiting for the owner's check. Every page of 2.0.5 is here except settings, downloads, local music and Replay: Home with Picked for you, full Search, Explore, Moods, Radio, Library, albums, playlists, artists, Watch, the full-screen player with music videos, and the song menu. Songs play signed out only, so age-restricted ones do not. Still to try: signing in to a real account, and updating from the real 2.0.5.
+**Where it stands:** Phase 4 of 9, the everyday pages, built and checked signed out; the signed-in parts wait for the owner. Every page of 2.0.5 is here except settings, downloads, local music and Replay: Home with Picked for you, full Search, Explore, Moods, Radio, Library, albums, playlists, artists, Watch, the full-screen player with music videos, and the song menu. Songs play signed out only, so age-restricted ones do not. Still to try: signing in to a real account, and updating from the real 2.0.5.
 
 | Folder | What it holds |
 | --- | --- |

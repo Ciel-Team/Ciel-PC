@@ -188,10 +188,18 @@ export component ArtistPage inherits PageBody {
         }
     }
 
+    // A narrow window has the latest release above the songs.
+    if !Artist.loading && Artist.problem == "" && Artist.latest.id != "" && Sizes.window-now < Page.stacked-window: HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-top: Page.section-top;
+        alignment: start;
+        Latest { }
+    }
+
     if !Artist.loading && Artist.problem == "" && (Artist.latest.id != "" || Artist.top-songs.length > 0): HorizontalLayout {
         padding-top: Page.section-top - Piece.shelf-top;
 
-        if Artist.latest.id != "": HorizontalLayout {
+        if Artist.latest.id != "" && Sizes.window-now >= Page.stacked-window: HorizontalLayout {
             padding-left: Sizes.margin;
             padding-top: Piece.shelf-top;
             padding-right: Page.latest-beside - Sizes.margin;

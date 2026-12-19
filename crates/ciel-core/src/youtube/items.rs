@@ -254,27 +254,21 @@ fn removal(menu: &Value) -> Option<Removal> {
     })
 }
 
-/// The token behind "Remove from history", or else the menu's first one.
+/// The token behind "Remove from history". Another entry's would change something else.
 fn history_token(menu: &Value) -> Option<String> {
-    fn look(node: &Value, in_history: bool, first: &mut Option<String>) -> Option<String> {
+    fn look(node: &Value, in_history: bool) -> Option<String> {
         match node {
-            Value::Array(nodes) => nodes.iter().find_map(|n| look(n, in_history, first)),
+            Value::Array(nodes) => nodes.iter().find_map(|n| look(n, in_history)),
             Value::Object(entries) => {
                 let label = raw_text(&node["text"]).to_lowercase();
                 let here = in_history || label.contains("history");
-                if let Some(token) = string(&node["feedbackToken"]) {
-                    first.get_or_insert_with(|| token.clone());
-                    if here {
-                        return Some(token);
-                    }
-                }
-                entries.values().find_map(|n| look(n, here, first))
+                let token = string(&node["feedbackToken"]).filter(|_| here);
+                token.or_else(|| entries.values().find_map(|n| look(n, here)))
             }
             _ => None,
         }
     }
-    let mut first = None;
-    look(menu, false, &mut first).or(first)
+    look(menu, false)
 }
 
 pub fn carousel_shelf(node: &Value) -> Option<Shelf> {

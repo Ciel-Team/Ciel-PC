@@ -1,11 +1,11 @@
-# Handoff: phase 4, built and waiting for its check
+# Handoff: phase 4, finished except for what needs a signed-in account
 
 Updated 19 December 2026, for whoever picks this up next.
 
 ## Where things are
 
-- **Local copy:** `C:\Users\abbas\Ciel-Slint`, on the branch `phase-4`, made from `phase-3`. Everything below is committed and pushed to `origin/phase-4`.
-- **Open pull requests:** [#1 Phase 2](https://github.com/diimhaze/Ciel-Slint/pull/1) and [#2 Phase 3](https://github.com/diimhaze/Ciel-Slint/pull/2). Neither is merged. No pull request for phase 4 yet: ask the owner first.
+- **Local copy:** `C:\Users\abbas\Documents\Codex\Ciel-Slint`, on `main`. `C:\Users\abbas\Ciel-Slint` is an older copy: don't work there.
+- **GitHub:** everything is on `main`, the only branch.
 - **Today's app to copy from** is Ciel Desktop 2.0.5 (commit `dfdb167`): `C:\Users\abbas\Documents\Codex\2026-12-19\https-github-com-diimhaze-ciel-desktop\work\Ciel-Desktop\app\src`. Its files have Windows line endings, so read them with `tr -d '\r'`. The folder `C:\Users\abbas\cb-clean-20261217\Ciel-Desktop` is an **older** copy: don't copy from it.
 - **The owner's rule:** finish the whole phase before stopping, then ask about the next one.
 
@@ -34,43 +34,35 @@ The plan left the video decoder to this phase. Windows' own decoder (Media Found
 
 Windows wouldn't fetch from YouTube by itself (refused, or empty), and the visionOS player client offers no plain 360p MP4 (format 18). Both were tried.
 
+Windows hands over rows that are wider than the picture. `video.rs` reads both sizes; ignoring the difference slants the picture.
+
+### Colours from the artwork
+
+Albums, playlists and artists take their page colour from their picture (`screens/tint.rs`, `Look` and `Colors` in `tokens.slint`). Genre tiles borrow a cover from the genre's page (`screens/covers.rs`), recoloured by `Wash` in `pictures.rs`.
+
 ## Checked
 
-- `cargo xtask check` passes after every commit: format, lints, tidiness and all tests.
-- New tests: moods, picks, album order and search, the MP4 rewrite (a small made-up file), station art, See All addresses, radio grouping, the artist's latest release.
-- Live tests, run by hand: `cargo test -p ciel-platform --test video_live -- --ignored --nocapture` downloads, rewrites and decodes a real music video (854×480; seeking to 60 s lands at 58.8 s, the nearest key frame). `cargo test -p ciel-core --test youtube_live -- --ignored` includes the video stream.
-- On screen, early in the phase: Album, Playlist and Artist against their pictures, and the top of Explore.
+- `cargo xtask check` passes: format, lints, tidiness and all tests.
+- Live tests, run by hand: `cargo test -p ciel-platform --test video_live -- --ignored --nocapture` and `cargo test -p ciel-core --test youtube_live -- --ignored`. Of 20 real songs, 17 played; the other 3 are age-restricted.
+- On screen, signed out, with real music: Home, Search, Explore, a genre page, Moods, Radio and its stations, artist, album (About, Order, Search, menu, Shuffle), a 150-song playlist, the song menu, Song Info, the full player and two music videos. Dark for all; light, black and midnight for a few; a 760 × 560 window for Home, Radio, artist, album and the player.
 
-## Not checked on screen yet
+## Not checked
 
-The owner had the test window (`target\debug\ciel.exe`) open the whole time. A build can't replace it, and Ciel keeps to one copy, so a second build hands over to it. A second copy would also share its profile folder. So nothing after Artist has been seen running:
+- Anything that needs an account: the library sections, Recently Played, Like, Dislike, Add to playlist, Remove, Add to Library, mixes.
+- Whether a video stays in step with its sound, by ear, through a whole song.
+- Not Found: no link leads there.
 
-- Search, Home's picks, Recently Played and Moods row, Explore's lower part, Moods, See All, Library and its sections, Radio, Not Found, Watch.
-- The song menu's new rows, Song Info, the full-screen player and the music video inside it.
-- Album Play, Shuffle, Add to Library, Order, Search and ⋯; the playlist Share button; a long playlist loading more.
-- Light mode and narrow windows.
+## Shortcuts taken
 
-Next session: close only the test copy, run it, and go through `docs/phase-4.md` with the reference pictures.
+Each is marked `shortcut:` in the code with its limit. The ones a person would notice:
 
-```
-Get-Process ciel | Where-Object { $_.Path -like '*\Ciel-Slint\target\*' } | Stop-Process -Force
-cargo run -p ciel-app
-```
-
-## Shortcuts taken, each marked `shortcut:` in the code
-
-- Mood tiles, pick cards and station art hold still; 2.0.5 animates them (phase 5 motion). An artist collage shows one picture.
-- Moods never suggests Summer, and moods, Explore and Home use one country, because the feed countries aren't kept yet.
-- Explore's genre cards are plain colour; 2.0.5 borrows a picture from each genre's page.
-- Radio leaves out recent stations, country chart stations and Replay seeds.
-- Library leaves out Downloads and Local Music (phase 6) and Replay (phase 8). The album ⋯ menu has no Download yet (phase 6).
-- Search covers YouTube Music only; the YouTube, JioSaavn and addon scopes come with addons.
-- Song Info lists what Ciel holds (album, duration, explicit, video id); views, likes, release date and credits need a lookup.
-- Share copies a plain ciel.party link, without today's preview card. It copies through a hidden text field.
-- The video plays in the artwork's square of the full player, at 480p. There is no lyrics column or window full screen there yet (phase 5).
+- A light album cover turns the whole window light in dark mode, player bar and menus too, where today only the page does.
+- Mood tiles, pick cards and station art hold still; today's move (phase 5).
+- The video plays in the artwork's square, at 480p. There is no lyrics column yet (phase 5).
+- Search covers YouTube Music only; the other scopes come with addons.
+- Library leaves out Downloads and Local Music (phase 6) and Replay (phase 8).
 
 ## Next
 
-1. The on-screen check above, fixing what it finds, then tick `docs/phase-4.md`.
-2. Ask the owner to use it as their daily player and approve phase 4. Ask before opening its pull request.
-3. Then ask about phase 5.
+1. The owner signs in, tries what is under "Not checked", and approves phase 4.
+2. Then ask about phase 5.
