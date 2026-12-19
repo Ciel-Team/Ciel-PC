@@ -68,7 +68,7 @@ These files keep their names and layout: `settings.json`, `playback.json`, `ciel
 | Screens | Slint 1.19, Skia renderer | 1.19 added `backdrop-blur`, which Ciel's frosted glass needs |
 | Finding and fetching songs | `ureq` | Small, and proven in the sound trial |
 | Sound decoding | `symphonia` and `ropus` | Pure Rust, and proven in the sound trial. No FFmpeg |
-| Video decoding (Watch page, Canvas) | Decided at the start of phase 4 | Not tried yet. The computer's own video decoder comes first, FFmpeg second |
+| Video decoding (Watch page, Canvas) | Decided in phase 4 | Windows' own decoder (Media Foundation). It won't read the split-up MP4 YouTube streams, so Ciel downloads the video and rewrites it as one plain MP4 first (`ciel-platform/src/remux.rs`). No FFmpeg |
 | Normal sound output | `cpal` | Works on Windows, macOS and Linux |
 | Exclusive sound (Windows) | Microsoft's `windows` library | Replaces the current C++ module |
 | Sign-in pages | `wry` (the computer's own browser engine) | Avoids shipping a whole browser |

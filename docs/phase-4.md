@@ -2,9 +2,11 @@
 
 Everyday pages. Each task ends with its own check.
 
+Everything below is built and pushed. A box is ticked once its check was done on screen; the rest are waiting for the test window to be free (see `HANDOFF.md`).
+
 - [ ] **Album.** Big cover, title, artists and details, Shuffle, Play and Add to Library, numbered songs, the footer, then the "More by" shelves. *Check:* side by side with `album.jpg`. Play, Shuffle and a row each start the album where they should.
 - [ ] **Playlist.** The same header, with rows that show artwork, artist and album. Long playlists load more as they scroll. *Check:* `playlist.jpg`, and a 500-song playlist scrolls smoothly.
-- [ ] **Artist.** Big picture, top songs with See All, then the artist's shelves. *Check:* `artist.jpg`.
+- [x] **Artist.** Big picture, top songs with See All, then the artist's shelves. *Check:* `artist.jpg`.
 - [ ] **Search.** Suggestions while typing, then top result, songs, artists, albums, playlists and videos. *Check:* `search.jpg` and `search-results.jpg`.
 - [ ] **Explore, Moods and Browse.** New releases, charts, moods and genres, and every See All page. *Check:* `explore.jpg`, `moods.jpg` and `browse.jpg`.
 - [ ] **Radio.** *Check:* `radio.jpg`.
