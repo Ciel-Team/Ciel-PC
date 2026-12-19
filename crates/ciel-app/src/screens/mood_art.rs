@@ -162,6 +162,45 @@ pub fn svg(mood: &Mood) -> String {
     )
 }
 
+/// Today's StationArt, held still: red wedges for Your Station, a blue and green fan for
+/// Discovery Station.
+pub fn station(discovery: bool) -> String {
+    let mut svg = String::from(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140" width="300" height="420" preserveAspectRatio="none">"#,
+    );
+    if !discovery {
+        let colours = [
+            ("FE5E83", "FA6196"),
+            ("FE5065", "FC657C"),
+            ("FB594C", "FC776D"),
+            ("FB6729", "F98A48"),
+        ];
+        for (i, (from, to)) in colours.iter().enumerate() {
+            svg += &format!(
+                r##"<linearGradient id="g{i}"><stop stop-color="#{from}"/><stop offset="1" stop-color="#{to}"/></linearGradient>"##
+            );
+        }
+        svg += r##"<rect width="100" height="140" fill="#F7334F"/>"##;
+        for (i, tip) in [100, 66, 43, 21].iter().enumerate() {
+            svg += &format!(r#"<polygon points="0,0 {tip},70 0,140" fill="url(#g{i})"/>"#);
+        }
+    } else {
+        let edges = [0, 24, 44, 62, 78, 91, 102];
+        let top = ["3A2496", "2F4FB0", "3B30A0", "2E7FB8", "27988A", "3C8DA8"];
+        let bottom = ["3A2496", "333EA4", "2F62B6", "288B99", "3477BA", "42A296"];
+        for (y, colours) in [(0, top), (140, bottom)] {
+            for (i, colour) in colours.iter().enumerate() {
+                let (edge, next) = (edges[i], edges[i + 1]);
+                svg += &format!(
+                    r##"<polygon fill="#{colour}" points="100,70 {edge},{y} {next},{y}"/>"##
+                );
+            }
+        }
+        svg += r##"<path d="M0 0 L100 70 L0 140Z" fill="#502798"/><path d="M0 12 L79 70 L0 128Z" fill="#3C1981" opacity=".55"/>"##;
+    }
+    svg + "</svg>"
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -178,6 +217,9 @@ mod tests {
                 "{}",
                 mood.id
             );
+        }
+        for discovery in [false, true] {
+            assert!(slint::Image::load_from_svg_data(super::station(discovery).as_bytes()).is_ok());
         }
     }
 }

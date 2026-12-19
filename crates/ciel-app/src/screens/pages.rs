@@ -15,7 +15,8 @@ use ciel_core::{
 use slint::{ComponentHandle, Model, VecModel};
 
 use super::{
-    Screen, artist::Artists, browse::Browse, card, list, lists::Lists, radio::Radio, track,
+    Screen, artist::Artists, browse::Browse, card, list, lists::Lists, picks::Picks, radio::Radio,
+    track,
 };
 use crate::{App, Pages as View, Shelf as ShelfRow};
 
@@ -25,6 +26,7 @@ struct Pages {
     artists: Artists,
     browse: Browse,
     radio: Radio,
+    picks: Picks,
     /// The pages before this one.
     before: RefCell<Vec<String>>,
     feed: Arc<Mutex<Option<Feed>>>,
@@ -37,6 +39,7 @@ pub fn join(app: &App, screen: &Screen) {
         artists: Artists::join(app, screen),
         browse: Browse::join(app, screen),
         radio: Radio::join(app, screen),
+        picks: Picks::join(screen),
         before: RefCell::default(),
         feed: Arc::default(),
     });
@@ -106,12 +109,17 @@ impl Pages {
             *feed = Some(next);
             Ok((shelves, more))
         };
+        let (picks, browse) = (self.picks.clone(), self.browse.clone());
         self.screen.ask(read, move |app, part| {
             let view = app.global::<View>();
             view.set_home_loading(false);
             match part {
                 Ok((shelves, more)) => {
                     show_shelves(&view, &shelves, again);
+                    if again {
+                        browse.show_moods(app);
+                        picks.show(shelves);
+                    }
                     view.set_home_has_more(more);
                 }
                 Err(problem) => view.set_home_problem(format!("{problem:#}").into()),

@@ -8,6 +8,7 @@ mod mood_art;
 mod moods;
 mod music;
 mod pages;
+mod picks;
 mod radio;
 mod search;
 

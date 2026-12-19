@@ -24,6 +24,16 @@ export struct Shelf {
     link: string,
 }
 
+// A card in Home's Picked for you: a photo, or a drawing for stations and moods.
+export struct PickCard {
+    eyebrow: string,
+    title: string,
+    subtitle: string,
+    art: string,
+    drawn: image,
+    branded: bool,
+}
+
 export struct QueueRow {
     item: Item,
     place: int,
@@ -99,6 +109,12 @@ export global Pages {
     callback back;
 
     in property <[Shelf]> home;
+    // Picked for you, then the history, above the feed.
+    in property <[PickCard]> picks;
+    in property <Shelf> recent;
+    // The card whose music is on its way, or -1.
+    in property <int> starting-pick: -1;
+    callback play-pick(int);
     in property <bool> home-loading;
     in property <string> home-problem;
     in property <bool> home-has-more;

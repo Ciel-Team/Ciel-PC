@@ -313,3 +313,44 @@ pub fn mix(youtube: &YouTube, mood: &Mood) -> Result<Vec<Track>> {
     tracks.truncate(60);
     Ok(tracks)
 }
+
+/// Each mood's line on its Picked for you card, from today's liveMoods.ts.
+const LINES: &[(&str, &str)] = &[
+    ("ENERGY", "Loud, fast songs that keep you going."),
+    ("RELAX", "Soft, easy music to help you unwind."),
+    ("FEELING_BLUE", "Songs for when it’s that kind of day."),
+    ("FEEL_GOOD", "Sunny, upbeat tracks to brighten things."),
+    ("FOCUS", "Even, steady music for deep work."),
+    ("HEARTBREAK", "Songs for getting over someone."),
+    ("LOVE", "Songs for when you’re smitten."),
+    ("AFTER_HOURS", "Smooth late-night music for quiet streets."),
+    ("ALONE_TIME", "Gentle songs for some time alone."),
+    ("CHILL", "Relaxed music for taking it slow."),
+    ("COMMUTING", "Something good for the journey."),
+    ("EATING_COOKING", "Cosy music for the stove and the table."),
+    ("EVENING", "Soft songs to ease out of the day."),
+    ("FITNESS", "Heavy-hitters for one more rep."),
+    ("GAMING", "Music to play games to."),
+    ("HOME", "Easy music for staying in."),
+    ("MORNING", "Cheerful songs to get the day going."),
+    ("MOTIVATION", "Big songs to get you moving."),
+    ("OUTDOORS", "Songs for open skies and long walks."),
+    ("PARTY", "Songs that keep the dance floor full."),
+    ("SLEEP", "Quiet, soothing sounds for falling asleep."),
+    ("SOCIAL", "Songs the whole room can sing."),
+    ("SPORTS", "Big-match energy from kickoff to whistle."),
+    ("SUMMERTIME", "Warm-weather songs for long days."),
+    ("HOLIDAY", "Seasonal favourites for the holidays."),
+    ("WEEKEND", "Easygoing music for days off."),
+    ("WELLBEING", "Calm sounds for yoga and mindfulness."),
+    ("WORK", "Unobtrusive instrumentals to get through the list."),
+];
+
+impl Mood {
+    pub fn line(&self) -> &'static str {
+        LINES
+            .iter()
+            .find(|(id, _)| *id == self.id)
+            .map_or("", |(_, line)| line)
+    }
+}

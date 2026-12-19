@@ -1,4 +1,5 @@
-import { Pages } from "../state.slint";
+import { Browse, Pages } from "../state.slint";
+import { MoodShelf, PickedForYou } from "picks.slint";
 import { PageMessage } from "../pieces/messages.slint";
 import { ShelfSkeleton, ShelfView } from "../pieces/shelf.slint";
 import { Piece } from "../pieces/tokens.slint";
@@ -15,13 +16,27 @@ export component Home inherits PageBody {
 
     PageTitle { title: "Home"; }
 
-    for shelf in Pages.home: holder := Rectangle {
-        height: view.height;
+    if Pages.picks.length > 0: PickedForYou { }
+
+    if Pages.recent.items.length > 0: ShelfView { shelf: Pages.recent; near: true; }
+
+    // The history wins over YouTube's own, older Recently Played.
+    for shelf[i] in Pages.home: holder := Rectangle {
+        property <bool> hidden: Pages.recent.items.length > 0 && shelf.title == Pages.recent.title;
+        property <bool> moods-here: i == 0 && Browse.moods.length > 0;
+
+        height: (self.hidden ? 0px : view.height) + (self.moods-here ? moods.height : 0px);
 
         view := ShelfView {
             y: 0px;
+            visible: !holder.hidden;
             shelf: shelf;
             near: holder.y + self.height > root.scrolled - Piece.ahead && holder.y < root.scrolled + root.height + Piece.ahead;
+        }
+
+        moods := MoodShelf {
+            y: holder.hidden ? 0px : view.height;
+            visible: holder.moods-here;
         }
     }
 

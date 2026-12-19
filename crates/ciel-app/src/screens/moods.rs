@@ -59,7 +59,7 @@ impl Browse {
     }
 }
 
-fn now() -> When {
+pub(super) fn now() -> When {
     #[cfg(windows)]
     return ciel_platform::windows::local_time();
     // shortcut: noon on a weekday away from Windows, until Ciel runs elsewhere.
