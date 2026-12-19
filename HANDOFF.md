@@ -1,47 +1,56 @@
 # Handoff: phase 4, where it stands
 
-Written 19 December 2026, for whoever picks this up next.
+Updated 19 December 2026, for whoever picks this up next.
 
 ## Where things are
 
-- **Local copy:** `C:\Users\abbas\Ciel-Slint`, on the branch `phase-4`, made from `phase-3`.
-- **Nothing is committed or pushed yet.** Everything below exists only as changes in that folder.
-- **Open pull requests:** [#1 Phase 2](https://github.com/diimhaze/Ciel-Slint/pull/1) and [#2 Phase 3](https://github.com/diimhaze/Ciel-Slint/pull/2). CI passes on both, and the owner approved phase 3 on 19 December. Neither is merged. #2 builds on #1.
-- **An earlier attempt at phase 4** was made in another session, but it was never pushed and isn't on this PC. This one started fresh.
-- **Today's app**, to copy from, is at `C:\Users\abbas\cb-clean-20261217\Ciel-Desktop` (TypeScript, in `app/src`). Its album page is `app/src/pages/AlbumPage.tsx`, with `components/music/DetailHeader.tsx` and `TrackList.tsx`.
+- **Local copy:** `C:\Users\abbas\Ciel-Slint`, on the branch `phase-4`, made from `phase-3`. Everything below is committed and pushed to `origin/phase-4`.
+- **Open pull requests:** [#1 Phase 2](https://github.com/diimhaze/Ciel-Slint/pull/1) and [#2 Phase 3](https://github.com/diimhaze/Ciel-Slint/pull/2). CI passes on both, and the owner approved phase 3 on 19 December. Neither is merged. #2 builds on #1. No pull request for phase 4 yet.
+- **Today's app to copy from** is Ciel Desktop 2.0.5 (commit `dfdb167`), which the reference pictures show: `C:\Users\abbas\Documents\Codex\2026-12-19\https-github-com-diimhaze-ciel-desktop\work\Ciel-Desktop\app\src`. The folder `C:\Users\abbas\cb-clean-20261217\Ciel-Desktop` is an **older** copy: don't copy from it. The Album, Playlist and Artist pages were first copied from that older copy, so check them against 2.0.5 (see below).
+- **The owner's rule:** finish the whole phase before stopping, then ask about the next one.
 
-## What was done in this session
+## Done in phase 4 so far
 
-1. Cloned the repo over HTTPS. Cloning with gh over SSH fails on this PC with a host key error.
-2. Wrote the phase 4 task list in [docs/phase-4.md](docs/phase-4.md).
-3. Built the **Album** page:
-   - `crates/ciel-app/src/screens/lists.rs` loads an album when the page address is `/album/<id>`. It ignores late answers, credits the album's artist and cover to songs that lack them, and plays, shuffles or saves the album. It has one test.
-   - `crates/ciel-app/src/screens/pages.rs` calls `Lists::show` on every page change (open and back). Its `shelf()` is now `pub(super)`.
-   - `crates/ciel-app/ui/state.slint` gains `Named`, `ListInfo` and the global `Lists`.
-   - `crates/ciel-app/ui/pages/album.slint` holds the header (cover with its glow, title, artist links, details, description with MORE, Shuffle, the Play pill and Add to Library), the footer and the "More by" shelves.
-   - `crates/ciel-app/ui/pieces/album-songs.slint` draws the numbered song rows: playing bars on the current one, play or pause and ⋯ on hover.
-   - `crates/ciel-app/ui/app.slint` shows `Album` for any address starting with `/album/`.
-   - New tokens: `Colors.radiosity`, `shelf`, `pill`, `on-pill`. `Fonts.large-title`, `large-title-bold`, `body-tall`. Album sizes in `ui/pages/tokens.slint`.
-   - New icon `assets/icons/plus.svg`, as `Icons.plus`.
-   - `PlayingBars` gains `plate` (off draws the bars without their dark backing).
-4. Added `Queue::shuffle_list` to `ciel-core` (shuffle on, start at a random song, as today's `shuffleList`), with a test in `tests/queue.rs`.
+Every page loads when its address comes up: `screens/pages.rs` calls each page's `show` from `arrive()`, on open and on back.
+
+| Page | Rust | Slint | Commit |
+| --- | --- | --- | --- |
+| Album and Playlist | `screens/lists.rs` | `pages/list.slint`, `pieces/album-songs.slint` | `1aa6915`, `bc351c1` |
+| Artist | `screens/artist.rs` | `pages/artist.slint` | `dfac12a` |
+| Explore, Moods, See All (`/browse/ID?params=P`) | `screens/browse.rs`, `screens/moods.rs`, `screens/mood_art.rs`, `ciel-core/src/moods.rs` | `pages/browse.slint` | `91f183a` |
+| Library and its six sections, Not Found | `screens/browse.rs` | `pages/library.slint`, `pages/browse.slint` | `eab1025` |
+| Radio | `screens/radio.rs` | `pages/radio.slint` | `5e793ab` |
+
+Other changes along the way:
+
+- `Queue::shuffle_list` in `ciel-core`, with a test.
+- `ciel-core/src/moods.rs`: the 28 moods from 2.0.5, the seven suggested for the hour and activity, and `mix()`, which plays three playlists that suit a mood. Tests are in `ciel-core/tests/moods.rs`.
+- `ciel-platform::windows::local_time()` reads the clock for the moods.
+- `pages::page()` keeps a See All link's `params` in the address (`/browse/ID?params=P`).
+- Shelves gain a `hero` layout (Explore's first six releases at 220 px) and `as-list` with `picked(i)`, so a shelf's cards can play instead of opening.
+- `SearchField` in `pages/search.slint` is shared: Search and Radio both use it.
+- The activity menu on Moods is a `MenuLayer` menu named `activity`.
 
 ## Checked
 
-- `cargo xtask check` passes: format, lints, tidiness, all tests.
-- In the real window, on "OK Computer OKNOTOK", side by side with `tests/reference-screenshots/dark/album.jpg`: the layout matches. Clicking song 2 played it from the album, with bars and highlight on its row.
+- `cargo xtask check` passes after every commit: format, lints, tidiness, all tests.
+- In the real window: Album (matches `album.jpg`, a row plays), Playlist (matches `playlist.jpg`), Artist (matches `artist.jpg`; Top Songs leads to the full list), and the top of Explore (big release cards, then shelves).
 
 ## Not checked yet
 
-- The Play, Shuffle and Add to Library buttons, and the "More by" shelves (they need scrolling, which can't be done from the background).
-- Light mode, and narrow windows (below 1024 px the cover shrinks to 220 px).
+- On screen: Moods, the mood mixes, See All grids, Explore's moods-and-genres row, Library, the library sections and their loading more, Radio, and Not Found. The owner had the test window in front, so it couldn't be driven, and a build can't replace `ciel.exe` while that copy is open.
+- Album's Play, Shuffle and Add to Library buttons; a long playlist loading more as it scrolls.
+- Light mode and narrow windows.
 
-## Known rough edges
+## Known gaps and rough edges
 
-- Expanding a long description with MORE lets it grow upward into the header.
-- Going from one album straight to another keeps the scroll position and the MORE state, because the same page stays on screen.
-- Today's album header also has sort, search and ⋯ buttons on the right (they show in `album.jpg`). They aren't in today's `AlbumPage.tsx`, so they were left out for now.
-- Add to Library only shows when signed in. Today's app also keeps a local library for signed-out users. That isn't built in Rust yet.
+- **Compare with 2.0.5:** its album header has Order, Search-in-album and ⋯ (play next, add to queue, download, share) on the right. Its playlist header has a Share button. Neither is built yet.
+- Mood tiles hold still. 2.0.5 animates them; that comes with phase 5's motion.
+- Moods never suggests Summer, and mood mixes and Explore use one country, because Ciel-Slint doesn't keep the feed countries yet.
+- Explore's genre cards are plain colour. 2.0.5 borrows a picture from each genre's page.
+- Radio leaves out recent stations, country chart stations and Replay seeds (they need the radio history and Ciel's chart service).
+- Library leaves out Downloads and Local Music (phase 6) and Replay (phase 8).
+- MORE on a long album description grows upward into the header. Going from one album straight to another keeps the scroll position.
 
 ## How to try it
 
@@ -49,10 +58,17 @@ Written 19 December 2026, for whoever picks this up next.
 cargo run -p ciel-app -- https://ciel.party/browse/MPREb_b9Yfli6Cg79
 ```
 
-`ciel://album/...` links don't open pages. Use the `https://ciel.party/browse/<id>` form.
+Links must be `https://ciel.party/browse/<id>`: MPREb_ opens an album, VL a playlist, UC an artist. Other pages open from the sidebar. To close only the test copy before building:
 
-## Next
+```
+Get-Process ciel | Where-Object { $_.Path -like '*\Ciel-Slint\target\*' } | Stop-Process -Force
+```
 
-1. Check the unchecked album buttons, then tick **Album** in `docs/phase-4.md`.
-2. Commit, then do **Playlist**. It reuses the same header and `Lists` state. Its rows show artwork, artist and album (today's `TrackList` "playlist" variant: 54 px rows, four columns). It loads more with `YouTube::more_tracks` as it scrolls. The core already has `YouTube::playlist`.
-3. Then follow the order in `docs/phase-4.md`.
+## Next, in order
+
+1. **Search:** suggestions while typing, then top result, songs, artists, albums, playlists and videos (`SearchPage.tsx`; the core has `suggestions` and `search`).
+2. **The rest of Home:** the Moods shelf and whatever else `HomePage.tsx` adds on top of YouTube's shelves.
+3. **The song menu:** go to album, go to artist, share and the rest (`TrackMenu.tsx`).
+4. **Full-screen player and song info** with the F key.
+5. **Watch,** with Media Foundation first.
+6. Check every page on screen, tick `docs/phase-4.md`, then ask the owner to approve phase 4 and ask about phase 5.
