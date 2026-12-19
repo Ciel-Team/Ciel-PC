@@ -1,0 +1,59 @@
+//! Asks the real YouTube Music, signed out. Not part of the usual checks, since it needs
+//! the internet: `cargo test -p ciel-core --test youtube_live -- --ignored --nocapture`
+
+use ciel_core::youtube::{Library, YouTube};
+
+#[test]
+#[ignore = "needs the internet"]
+fn every_page_answers() {
+    let youtube = YouTube::connect().unwrap();
+    let countries = ["US".to_owned(), "JP".to_owned()];
+
+    let home = youtube.home(&countries).unwrap();
+    assert!(home.shelves.len() > 1 && home.has_more());
+    assert!(!youtube.more_home(&home).unwrap().shelves.is_empty());
+    assert!(!youtube.explore(&countries).unwrap().shelves.is_empty());
+    assert!(!youtube.new_releases(&countries).unwrap().shelves.is_empty());
+
+    let moods = youtube.categories().unwrap();
+    let mood = youtube.browse(&moods[0].categories[0].link).unwrap().data;
+    assert!(!mood.shelves.is_empty() || !mood.grid.is_empty());
+
+    let found = youtube.search("radiohead").unwrap();
+    assert!(!found.top.is_empty() && !found.albums.is_empty());
+    assert!(!youtube.suggestions("radio").unwrap().queries.is_empty());
+    assert!(youtube.search_songs("radiohead creep").unwrap().len() > 5);
+    assert!(youtube.search_videos("radiohead creep").unwrap().len() > 5);
+
+    let album = youtube.album(&found.albums[0].id).unwrap();
+    assert!(!album.tracks.is_empty() && !album.artists.is_empty());
+    let artist = youtube.artist("UCr_iyUANcn9OX_yy9piYoLw").unwrap();
+    assert_eq!(
+        (artist.name.as_str(), artist.top_songs.len()),
+        ("Radiohead", 20)
+    );
+
+    // A list long enough to come in parts.
+    let songs = artist.top_songs_see_all.unwrap();
+    let playlist = youtube.playlist(&songs.browse_id).unwrap();
+    assert!(playlist.data.tracks.len() >= 100);
+    let more = youtube.more_tracks(&playlist.next.unwrap()).unwrap().data;
+    assert!(!more.is_empty() && more[0] != playlist.data.tracks[0]);
+
+    let song = &artist.top_songs[0];
+    let radio = youtube.radio(&song.video_id).unwrap();
+    assert!(radio.candidates.len() > 20 && !radio.seed_is_video);
+    let stream = youtube.stream(&song.video_id).unwrap();
+    assert!(stream.seconds > 60.0 && stream.bytes > 1_000_000);
+
+    // Signed out, the library is empty rather than a fault.
+    assert!(
+        youtube
+            .library(Library::Albums)
+            .unwrap()
+            .data
+            .grid
+            .is_empty()
+    );
+    assert!(youtube.set_like(&song.video_id, Some(true)).is_err());
+}

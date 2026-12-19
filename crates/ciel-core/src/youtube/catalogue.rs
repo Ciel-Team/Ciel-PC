@@ -1,0 +1,217 @@
+//! Everything there is to ask YouTube Music for.
+
+use anyhow::{Context, Result};
+use serde_json::{Value, json};
+
+use super::{YouTube, pages, read::find, regions::Feed};
+use crate::model::{
+    ArtistPage, BrowsePage, CategoryGroup, Link, ListPage, Radio, SearchResults, Suggestions, Track,
+};
+
+/// How many of an artist's top songs are listed.
+const TOP_SONGS: usize = 20;
+const ONLY_SONGS: &str = "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D";
+const ONLY_VIDEOS: &str = "EgWKAQIQAWoKEAkQChAFEAMQBA%3D%3D";
+
+/// One part of something long. `next` asks for the part after it.
+pub struct Part<T> {
+    pub data: T,
+    pub next: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Library {
+    /// YouTube has no "recently added", so this is the listening history.
+    Recent,
+    Artists,
+    Albums,
+    Songs,
+    MadeForYou,
+    Playlists,
+}
+
+impl Library {
+    pub fn title(self) -> &'static str {
+        self.about().0
+    }
+
+    fn about(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Recent => ("Recently Played", "FEmusic_history"),
+            Self::Artists => ("Artists", "FEmusic_library_corpus_track_artists"),
+            Self::Albums => ("Albums", "FEmusic_liked_albums"),
+            Self::Songs => ("Songs", "FEmusic_liked_videos"),
+            Self::MadeForYou => ("Made for You", "FEmusic_mixed_for_you"),
+            Self::Playlists => ("All Playlists", "FEmusic_liked_playlists"),
+        }
+    }
+}
+
+impl YouTube {
+    fn page(&self, id: &str) -> Result<Value> {
+        self.call("browse", json!({ "browseId": id }))
+    }
+
+    pub(super) fn next_part(&self, token: &str) -> Result<Value> {
+        self.call("browse", json!({ "continuation": token }))
+    }
+
+    /// Home, as the given countries see it; their shelves are merged.
+    pub fn home(&self, countries: &[String]) -> Result<Feed> {
+        Feed::read(countries, |country| {
+            self.in_country(country).page("FEmusic_home")
+        })
+    }
+
+    pub fn more_home(&self, feed: &Feed) -> Result<Feed> {
+        feed.read_next(|country, token| self.in_country(country).next_part(token))
+    }
+
+    pub fn explore(&self, countries: &[String]) -> Result<Feed> {
+        Feed::read(countries, |country| {
+            self.in_country(country).page("FEmusic_explore")
+        })
+    }
+
+    pub fn new_releases(&self, countries: &[String]) -> Result<Feed> {
+        Feed::read(countries, |country| {
+            self.in_country(country).page("FEmusic_new_releases")
+        })
+    }
+
+    pub fn categories(&self) -> Result<Vec<CategoryGroup>> {
+        Ok(pages::categories(&self.page("FEmusic_moods_and_genres")?))
+    }
+
+    pub fn search(&self, query: &str) -> Result<SearchResults> {
+        let reply = self.call("search", json!({ "query": query }))?;
+        Ok(pages::search(&reply))
+    }
+
+    pub fn search_songs(&self, query: &str) -> Result<Vec<Track>> {
+        self.search_only(query, ONLY_SONGS)
+    }
+
+    pub fn search_videos(&self, query: &str) -> Result<Vec<Track>> {
+        self.search_only(query, ONLY_VIDEOS)
+    }
+
+    fn search_only(&self, query: &str, kind: &str) -> Result<Vec<Track>> {
+        let reply = self.call("search", json!({ "query": query, "params": kind }))?;
+        Ok(pages::found_tracks(&reply))
+    }
+
+    pub fn suggestions(&self, typed: &str) -> Result<Suggestions> {
+        let reply = self.call("music/get_search_suggestions", json!({ "input": typed }))?;
+        Ok(pages::suggestions(&reply))
+    }
+
+    pub fn album(&self, id: &str) -> Result<ListPage> {
+        Ok(pages::album(id, &self.page(id)?))
+    }
+
+    /// The artist's page lists five songs, so its "Top songs" playlist fills the list out.
+    pub fn artist(&self, id: &str) -> Result<ArtistPage> {
+        let mut page = pages::artist(id, &self.page(id)?);
+        let full = page
+            .top_songs_see_all
+            .as_ref()
+            .filter(|link| link.browse_id.starts_with("VL"))
+            .and_then(|link| self.playlist(&link.browse_id).ok());
+        if let Some(full) = full.filter(|full| full.data.tracks.len() > page.top_songs.len()) {
+            page.top_songs = full.data.tracks;
+            page.top_songs.truncate(TOP_SONGS);
+        }
+        Ok(page)
+    }
+
+    pub fn playlist(&self, id: &str) -> Result<Part<ListPage>> {
+        let page_id = match id.starts_with("VL") {
+            true => id.to_owned(),
+            false => format!("VL{id}"),
+        };
+        let reply = self.page(&page_id)?;
+        Ok(Part {
+            data: pages::playlist(id, &reply),
+            next: pages::more_tracks(&reply).1,
+        })
+    }
+
+    pub fn more_tracks(&self, token: &str) -> Result<Part<Vec<Track>>> {
+        let (data, next) = pages::more_tracks(&self.next_part(token)?);
+        // YouTube often offers one more part than it has.
+        let next = next.filter(|_| !data.is_empty());
+        Ok(Part { data, next })
+    }
+
+    /// Whatever a "See All", a mood or a genre leads to.
+    pub fn browse(&self, link: &Link) -> Result<Part<BrowsePage>> {
+        let mut body = json!({ "browseId": link.browse_id });
+        if let Some(params) = &link.params {
+            body["params"] = json!(params);
+        }
+        Ok(part(&self.call("browse", body)?))
+    }
+
+    pub fn more_browse(&self, token: &str) -> Result<Part<BrowsePage>> {
+        Ok(part(&self.next_part(token)?))
+    }
+
+    pub fn library(&self, section: Library) -> Result<Part<BrowsePage>> {
+        let (title, id) = section.about();
+        let mut part = part(&self.page(id)?);
+        part.data.title = title.to_owned();
+        Ok(part)
+    }
+
+    /// What YouTube Music would play after this song.
+    pub fn radio(&self, id: &str) -> Result<Radio> {
+        let reply = self.call(
+            "next",
+            json!({ "videoId": id, "playlistId": format!("RDAMVM{id}"), "params": "wAEB" }),
+        )?;
+        Ok(pages::radio(id, &reply))
+    }
+
+    /// `Some(true)` for liked, `Some(false)` for disliked.
+    pub fn like(&self, id: &str) -> Result<Option<bool>> {
+        let reply = self.call("next", json!({ "videoId": id }))?;
+        let button = find(&reply["playerOverlays"], "likeButtonRenderer");
+        Ok(match button["likeStatus"].as_str() {
+            Some("LIKE") => Some(true),
+            Some("DISLIKE") => Some(false),
+            _ => None,
+        })
+    }
+
+    pub fn set_like(&self, id: &str, like: Option<bool>) -> Result<()> {
+        self.rate(json!({ "videoId": id }), like)
+    }
+
+    /// Adds an album or a playlist to the library, or takes it out.
+    pub fn set_saved(&self, playlist_id: &str, saved: bool) -> Result<()> {
+        self.rate(json!({ "playlistId": playlist_id }), saved.then_some(true))
+    }
+
+    fn rate(&self, target: Value, like: Option<bool>) -> Result<()> {
+        self.is_signed_in()
+            .then_some(())
+            .context("sign in to YouTube Music first")?;
+        let endpoint = match like {
+            Some(true) => "like/like",
+            Some(false) => "like/dislike",
+            None => "like/removelike",
+        };
+        self.call(endpoint, json!({ "target": target }))?;
+        Ok(())
+    }
+}
+
+fn part(reply: &Value) -> Part<BrowsePage> {
+    let data = pages::browse(reply);
+    let empty = data.shelves.is_empty() && data.grid.is_empty() && data.tracks.is_empty();
+    Part {
+        data,
+        next: pages::next_browse(reply).filter(|_| !empty),
+    }
+}
