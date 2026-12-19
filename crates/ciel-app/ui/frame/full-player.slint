@@ -1,0 +1,177 @@
+// The full-screen player (F), and Song Info for the song in the menu.
+
+import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Menus, Music, Pages } from "../state.slint";
+import { Label, SongTitle } from "../pieces/basics.slint";
+import { IconButton } from "../pieces/buttons.slint";
+import { Slider } from "../pieces/controls.slint";
+import { Dialog } from "../pieces/messages.slint";
+import { Artwork } from "../pieces/art.slint";
+import { Transport } from "player-bar.slint";
+import { Frame } from "tokens.slint";
+
+// shortcut: no video, lyrics column or window full screen yet; the Watch page and phase 5 bring them.
+export component FullPlayer inherits Rectangle {
+    callback closed;
+    callback panel(string);
+    property <length> art: min(Frame.full-art, root.height * 0.46, root.width - 2 * Sizes.margin);
+    property <int> second: round(line.shown * Music.now.duration);
+
+    background: Colors.page;
+
+    // The artwork, blurred, fills the window behind everything.
+    Artwork {
+        width: 100%;
+        height: 100%;
+        border-radius: 0px;
+        source: Music.now.item.art;
+    }
+
+    Rectangle {
+        backdrop-blur: Frame.full-blur;
+        background: Colors.full-tint;
+    }
+
+    TouchArea { }
+
+    IconButton {
+        x: Frame.full-corner;
+        y: Frame.full-corner;
+        width: Frame.full-corner-button;
+        height: Frame.full-corner-button;
+        label: "Close";
+        icon: Icons.chevron-right;
+        transform-rotation: 90deg;
+        tint: Colors.primary;
+        clicked => { root.closed(); }
+    }
+
+    column := Rectangle {
+        x: (root.width - root.art) / 2;
+        y: max(Frame.full-corner + Frame.full-corner-button, (root.height - self.height) / 2 - Frame.full-corner);
+        width: root.art;
+        height: root.art + Frame.full-words-gap + Fonts.player-title.line + Fonts.player-line.line + 2 * Frame.full-line-gap + Frame.full-transport-gap + Frame.transport-wide * Frame.full-transport;
+
+        Rectangle {
+            y: 0px;
+            height: root.art;
+            border-radius: Frame.full-art-radius;
+            background: Colors.placeholder;
+            drop-shadow-blur: Frame.full-art-shadow;
+            drop-shadow-color: Colors.full-art-shadow;
+
+            Artwork {
+                border-radius: Frame.full-art-radius;
+                source: Music.now.item.art;
+            }
+        }
+
+        SongTitle {
+            x: 0px;
+            y: root.art + Frame.full-words-gap - Fonts.player-title.line / 2;
+            width: parent.width - 2 * (Frame.full-button + Frame.full-line-gap / 2);
+            height: self.preferred-height;
+            text: Music.now.item.title;
+            explicit: Music.now.item.explicit;
+            style: Fonts.player-title;
+        }
+
+        Label {
+            x: 0px;
+            y: root.art + Frame.full-words-gap + Fonts.player-title.line / 2;
+            width: parent.width - 2 * Frame.full-button;
+            text: Music.now.problem != "" ? Music.now.problem : Music.now.item.detail + (Music.now.item.album != "" ? " • " + Music.now.item.album : "");
+            style: Fonts.player-line;
+            color: Music.now.problem != "" ? Colors.key : Colors.secondary;
+        }
+
+        for action[i] in [
+            { label: Music.liked ? "Liked" : "Like", icon: Music.liked ? Icons.star-fill : Icons.star },
+            { label: "More", icon: Icons.more },
+        ]: IconButton {
+            x: parent.width - (2 - i) * Frame.full-button - (1 - i) * Frame.full-line-gap / 2;
+            y: root.art + Frame.full-words-gap - Frame.full-button / 2;
+            width: Frame.full-button;
+            height: Frame.full-button;
+            label: action.label;
+            icon: action.icon;
+            tint: Colors.primary;
+            fill: Colors.quinary;
+            enabled: Music.has-song;
+            clicked => {
+                if i == 0 {
+                    Music.like();
+                } else {
+                    Menus.show-song("song", Music.now.item, -1, { x: self.absolute-position.x, y: self.absolute-position.y }, self.width);
+                }
+            }
+        }
+
+        line := Slider {
+            y: root.art + Frame.full-words-gap + Fonts.player-title.line / 2 + Fonts.player-line.line + Frame.full-line-gap;
+            label: "Seek";
+            enabled: Music.now.duration > 0;
+            brightens: false;
+            value: Music.now.duration > 0 ? Music.now.position / Music.now.duration : 0;
+            value-text: Music.clock(Music.now.position);
+            step: 5 / max(1, Music.now.duration);
+            big-step: 30 / max(1, Music.now.duration);
+            set(value) => { Music.seek(value * Music.now.duration); }
+        }
+
+        for side in 2: Label {
+            x: side == 0 ? 0px : parent.width - self.width;
+            y: line.y + line.height;
+            width: self.preferred-width;
+            text: side == 0 ? Music.clock(root.second) : "−" + Music.clock(max(0, Music.now.duration - root.second));
+            style: Fonts.subhead;
+            color: Colors.tertiary;
+        }
+
+        Transport {
+            x: (parent.width - self.width) / 2;
+            y: line.y + line.height + Frame.full-transport-gap;
+            height: Frame.transport-wide;
+            transform-scale: Frame.full-transport;
+        }
+    }
+
+    for corner[i] in [
+        { label: "Lyrics", icon: Icons.lyrics, panel: "lyrics" },
+        { label: "Playing Next", icon: Icons.up-next, panel: "up-next" },
+    ]: IconButton {
+        x: i == 0 ? Frame.full-corner : root.width - Frame.full-corner - self.width;
+        y: root.height - Frame.full-corner - self.height;
+        width: Frame.full-corner-button;
+        height: Frame.full-corner-button;
+        label: corner.label;
+        icon: corner.icon;
+        clicked => { root.panel(corner.panel); }
+    }
+}
+
+// What there is to know about a song, as today's Song Info lists it.
+// shortcut: views, likes, release date and credits need a lookup; only what Ciel holds shows.
+export component SongInfo inherits Dialog {
+    title: Menus.item.title;
+    text: Menus.item.detail;
+    no: "Close";
+
+    VerticalLayout {
+        width: Frame.info-width;
+
+        for row in [
+            { label: "Album", value: Menus.item.album },
+            { label: "Duration", value: Menus.item.duration },
+            { label: "Explicit", value: Menus.item.explicit ? "Yes" : "" },
+            { label: "Video ID", value: Menus.item.id },
+        ]: HorizontalLayout {
+            height: row.value == "" ? 0px : Frame.info-row;
+            visible: row.value != "";
+
+            Label { width: Frame.info-label; text: row.label; style: Fonts.callout; color: Colors.secondary; vertical-alignment: center; }
+            Label { text: row.value; horizontal-alignment: right; vertical-alignment: center; }
+        }
+    }
+}

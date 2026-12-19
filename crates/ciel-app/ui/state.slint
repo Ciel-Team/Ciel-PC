@@ -63,6 +63,8 @@ export global Music {
     in property <string> playing-from;
     in property <bool> can-clear;
     in property <bool> liked;
+    // The full-screen player is open.
+    in-out property <bool> full;
     out property <bool> has-song: root.now.item.id != "";
     out property <float> level: root.now.muted ? 0 : root.now.volume;
 

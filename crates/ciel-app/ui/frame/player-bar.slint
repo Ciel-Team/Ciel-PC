@@ -31,7 +31,7 @@ component PlayButton inherits TransportButton {
     }
 }
 
-component Transport inherits Rectangle {
+export component Transport inherits Rectangle {
     width: Frame.transport-width;
 
     IconButton {
@@ -96,6 +96,15 @@ component Track inherits Rectangle {
             height: Frame.art;
             border-radius: Frame.art-radius;
             source: Music.now.item.art;
+        }
+
+        TouchArea {
+            x: 0px;
+            y: Frame.art-y;
+            width: Frame.art;
+            height: Frame.art;
+            mouse-cursor: pointer;
+            clicked => { Music.full = true; }
         }
 
         Rectangle {

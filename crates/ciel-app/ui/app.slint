@@ -22,6 +22,7 @@ import { Home } from "pages/home.slint";
 import { PageBody, PageTitle } from "pages/page.slint";
 import { Search } from "pages/search.slint";
 import { SignIn } from "sign-in.slint";
+import { FullPlayer, SongInfo } from "frame/full-player.slint";
 
 export { Account, Artist, Browse, Find, Icons, Lists, Radio, Look, Menus, Music, Pages, Pictures, SignIn, Toast }
 
@@ -96,6 +97,7 @@ export component App inherits Window {
             return accept;
         }
         if event.text == Key.Escape {
+            if Music.full { Music.full = false; return accept; }
             bar.panel = "";
             return accept;
         }
@@ -107,6 +109,10 @@ export component App inherits Window {
         if event.text.to-lowercase() == "m" {
             Music.mute();
             bar.reveal-volume();
+            return accept;
+        }
+        if event.text.to-lowercase() == "f" {
+            if Music.has-song || Music.full { Music.full = !Music.full; }
             return accept;
         }
         if event.text.to-lowercase() == "l" {
@@ -205,8 +211,24 @@ export component App inherits Window {
             }
         }
 
+        if Music.full: FullPlayer {
+            closed => { Music.full = false; }
+            panel(which) => {
+                Music.full = false;
+                bar.panel = which;
+            }
+        }
+
         MenuLayer {
             closed => { keys.focus(); }
+        }
+
+        if Pages.dialog == "song-info": SongInfo {
+            opacity: root.asking;
+            cancelled => {
+                Pages.dialog = "";
+                keys.focus();
+            }
         }
 
         if Pages.dialog == "support": SupportDialog {

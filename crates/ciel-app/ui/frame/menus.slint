@@ -2,7 +2,7 @@
 
 import { Motion } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Account, Browse, MenuRow, Menus, Music, Toast } from "../state.slint";
+import { Account, Browse, MenuRow, Menus, Music, Pages, Toast } from "../state.slint";
 import { MenuPanel } from "../pieces/menu.slint";
 import { Piece } from "../pieces/tokens.slint";
 import { Frame } from "tokens.slint";
@@ -30,6 +30,7 @@ export component MenuLayer inherits Rectangle {
         { kind: "line" },
         { id: "album", text: "Open album", icon: Icons.disc },
         { id: "artist", text: "Open artist", icon: Icons.people },
+        { id: "info", text: "Song Info" },
         { id: "share", text: "Share" },
     ];
     property <[MenuRow]> up-next: [
@@ -68,6 +69,8 @@ export component MenuLayer inherits Rectangle {
             Toast.say("Added to queue");
         } else if id == "album" || id == "artist" {
             Music.open-song-page(Menus.item.id, id);
+        } else if id == "info" {
+            Pages.dialog = "song-info";
         } else if id == "share" {
             copier.text = "https://ciel.party/watch?v=" + Menus.item.id;
             copier.select-all();
