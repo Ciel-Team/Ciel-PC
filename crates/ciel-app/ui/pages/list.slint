@@ -2,7 +2,8 @@
 
 import { Colors, Fonts, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Lists, Pages } from "../state.slint";
+import { Lists, Menus, Pages, Toast } from "../state.slint";
+import { SearchField } from "search.slint";
 import { Label, Paragraph, Pressable, SongTitle } from "../pieces/basics.slint";
 import { BackButton, IconButton } from "../pieces/buttons.slint";
 import { Artwork, Loader, Skeleton } from "../pieces/art.slint";
@@ -185,6 +186,44 @@ component Header inherits Rectangle {
                 icon: Lists.info.saved ? Icons.check : Icons.plus;
                 clicked => { Lists.save(); }
             }
+
+            if Lists.info.album: RoundButton {
+                label: "Order";
+                icon: Icons.list-music;
+                clicked => { Menus.show("album-order", { x: self.absolute-position.x, y: self.absolute-position.y }, self.width, self.height, false); }
+            }
+
+            if Lists.info.album: RoundButton {
+                label: "Search in album";
+                icon: Icons.search;
+                on: Lists.searching;
+                clicked => {
+                    Lists.searching = !Lists.searching;
+                    if !Lists.searching && Lists.words != "" {
+                        Lists.words = "";
+                        Lists.arrange();
+                    }
+                }
+            }
+
+            if Lists.info.album: RoundButton {
+                label: "More";
+                icon: Icons.more;
+                clicked => { Menus.show("album-more", { x: self.absolute-position.x, y: self.absolute-position.y }, self.width, self.height, false); }
+            }
+
+            if !Lists.info.album: RoundButton {
+                label: "Share";
+                icon: Icons.share;
+                clicked => {
+                    copier.text = Lists.info.share;
+                    copier.select-all();
+                    copier.copy();
+                    Toast.say("Link copied");
+                }
+            }
+
+            copier := TextInput { visible: false; width: 0px; }
         }
     }
 }
@@ -240,6 +279,20 @@ export component ListPageView inherits PageBody {
     }
 
     if !Lists.loading && Lists.problem == "": Header { }
+
+    if !Lists.loading && Lists.problem == "" && Lists.searching: HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-bottom: Page.field-margin;
+        alignment: start;
+
+        SearchField {
+            width: Page.field-width;
+            placeholder: "Search in album";
+            text <=> Lists.words;
+            init => { self.focus(); }
+            edited => { Lists.arrange(); }
+        }
+    }
 
     if !Lists.loading && Lists.problem == "" && Lists.info.album: HorizontalLayout {
         padding-left: Sizes.margin;

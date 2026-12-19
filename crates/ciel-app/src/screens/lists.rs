@@ -50,6 +50,12 @@ impl Lists {
         let on = lists.clone();
         view.on_load_more(move || on.load_more());
         let on = lists.clone();
+        view.on_arrange(move || on.arrange());
+        let on = lists.clone();
+        view.on_add_all(move |next| {
+            on.play(move |queue, tracks, source| queue.add(tracks, Some(source), next))
+        });
+        let on = lists.clone();
         view.on_retry(move || {
             let app = on.screen.window.unwrap();
             on.show(&app.global::<Pages>().get_page());
@@ -76,6 +82,9 @@ impl Lists {
         view.set_info(ListInfo::default());
         view.set_songs(list([]));
         view.set_more(list([]));
+        view.set_order("default".into());
+        view.set_words("".into());
+        view.set_searching(false);
         *self.lock() = None;
         let number = self.asked.fetch_add(1, Relaxed) + 1;
         let lists = self.clone();
@@ -164,10 +173,23 @@ impl Lists {
     fn play(&self, start: impl FnOnce(&mut Queue, Vec<Track>, &Source) -> Move + Send + 'static) {
         let open = self.lock();
         let Some(open) = open.as_ref() else { return };
-        let (tracks, source) = (open.page.tracks.clone(), source(open));
+        let app = self.screen.window.unwrap();
+        let view = app.global::<View>();
+        let tracks = arranged(&open.page.tracks, &view.get_order(), &view.get_words());
+        let source = source(open);
         self.screen
             .player
             .edit(move |queue, _| start(queue, tracks, &source));
+    }
+
+    /// Shows the songs in the order and with the words picked.
+    fn arrange(&self) {
+        let open = self.lock();
+        let Some(open) = open.as_ref() else { return };
+        let app = self.screen.window.unwrap();
+        let view = app.global::<View>();
+        let shown = arranged(&open.page.tracks, &view.get_order(), &view.get_words());
+        view.set_songs(list(shown.iter().map(song)));
     }
 
     fn save(&self) {
@@ -205,6 +227,28 @@ impl Lists {
             },
         );
     }
+}
+
+/// Today's album orders, then its search over titles and artists.
+fn arranged(tracks: &[Track], order: &str, words: &str) -> Vec<Track> {
+    let mut shown = tracks.to_vec();
+    match order {
+        "title-asc" => shown.sort_by_cached_key(|track| track.title.to_lowercase()),
+        "title-desc" => {
+            shown.sort_by_cached_key(|track| std::cmp::Reverse(track.title.to_lowercase()))
+        }
+        "reverse" => shown.reverse(),
+        _ => {}
+    }
+    let words = words.trim().to_lowercase();
+    if !words.is_empty() {
+        shown.retain(|track| {
+            format!("{} {}", track.title, track.artist_line())
+                .to_lowercase()
+                .contains(&words)
+        });
+    }
+    shown
 }
 
 /// Album songs carry no artist or cover of their own, so the queue credits the album's.
@@ -269,11 +313,38 @@ fn info(page: &ListPage, kind: SourceKind) -> ListInfo {
         footer: list(footer.into_iter().filter(|l| !l.is_empty()).map(Into::into)),
         can_save: page.library.is_some(),
         saved: page.library.as_ref().is_some_and(|saved| saved.saved),
+        share: match album {
+            true => format!("https://ciel.party/browse/{}", page.id),
+            false => format!(
+                "https://ciel.party/playlist?list={}",
+                page.id.trim_start_matches("VL")
+            ),
+        }
+        .into(),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn albums_sort_and_search_as_today() {
+        let track = |title: &str| ciel_core::model::Track {
+            title: title.into(),
+            ..Default::default()
+        };
+        let tracks = [track("b"), track("A"), track("c")];
+        let titles = |order: &str, words: &str| -> Vec<String> {
+            super::arranged(&tracks, order, words)
+                .into_iter()
+                .map(|t| t.title)
+                .collect()
+        };
+        assert_eq!(titles("default", ""), ["b", "A", "c"]);
+        assert_eq!(titles("title-asc", ""), ["A", "b", "c"]);
+        assert_eq!(titles("title-desc", ""), ["c", "b", "A"]);
+        assert_eq!(titles("reverse", " C "), ["c"]);
+    }
+
     use ciel_core::model::{ListPage, Named, Track};
 
     #[test]

@@ -168,6 +168,8 @@ export struct ListInfo {
     // Whether Add to Library shows, and whether it is in there.
     can-save: bool,
     saved: bool,
+    // Its ciel.party link.
+    share: string,
 }
 
 export global Lists {
@@ -184,6 +186,13 @@ export global Lists {
     callback shuffle;
     callback save;
     callback retry;
+    // Today's album order ("default", "title-asc", "title-desc" or "reverse") and search.
+    in-out property <string> order: "default";
+    in-out property <bool> searching;
+    in-out property <string> words;
+    callback arrange;
+    // Every song shown, next or last in the queue.
+    callback add-all(bool);
     callback load-more;
 }
 

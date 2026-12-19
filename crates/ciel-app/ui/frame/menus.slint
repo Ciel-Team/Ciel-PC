@@ -2,7 +2,7 @@
 
 import { Motion } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Account, Browse, MenuRow, Menus, Music, Pages, Toast } from "../state.slint";
+import { Account, Browse, Lists, MenuRow, Menus, Music, Pages, Toast } from "../state.slint";
 import { MenuPanel } from "../pieces/menu.slint";
 import { Piece } from "../pieces/tokens.slint";
 import { Frame } from "tokens.slint";
@@ -33,6 +33,18 @@ export component MenuLayer inherits Rectangle {
         { id: "info", text: "Song Info" },
         { id: "share", text: "Share" },
     ];
+    property <[MenuRow]> album-order: [
+        { id: "default", text: "Default order", checked: Lists.order == "default" },
+        { id: "title-asc", text: "Alphabetical (A to Z)", checked: Lists.order == "title-asc" },
+        { id: "title-desc", text: "Alphabetical (Z to A)", checked: Lists.order == "title-desc" },
+        { id: "reverse", text: "Reverse order", checked: Lists.order == "reverse" },
+    ];
+    property <[MenuRow]> album-more: [
+        { id: "next", text: "Play next", icon: Icons.play-next },
+        { id: "last", text: "Add to queue", icon: Icons.play-last },
+        { kind: "line" },
+        { id: "share", text: "Share" },
+    ];
     property <[MenuRow]> up-next: [
         { id: "now", text: "Play Now" },
         { id: "next", text: "Play Next" },
@@ -48,6 +60,13 @@ export component MenuLayer inherits Rectangle {
         { id: "12", text: "12 seconds", checked: Music.now.crossfade == 12 },
     ];
 
+    function copy(link: string) {
+        copier.text = link;
+        copier.select-all();
+        copier.copy();
+        Toast.say("Link copied");
+    }
+
     function pick(id: string) {
         if root.showing == "account" {
             Account.picked(id);
@@ -55,6 +74,15 @@ export component MenuLayer inherits Rectangle {
             Browse.set-activity(id);
         } else if root.showing == "crossfade" {
             Music.set-crossfade(id.to-float());
+        } else if root.showing == "album-order" {
+            Lists.order = id;
+            Lists.arrange();
+        } else if root.showing == "album-more" {
+            if id == "share" { root.copy(Lists.info.share); }
+            if id == "next" || id == "last" {
+                Lists.add-all(id == "next");
+                Toast.say(id == "next" ? "Playing next" : "Added to queue");
+            }
         } else if root.showing == "up-next" {
             if id == "now" { Music.jump(Menus.place); }
             if id == "next" { Music.play-next-again(Menus.place); }
@@ -72,10 +100,7 @@ export component MenuLayer inherits Rectangle {
         } else if id == "info" {
             Pages.dialog = "song-info";
         } else if id == "share" {
-            copier.text = "https://ciel.party/watch?v=" + Menus.item.id;
-            copier.select-all();
-            copier.copy();
-            Toast.say("Link copied");
+            root.copy("https://ciel.party/watch?v=" + Menus.item.id);
         }
     }
 
@@ -101,7 +126,7 @@ export component MenuLayer inherits Rectangle {
         opacity: root.openness;
         transform-scale: 0.94 + 0.06 * root.openness;
         transform-origin: { x: root.showing == "account" || root.showing == "activity" ? 0px : self.width, y: self.goes-over ? self.height : 0px };
-        rows: root.showing == "account" ? Account.menu : root.showing == "activity" ? Browse.activities : root.showing == "crossfade" ? root.crossfade : root.showing == "up-next" ? root.up-next : root.song;
+        rows: root.showing == "account" ? Account.menu : root.showing == "activity" ? Browse.activities : root.showing == "crossfade" ? root.crossfade : root.showing == "up-next" ? root.up-next : root.showing == "album-order" ? root.album-order : root.showing == "album-more" ? root.album-more : root.song;
         picked(id) => {
             Menus.open = "";
             root.pick(id);
