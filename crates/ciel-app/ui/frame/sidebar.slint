@@ -1,0 +1,143 @@
+import { Colors, Fonts, Look, Motion, Sizes, TextStyle } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Account, Menus, Pages } from "../state.slint";
+import { Label, Pressable } from "../pieces/basics.slint";
+import { Artwork } from "../pieces/art.slint";
+import { Frame } from "tokens.slint";
+
+component SideButton inherits Pressable {
+    in property <bool> current;
+    in property <TextStyle> style: Fonts.nav;
+    in property <length> text-x: Frame.nav-text;
+    // Goes from 1 to 0 as the sidebar closes.
+    in property <float> openness;
+
+    x: Frame.nav-x;
+    height: Frame.nav-height;
+    radius: Frame.nav-radius;
+
+    Rectangle {
+        border-radius: root.radius;
+        background: root.current ? Colors.selected : root.hovered ? Colors.quinary : transparent;
+        animate background { duration: Motion.quick; }
+    }
+
+    @children
+
+    Label {
+        x: root.text-x;
+        y: (root.height - self.height) / 2 - Frame.nav-lift;
+        width: max(0px, root.width - self.x);
+        text: root.label;
+        style: root.style;
+        opacity: root.openness;
+        visible: root.openness > 0;
+    }
+}
+
+component SideIcon inherits Image {
+    in property <bool> current;
+
+    x: Frame.nav-inset;
+    width: Frame.nav-icon;
+    height: Frame.nav-icon;
+    colorize: root.current && !Look.has-artist-color ? Colors.key : Colors.side-icon;
+    animate colorize { duration: Motion.quick; }
+}
+
+export component Sidebar inherits Rectangle {
+    // The page that is already open was clicked.
+    callback to-top;
+
+    property <float> openness: Look.sidebar-collapsed ? 0 : 1;
+    property <length> button-width: root.width - Frame.nav-margin;
+    animate openness {
+        duration: Look.sidebar-collapsed ? Motion.panel : Motion.sidebar-open;
+        easing: Look.sidebar-collapsed ? cubic-bezier(0.4, 0, 0.2, 1) : Motion.settle;
+    }
+
+    function go(page: string) {
+        if Pages.page == page { root.to-top(); } else { Pages.open(page); }
+    }
+
+    width: Frame.sidebar-small + (Frame.sidebar - Frame.sidebar-small) * root.openness;
+    background: Colors.sidebar;
+    backdrop-blur: Frame.sidebar-blur;
+
+    Image {
+        x: Frame.logo-x-small + (Frame.logo-x - Frame.logo-x-small) * root.openness;
+        y: Frame.logo-y;
+        width: Frame.logo;
+        source: Icons.ciel;
+        colorize: Colors.side-icon;
+    }
+
+    Label {
+        x: Frame.name-x;
+        y: Frame.name-y;
+        text: "Ciel";
+        style: Fonts.brand;
+        opacity: root.openness;
+    }
+
+    for item[i] in [
+        { icon: Icons.search, label: "Search", page: "/search" },
+        { icon: Icons.home, label: "Home", page: "/" },
+        { icon: Icons.explore, label: "Explore", page: "/explore" },
+        { icon: Icons.radio, label: "Radio", page: "/radio" },
+        { icon: Icons.library, label: "Library", page: "/library" },
+    ]: SideButton {
+        y: Frame.nav-y + i * Frame.nav-step;
+        width: root.button-width;
+        label: item.label;
+        current: Pages.page == item.page;
+        openness: root.openness;
+        clicked => { root.go(item.page); }
+
+        SideIcon { source: item.icon; current: Pages.page == item.page; }
+    }
+
+    SideButton {
+        y: root.height - Frame.collapse-bottom;
+        width: root.button-width;
+        label: Look.sidebar-collapsed ? "Expand sidebar" : "Collapse sidebar";
+        openness: root.openness;
+        clicked => {
+            Look.sidebar-collapsed = !Look.sidebar-collapsed;
+            Look.save();
+        }
+
+        SideIcon { source: Icons.sidebar; }
+    }
+
+    account := SideButton {
+        y: root.height - Frame.account-bottom;
+        width: root.button-width;
+        label: Account.signed-in && Account.name != "" ? Account.name : "Account";
+        style: Fonts.account;
+        text-x: Frame.account-text;
+        openness: root.openness;
+        clicked => { Menus.show("account", self.absolute-position, self.width, self.height, true); }
+
+        Artwork {
+            x: Frame.avatar-x;
+            width: Frame.avatar;
+            height: Frame.avatar;
+            border-radius: self.width / 2;
+            background: Colors.quinary;
+            source: Account.picture;
+
+            if Account.picture == "": Image {
+                width: Frame.avatar-icon;
+                source: Icons.person;
+                colorize: Colors.secondary;
+            }
+        }
+    }
+
+    Rectangle {
+        x: parent.width - Sizes.hairline;
+        width: Sizes.hairline;
+        background: Colors.sidebar-edge;
+    }
+}

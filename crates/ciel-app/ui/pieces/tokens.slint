@@ -1,0 +1,147 @@
+// The sizes of the shared pieces.
+export global Piece {
+    out property <length> icon: 18px;
+    out property <length> icon-button: 28px;
+    out property <length> drag-least: 4px;
+    out property <length> badge: 12px;
+    out property <length> badge-gap: 5px;
+
+    out property <length> button-height: 32px;
+    out property <length> button-inset: 16px;
+
+    out property <length> round-button: 32px;
+    out property <length> back-button: 36px;
+    out property <length> back-icon: 20px;
+
+    out property <length> slider-height: 32px;
+    out property <length> slider-track: 4px;
+    out property <length> slider-track-hover: 8px;
+
+    out property <length> switch-width: 62px;
+    out property <length> switch-height: 28px;
+    out property <length> switch-inset: 2px;
+    out property <length> thumb-width: 38px;
+    out property <length> thumb-height: 24px;
+    out property <length> held-width: 50px;
+    out property <length> held-height: 34px;
+    out property <length> thumb-shadow: 3px;
+
+    out property <length> segments-inset: 3px;
+    out property <length> segments-gap: 2px;
+    out property <length> segment-width: 12px;
+    out property <length> segment-height: 23px;
+    out property <length> segment-shadow: 4px;
+
+    out property <length> menu-width: 220px;
+    out property <length> menu-wide: 260px;
+    out property <length> menu-song: 252px;
+    out property <length> menu-tile: 56px;
+    out property <length> menu-tile-gap: 4px;
+    out property <length> menu-inset: 6px;
+    out property <length> menu-radius: 16px;
+    out property <length> menu-blur: 32px;
+    out property <length> menu-shadow: 40px;
+    out property <length> menu-drop: 12px;
+    out property <length> menu-gap: 5px;
+    out property <length> menu-edge: 8px;
+    out property <length> menu-row: 36px;
+    out property <length> menu-row-radius: 9px;
+    out property <length> menu-row-inset: 10px;
+    out property <length> menu-row-gap: 10px;
+    out property <length> menu-line: 11px;
+    out property <length> menu-line-inset: 8px;
+    out property <length> menu-heading: 26px;
+    out property <length> menu-check: 14px;
+    out property <length> menu-icon: 20px;
+
+    out property <length> dialog-width: 420px;
+    out property <length> dialog-margin: 32px;
+    out property <length> dialog-radius: 20px;
+    out property <length> dialog-inset: 24px;
+    out property <length> dialog-gap: 16px;
+    out property <length> dialog-button: 29px;
+    out property <length> dialog-button-inset: 14px;
+    out property <length> dialog-button-gap: 8px;
+
+    out property <length> toast-bottom: 96px;
+    out property <length> toast-width: 480px;
+    out property <length> toast-inset: 20px;
+    out property <length> toast-height: 36px;
+    out property <length> toast-gap: 12px;
+    out property <length> toast-button: 24px;
+
+    out property <length> art-radius-small: 5px;
+    out property <length> art-radius: 10px;
+    out property <length> play-button: 30px;
+    out property <length> play-inset: 10px;
+    out property <length> play-icon: 16px;
+    out property <length> more-inset: 8px;
+    out property <length> card-gap: 10px;
+    out property <length> card-line-gap: 3px;
+    out property <length> card-text: 48px;
+    out property <length> circle-text: 26px;
+
+    out property <length> row: 55px;
+    out property <length> row-art: 40px;
+    out property <length> shelf-row-gap: 16px;
+    out property <length> row-gap: 12px;
+    out property <length> row-radius: 6px;
+
+    out property <length> list-row: 54px;
+    out property <length> list-head: 32px;
+    out property <length> list-inset: 10px;
+    out property <length> list-gap: 16px;
+    out property <length> list-time: 64px;
+    // Where these columns start, as a part of the width.
+    out property <float> list-artist: 0.42;
+    out property <float> list-album: 0.67;
+    // A playlist's, as today: 396 / 274 / 274 / 141 at 1440 px.
+    out property <float> playlist-artist: 0.365;
+    out property <float> playlist-album: 0.6175;
+    out property <length> list-radius: 12px;
+
+    out property <length> bars: 24px;
+    out property <length> bar-width: 3px;
+    out property <length> bar-gap: 2px;
+    out property <length> bars-height: 14px;
+    out property <[float]> bar-low: [0.38, 0.78, 0.52];
+
+    out property <length> shelf-top: 36px;
+    out property <length> shelf-head: 36px;
+    out property <length> shelf-gap: 20px;
+    out property <length> shelf-gap-narrow: 10px;
+    out property <length> shelf-chevron: 18px;
+    out property <length> arrow-width: 28px;
+    out property <length> arrow-height: 52px;
+    out property <length> arrow-inset: 6px;
+    out property <length> arrow-icon: 16px;
+    // Pictures start loading this far before they scroll into view.
+    out property <length> ahead: 600px;
+
+    // Cards get more room as the window grows; a narrow one gives them a fixed width.
+    out property <length> medium-window: 1260px;
+    out property <length> large-window: 1580px;
+    out property <length> huge-window: 1940px;
+    out property <length> square-narrow: 144px;
+    // Explore's first six releases.
+    out property <length> hero-card: 220px;
+    out property <float> hero-share: 0.65;
+    out property <length> tracks-narrow: 270px;
+    out property <length> video-narrow: 200px;
+    out property <length> circle-narrow: 118px;
+
+    out property <length> line-radius: 3px;
+    out property <length> glow: 240px;
+
+    out property <length> message-width: 420px;
+    out property <length> message-top: 80px;
+    out property <length> message-gap: 8px;
+    out property <length> message-button-gap: 12px;
+
+    out property <length> loader-dot: 4px;
+
+    out property <length> scroll-width: 6px;
+    out property <length> scroll-inset: 3px;
+    out property <length> no-limit: 100000px;
+    out property <length> scroll-least: 28px;
+}

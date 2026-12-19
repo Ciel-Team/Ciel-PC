@@ -1,0 +1,166 @@
+//! Search: suggestions while typing, then the results grouped by kind, as today.
+//!
+//! shortcut: YouTube Music only; today's YouTube, JioSaavn and addon scopes come with addons.
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicU32, Ordering::Relaxed},
+};
+
+use ciel_core::model::{CategoryGroup, Item, Kind, Layout, SearchResults, Shelf};
+use slint::{ComponentHandle, ModelRc};
+
+use super::{Screen, browse, card, list, pages, track};
+use crate::{App, CategoryGroup as GroupRow, Completion, Find};
+
+pub fn join(app: &App, screen: &Screen) {
+    let view = app.global::<Find>();
+    // Counts searches and suggestions, so a slow answer never covers a newer one.
+    let (asked, typed) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicU32::new(0)));
+    let on = screen.clone();
+    view.on_search(move |words| search(&on, &asked, words.trim()));
+    let on = screen.clone();
+    view.on_suggest(move |words| suggest(&on, &typed, words.trim()));
+    let on = screen.clone();
+    view.on_load_groups(move || load_groups(&on));
+}
+
+fn search(screen: &Screen, asked: &Arc<AtomicU32>, words: &str) {
+    let app = screen.window.unwrap();
+    let view = app.global::<Find>();
+    view.set_searched(words.into());
+    view.set_problem("".into());
+    view.set_top(ModelRc::default());
+    view.set_shelves(ModelRc::default());
+    if words.is_empty() {
+        return;
+    }
+    view.set_searching(true);
+    let number = asked.fetch_add(1, Relaxed) + 1;
+    let (newest, songs, words) = (asked.clone(), screen.songs.clone(), words.to_owned());
+    screen.ask(
+        move |youtube| youtube.search(&words),
+        move |app, results| {
+            if newest.load(Relaxed) != number {
+                return;
+            }
+            let view = app.global::<Find>();
+            view.set_searching(false);
+            match results {
+                Ok(results) => {
+                    let all = results
+                        .top
+                        .iter()
+                        .chain(&results.songs)
+                        .chain(&results.videos);
+                    songs.know(all.filter_map(track));
+                    view.set_top(list(results.top.iter().map(top)));
+                    view.set_shelves(list(shelves(results).iter().map(pages::shelf)));
+                }
+                Err(problem) => view.set_problem(format!("{problem:#}").into()),
+            }
+        },
+    );
+}
+
+/// A best match says what it is, then who by, as today: "Song · Radiohead".
+fn top(item: &Item) -> crate::Item {
+    let kind = match item.kind {
+        Kind::Song => "Song",
+        Kind::Video => "Video",
+        Kind::Album => "Album",
+        Kind::Playlist => "Playlist",
+        Kind::Artist => "Artist",
+        Kind::Episode => "Episode",
+        Kind::Podcast => "Podcast",
+        Kind::Unknown => "",
+    };
+    let by: Vec<&str> = item
+        .artists
+        .iter()
+        .map(|artist| artist.name.as_str())
+        .collect();
+    let by = if item.kind == Kind::Artist {
+        String::new()
+    } else {
+        by.join(", ")
+    };
+    let line: Vec<&str> = [kind, by.as_str()]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect();
+    crate::Item {
+        detail: line.join(" · ").into(),
+        ..card(item)
+    }
+}
+
+/// Today's order: artists, albums, songs, playlists, then videos.
+fn shelves(results: SearchResults) -> Vec<Shelf> {
+    let shelf = |title: &str, items: Vec<Item>, layout| Shelf {
+        title: title.into(),
+        strapline: None,
+        layout,
+        items,
+        see_all: None,
+    };
+    let all = [
+        shelf("Artists", results.artists, Layout::Circle),
+        shelf("Albums", results.albums, Layout::Square),
+        shelf("Songs", results.songs, Layout::Tracks),
+        shelf("Playlists", results.playlists, Layout::Square),
+        shelf("Videos", results.videos, Layout::Video),
+    ];
+    all.into_iter()
+        .filter(|shelf| !shelf.items.is_empty())
+        .collect()
+}
+
+fn suggest(screen: &Screen, typed: &Arc<AtomicU32>, words: &str) {
+    let number = typed.fetch_add(1, Relaxed) + 1;
+    let app = screen.window.unwrap();
+    let view = app.global::<Find>();
+    if words.is_empty() {
+        view.set_completions(ModelRc::default());
+        view.set_suggested(ModelRc::default());
+        return;
+    }
+    let (newest, songs, words) = (typed.clone(), screen.songs.clone(), words.to_owned());
+    screen.ask(
+        move |youtube| youtube.suggestions(&words),
+        move |app, found| {
+            let Ok(found) = found else { return };
+            if newest.load(Relaxed) != number {
+                return;
+            }
+            let view = app.global::<Find>();
+            let completions = found.queries.iter().map(|query| Completion {
+                typed: query.typed.as_str().into(),
+                rest: query.rest.as_str().into(),
+                text: query.text.as_str().into(),
+            });
+            view.set_completions(list(completions));
+            songs.know(found.items.iter().filter_map(track));
+            view.set_suggested(list(found.items.iter().map(card)));
+        },
+    );
+}
+
+fn load_groups(screen: &Screen) {
+    screen.ask(
+        |youtube| youtube.categories(),
+        |app, groups| {
+            let Ok(groups) = groups else { return };
+            let rows = groups.iter().map(|group: &CategoryGroup| GroupRow {
+                title: if group.title.is_empty() {
+                    "Browse Categories"
+                } else {
+                    &group.title
+                }
+                .into(),
+                categories: list(browse::categories(std::slice::from_ref(group))),
+            });
+            app.global::<Find>().set_groups(list(rows));
+        },
+    );
+}

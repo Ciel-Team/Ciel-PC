@@ -1,0 +1,134 @@
+// Home's Picked for you and its row of moods, as today.
+
+import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Browse, Pages, PickCard } from "../state.slint";
+import { Artwork } from "../pieces/art.slint";
+import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
+import { Piece } from "../pieces/tokens.slint";
+import { MoodButton } from "browse.slint";
+import { Page } from "tokens.slint";
+
+component PickTile inherits Pressable {
+    in property <PickCard> pick;
+    in property <int> index;
+
+    radius: Page.mood-radius;
+    label: root.pick.eyebrow + ", " + root.pick.title;
+    clicked => { Pages.play-pick(root.index); }
+
+    Rectangle {
+        border-radius: root.radius;
+        border-width: Sizes.hairline;
+        border-color: Colors.mood-edge;
+        background: Colors.pick-fill;
+        clip: true;
+
+        if root.pick.art != "": Artwork {
+            border-radius: 0px;
+            source: root.pick.art;
+        }
+
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.pick.drawn;
+            image-fit: cover;
+        }
+
+        // Keeps the words readable on a photo.
+        Rectangle {
+            y: parent.height / 2;
+            height: parent.height / 2;
+            background: @linear-gradient(180deg, transparent 0%, Colors.category-shade 100%);
+        }
+
+        if root.pick.branded: Image {
+            x: parent.width - self.width - Page.pick-brand-inset;
+            y: Page.pick-brand-inset;
+            width: Page.pick-brand;
+            height: Page.pick-brand;
+            source: Icons.ciel;
+            colorize: Colors.on-color;
+        }
+
+        VerticalLayout {
+            padding: Page.pick-inset;
+            alignment: end;
+
+            Label { text: root.pick.eyebrow; style: Fonts.pick-line; color: Colors.pick-eyebrow; }
+            Paragraph {
+                text: Pages.starting-pick == root.index ? "Starting…" : root.pick.title;
+                style: Fonts.pick-title;
+                color: Colors.on-color;
+            }
+            if root.pick.subtitle != "": Paragraph { text: root.pick.subtitle; style: Fonts.pick-line; color: Colors.pick-subtitle; }
+        }
+    }
+}
+
+export component PickedForYou inherits Rectangle {
+    property <length> card: min((root.width - 2 * Sizes.margin) * Page.pick-share, Page.pick-card);
+
+    height: Piece.shelf-top + Piece.shelf-head + root.card * Page.pick-shape;
+
+    Label {
+        x: Sizes.margin;
+        y: Piece.shelf-top;
+        text: "Picked for you";
+        style: Fonts.title-2-bold;
+    }
+
+    Flickable {
+        y: Piece.shelf-top + Piece.shelf-head;
+        height: root.card * Page.pick-shape;
+        content-width: max(self.width, Pages.picks.length * (root.card + Page.pick-gap) - Page.pick-gap + 2 * Sizes.margin);
+
+        for pick[i] in Pages.picks: PickTile {
+            x: Sizes.margin + i * (root.card + Page.pick-gap);
+            width: root.card;
+            height: root.card * Page.pick-shape;
+            pick: pick;
+            index: i;
+        }
+    }
+}
+
+// The moods for this hour, each a mix; the title leads to all of them.
+export component MoodShelf inherits Rectangle {
+    height: Piece.shelf-top + Piece.shelf-head + Page.mood-shelf-tile + Page.mood-title-gap + Fonts.mood-title.line;
+
+    Pressable {
+        x: Sizes.margin;
+        y: Piece.shelf-top;
+        width: title.preferred-width + Piece.shelf-chevron;
+        height: title.height;
+        radius: Piece.row-radius;
+        label: "Moods";
+        clicked => { Pages.open("/moods"); }
+
+        title := Label { x: 0px; width: self.preferred-width; text: "Moods"; style: Fonts.title-2-bold; }
+
+        Image {
+            x: title.width;
+            width: Piece.shelf-chevron;
+            source: Icons.chevron-right;
+            colorize: Colors.secondary;
+        }
+    }
+
+    Flickable {
+        y: Piece.shelf-top + Piece.shelf-head;
+        height: parent.height - self.y;
+        content-width: max(self.width, Browse.moods.length * (Page.mood-shelf-tile + Page.mood-gap) - Page.mood-gap + 2 * Sizes.margin);
+
+        for mood[i] in Browse.moods: MoodButton {
+            x: Sizes.margin + i * (Page.mood-shelf-tile + Page.mood-gap);
+            y: 0px;
+            width: Page.mood-shelf-tile;
+            id: mood.id;
+            title: mood.title;
+            art: mood.art;
+        }
+    }
+}

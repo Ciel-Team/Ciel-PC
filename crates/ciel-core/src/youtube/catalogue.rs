@@ -1,9 +1,9 @@
 //! Everything there is to ask YouTube Music for.
 
-use anyhow::{Context, Result};
+use anyhow::{Result, bail};
 use serde_json::{Value, json};
 
-use super::{YouTube, pages, read::find, regions::Feed};
+use super::{YouTube, pages, panel, read::find, regions::Feed};
 use crate::model::{
     ArtistPage, BrowsePage, CategoryGroup, Link, ListPage, Radio, SearchResults, Suggestions, Track,
 };
@@ -48,7 +48,7 @@ impl Library {
 }
 
 impl YouTube {
-    fn page(&self, id: &str) -> Result<Value> {
+    pub(super) fn page(&self, id: &str) -> Result<Value> {
         self.call("browse", json!({ "browseId": id }))
     }
 
@@ -56,9 +56,17 @@ impl YouTube {
         self.call("browse", json!({ "continuation": token }))
     }
 
+    /// The countries asked for, or the one YouTube sees this computer in.
+    fn countries(&self, chosen: &[String]) -> Vec<String> {
+        match chosen {
+            [] => vec![self.country.clone()],
+            _ => chosen.to_vec(),
+        }
+    }
+
     /// Home, as the given countries see it; their shelves are merged.
     pub fn home(&self, countries: &[String]) -> Result<Feed> {
-        Feed::read(countries, |country| {
+        Feed::read(&self.countries(countries), |country| {
             self.in_country(country).page("FEmusic_home")
         })
     }
@@ -68,13 +76,13 @@ impl YouTube {
     }
 
     pub fn explore(&self, countries: &[String]) -> Result<Feed> {
-        Feed::read(countries, |country| {
+        Feed::read(&self.countries(countries), |country| {
             self.in_country(country).page("FEmusic_explore")
         })
     }
 
     pub fn new_releases(&self, countries: &[String]) -> Result<Feed> {
-        Feed::read(countries, |country| {
+        Feed::read(&self.countries(countries), |country| {
             self.in_country(country).page("FEmusic_new_releases")
         })
     }
@@ -107,7 +115,12 @@ impl YouTube {
     }
 
     pub fn album(&self, id: &str) -> Result<ListPage> {
-        Ok(pages::album(id, &self.page(id)?))
+        let page = pages::album(id, &self.page(id)?);
+        // YouTube answers for albums it no longer has too, with nothing in it.
+        if page.title.is_empty() && page.tracks.is_empty() {
+            bail!("YouTube Music doesn’t have this album any more.");
+        }
+        Ok(page)
     }
 
     /// The artist's page lists five songs, so its "Top songs" playlist fills the list out.
@@ -170,7 +183,7 @@ impl YouTube {
             "next",
             json!({ "videoId": id, "playlistId": format!("RDAMVM{id}"), "params": "wAEB" }),
         )?;
-        Ok(pages::radio(id, &reply))
+        Ok(panel::radio(id, &reply))
     }
 
     /// `Some(true)` for liked, `Some(false)` for disliked.
@@ -194,9 +207,7 @@ impl YouTube {
     }
 
     fn rate(&self, target: Value, like: Option<bool>) -> Result<()> {
-        self.is_signed_in()
-            .then_some(())
-            .context("sign in to YouTube Music first")?;
+        self.must_be_signed_in()?;
         let endpoint = match like {
             Some(true) => "like/like",
             Some(false) => "like/dislike",

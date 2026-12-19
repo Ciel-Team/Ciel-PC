@@ -1,0 +1,172 @@
+// Every menu in the app, and what its choices do.
+
+import { Motion } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Account, Artist, Browse, Lists, MenuRow, Menus, Music, Pages, Toast } from "../state.slint";
+import { Song } from "../song.slint";
+import { MenuPanel } from "../pieces/menu.slint";
+import { Piece } from "../pieces/tokens.slint";
+import { Frame } from "tokens.slint";
+
+export component MenuLayer inherits Rectangle {
+    callback closed;
+
+    property <float> openness: Menus.open != "" ? 1 : 0;
+    property <string> showing;
+    property <string> open: Menus.open;
+    // The full player covers whatever a menu was opened from.
+    property <bool> full: Music.full;
+    changed full => { Menus.open = ""; }
+    animate openness {
+        duration: Menus.open != "" ? Motion.menu-open : Motion.menu-close;
+        easing: Motion.settle;
+    }
+
+    // The last one stays while it fades away.
+    changed open => {
+        if root.open == "song" { Song.load-rating(Menus.item.id); }
+        if root.open != "" { root.showing = root.open; } else { root.closed(); }
+    }
+
+    // What Add to playlist is for: one song, or with no id the whole page.
+    property <string> adding;
+    property <string> came-from;
+
+    property <[MenuRow]> song: [
+        { kind: "tile", id: "like", text: Song.rating == "liked" ? "Liked" : "Like", icon: Song.rating == "liked" ? Icons.star-fill : Icons.star, checked: Song.rating == "liked", disabled: Song.rating == "" },
+        { kind: "tile", id: "dislike", text: Song.rating == "disliked" ? "Disliked" : "Dislike", icon: Song.rating == "disliked" ? Icons.dislike-fill : Icons.dislike, checked: Song.rating == "disliked", disabled: Song.rating == "" },
+        { kind: "tile", id: "share", text: "Share", icon: Icons.share },
+        { kind: Account.signed-in ? "line" : "hidden" },
+        { kind: Account.signed-in ? "" : "hidden", id: "playlists", text: "Add to playlist", icon: Icons.playlist-add, leads: true },
+        { kind: Menus.item.removal == "playlist" ? "" : "hidden", id: "remove", text: "Remove from this playlist", icon: Icons.playlist-remove },
+        { kind: "line" },
+        { id: "radio", text: "Start radio", icon: Icons.radio },
+        { id: "next", text: "Play next", icon: Icons.play-next },
+        { id: "last", text: "Add to queue", icon: Icons.play-last },
+        { kind: Menus.item.removal == "history" ? "" : "hidden", id: "remove", text: "Remove from history", icon: Icons.history },
+        { kind: "line" },
+        { id: "album", text: "Open album", icon: Icons.album },
+        { id: "artist", text: "Open artist", icon: Icons.artist },
+        { id: "info", text: "Song Info", icon: Icons.info },
+    ];
+    property <[MenuRow]> album-order: [
+        { id: "default", text: "Default order", checked: Lists.order == "default" },
+        { id: "title-asc", text: "Alphabetical (A to Z)", checked: Lists.order == "title-asc" },
+        { id: "title-desc", text: "Alphabetical (Z to A)", checked: Lists.order == "title-desc" },
+        { id: "reverse", text: "Reverse order", checked: Lists.order == "reverse" },
+    ];
+    // An album's, and an artist's without the playlists.
+    property <[MenuRow]> page-more: [
+        { id: "next", text: "Play next", icon: Icons.play-next },
+        { id: "last", text: "Add to queue", icon: Icons.play-last },
+        { kind: Account.signed-in && root.showing != "artist-more" ? "" : "hidden", id: "playlists", text: "Add to playlist", icon: Icons.playlist-add, leads: true },
+        { kind: "line" },
+        { id: "share", text: "Share", icon: Icons.share },
+    ];
+    property <[MenuRow]> up-next: [
+        { id: "now", text: "Play Now" },
+        { id: "next", text: "Play Next" },
+        { kind: "line" },
+        { id: "remove", text: "Remove from Up Next", danger: true },
+    ];
+    property <[MenuRow]> crossfade: [
+        { kind: "heading", text: "Crossfade" },
+        { id: "0", text: "Off", checked: Music.now.crossfade == 0 },
+        { id: "3", text: "3 seconds", checked: Music.now.crossfade == 3 },
+        { id: "6", text: "6 seconds", checked: Music.now.crossfade == 6 },
+        { id: "9", text: "9 seconds", checked: Music.now.crossfade == 9 },
+        { id: "12", text: "12 seconds", checked: Music.now.crossfade == 12 },
+    ];
+
+    function copy(link: string) {
+        copier.text = link;
+        copier.select-all();
+        copier.copy();
+        Toast.say("Link copied");
+    }
+
+    function pick(id: string) {
+        if root.showing == "account" {
+            Account.picked(id);
+        } else if root.showing == "activity" {
+            Browse.set-activity(id);
+        } else if root.showing == "crossfade" {
+            Music.set-crossfade(id.to-float());
+        } else if root.showing == "album-order" {
+            Lists.order = id;
+            Lists.arrange();
+        } else if root.showing == "playlists" {
+            if id == "back" { Menus.open = root.came-from; } else { Song.add-to-playlist(root.adding, id); }
+        } else if id == "playlists" {
+            root.adding = root.showing == "song" ? Menus.item.id : "";
+            root.came-from = root.showing;
+            Song.load-playlists(root.adding);
+            Menus.open = "playlists";
+        } else if root.showing == "album-more" || root.showing == "artist-more" {
+            if id == "share" { root.copy(root.showing == "artist-more" ? Artist.share : Lists.info.share); }
+            if id == "next" || id == "last" {
+                if root.showing == "artist-more" { Artist.add-all(id == "next"); } else { Lists.add-all(id == "next"); }
+                Toast.say(id == "next" ? "Playing next" : "Added to queue");
+            }
+        } else if root.showing == "up-next" {
+            if id == "now" { Music.jump(Menus.place); }
+            if id == "next" { Music.play-next-again(Menus.place); }
+            if id == "remove" { Music.remove(Menus.place); }
+        } else if id == "like" {
+            Song.rate(Menus.item.id, Song.rating == "liked" ? "none" : "liked");
+        } else if id == "dislike" {
+            Song.rate(Menus.item.id, Song.rating == "disliked" ? "none" : "disliked");
+        } else if id == "remove" {
+            Song.remove(Menus.item.id);
+        } else if id == "radio" {
+            Music.start-radio(Menus.item.id);
+        } else if id == "next" {
+            Music.play-next(Menus.item.id);
+            Toast.say("Playing next");
+        } else if id == "last" {
+            Music.add(Menus.item.id);
+            Toast.say("Added to queue");
+        } else if id == "album" || id == "artist" {
+            Music.open-song-page(Menus.item.id, id);
+        } else if id == "info" {
+            Song.load-info(Menus.item.id);
+            Pages.dialog = "song-info";
+        } else if id == "share" {
+            root.copy(Song.link(Menus.item.id));
+        }
+    }
+
+    // Copies through a hidden field, Slint's only way to the clipboard.
+    copier := TextInput { visible: false; }
+
+    if Menus.open != "": TouchArea {
+        clicked => { Menus.open = ""; }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.down { Menus.open = ""; }
+        }
+        scroll-event => { accept }
+    }
+
+    if root.openness > 0: panel := MenuPanel {
+        property <length> under: Menus.y + Menus.anchor-height + Piece.menu-gap;
+        property <length> over: Menus.y - self.height - Piece.menu-gap;
+        property <bool> goes-over: Menus.above || self.under + self.height > root.height - Piece.menu-edge;
+
+        x: clamp(root.showing == "account" || root.showing == "activity" ? Menus.x : Menus.x + Menus.anchor-width - self.width, Piece.menu-edge, root.width - self.width - Piece.menu-edge);
+        y: max(Piece.menu-edge, self.goes-over ? self.over : self.under);
+        width: root.showing == "account" ? Piece.menu-wide : root.showing == "crossfade" ? Frame.crossfade-width : root.showing == "song" || root.showing == "playlists" ? Piece.menu-song : Piece.menu-width;
+        most: root.height - 2 * Piece.menu-edge;
+        tiles-from: Account.signed-in ? 0 : 2;
+        tiles-to: root.showing == "song" ? 3 : self.tiles-from;
+        opacity: root.openness;
+        transform-scale: 0.94 + 0.06 * root.openness;
+        transform-origin: { x: root.showing == "account" || root.showing == "activity" ? 0px : self.width, y: self.goes-over ? self.height : 0px };
+        rows: root.showing == "account" ? Account.menu : root.showing == "activity" ? Browse.activities : root.showing == "crossfade" ? root.crossfade : root.showing == "up-next" ? root.up-next : root.showing == "album-order" ? root.album-order : root.showing == "album-more" || root.showing == "artist-more" ? root.page-more : root.showing == "playlists" ? Song.playlists : root.song;
+        picked(id) => {
+            // A rating shows on its tile, so the menu stays.
+            if id != "like" && id != "dislike" { Menus.open = ""; }
+            root.pick(id);
+        }
+        close => { Menus.open = ""; }
+    }
+}

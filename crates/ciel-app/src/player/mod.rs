@@ -9,9 +9,12 @@ mod settings;
 mod tests;
 
 use std::{
-    sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel},
+    sync::{
+        Arc, Mutex, PoisonError,
+        mpsc::{Receiver, RecvTimeoutError, Sender, channel},
+    },
     thread::{self, JoinHandle},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use anyhow::{Context, Result};
@@ -75,23 +78,50 @@ pub struct Now {
     pub problem: Option<String>,
 }
 
+/// Where the song is, finer than [`Now`] tells it, for a music video to follow.
+#[derive(Default)]
+pub struct Clock(Mutex<Option<(String, f64, Instant, bool)>>);
+
+impl Clock {
+    fn set(&self, id: &str, seconds: f64, playing: bool) {
+        let mut clock = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        *clock = Some((id.to_owned(), seconds, Instant::now(), playing));
+    }
+
+    /// The song heard now, the second of it, and whether it is moving.
+    pub fn now(&self) -> Option<(String, f64, bool)> {
+        let clock = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let (id, seconds, at, playing) = clock.as_ref()?;
+        // Counted on between the player's looks, so the video moves smoothly.
+        let moved = if *playing {
+            at.elapsed().as_secs_f64()
+        } else {
+            0.0
+        };
+        Some((id.clone(), seconds + moved, *playing))
+    }
+}
+
 /// The buttons. Every one returns at once.
 pub struct Player {
     orders: Sender<Order>,
+    pub clock: Arc<Clock>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl Player {
     pub fn start(online: Online, show: impl Fn(Shown) + Send + 'static) -> Result<Self> {
         let (orders, receive) = channel();
-        let sender = orders.clone();
+        let (sender, clock) = (orders.clone(), Arc::new(Clock::default()));
+        let ticks = clock.clone();
         let thread = thread::Builder::new()
             .name("player".into())
-            .spawn(move || run(Engine::new(online, sender, Box::new(show)), &receive))
+            .spawn(move || run(Engine::new(online, sender, Box::new(show), ticks), &receive))
             .context("the player didn’t start")?;
         Ok(Self {
             orders,
             thread: Some(thread),
+            clock,
         })
     }
 

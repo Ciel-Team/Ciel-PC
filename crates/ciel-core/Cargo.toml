@@ -13,6 +13,7 @@ workspace = true
 anyhow.workspace = true
 dirs = "7"
 fastrand = "2"
+icu_normalizer = "2"
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

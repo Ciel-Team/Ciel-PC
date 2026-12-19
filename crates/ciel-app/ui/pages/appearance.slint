@@ -1,0 +1,258 @@
+import { Colors, Fonts, Look, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Label, Pressable } from "../pieces/basics.slint";
+import { Segments, Switch } from "../pieces/controls.slint";
+import { PageBody, PageTitle } from "page.slint";
+import { Page } from "tokens.slint";
+
+component Group inherits Rectangle {
+    border-radius: Page.group-radius;
+    background: Colors.group;
+    backdrop-blur: Page.group-blur;
+    border-width: Sizes.hairline;
+    border-color: Colors.divider;
+}
+
+component SettingRow inherits HorizontalLayout {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> detail;
+
+    padding-top: Page.row-inset;
+    padding-bottom: Page.row-inset;
+    padding-left: Page.group-inset;
+    padding-right: Page.group-inset;
+    spacing: Page.row-gap;
+
+    Rectangle {
+        width: Page.row-icon;
+        Image {
+            width: Page.row-icon * 0.75;
+            source: root.icon;
+            colorize: Colors.secondary;
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        spacing: Page.row-text-gap;
+        Label { text: root.title; style: Fonts.title-3; }
+
+        if root.detail != "": Label {
+            text: root.detail;
+            style: Fonts.callout;
+            color: Colors.secondary;
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        @children
+    }
+}
+
+// A choice that gets a ring in the accent colour when it is the one in use.
+component Pick inherits Pressable {
+    in property <bool> on;
+
+    accessible-role: radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+
+    Rectangle {
+        border-radius: root.radius;
+        background: root.on ? transparent : root.hovered ? Colors.quinary : Colors.quaternary;
+        border-width: root.on ? Sizes.focus-width : 0px;
+        border-color: Colors.key;
+    }
+}
+
+component PalettePick inherits Pick {
+    in property <brush> swatch;
+
+    height: Page.swatch-card;
+
+    Rectangle {
+        x: Page.swatch-inset;
+        y: Page.swatch-inset;
+        width: parent.width - 2 * self.x;
+        height: Page.swatch;
+        background: root.swatch;
+        border-width: Sizes.hairline;
+        border-color: Colors.swatch-edge;
+    }
+
+    Label {
+        x: 2 * Page.swatch-inset;
+        y: Page.swatch-inset * 2 + Page.swatch;
+        text: root.label;
+        style: Fonts.callout-medium;
+    }
+
+    if root.on: Image {
+        x: parent.width - self.width - 2 * Page.swatch-inset;
+        y: Page.swatch-inset * 2 + Page.swatch;
+        width: Page.check;
+        source: Icons.check;
+        colorize: Colors.primary;
+    }
+}
+
+component AccentPick inherits Pick {
+    in property <color> dot;
+
+    width: row.preferred-width;
+    height: Page.accent;
+    radius: self.height / 2;
+
+    row := HorizontalLayout {
+        padding-left: Page.group-gap;
+        padding-right: Page.group-gap;
+        spacing: Page.choice-gap;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: Page.dot;
+                height: Page.dot;
+                border-radius: self.width / 2;
+                background: root.dot;
+                if root.on: Image {
+                    width: Page.check;
+                    source: Icons.check;
+                    colorize: Colors.dot-check;
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Label { text: root.label; style: Fonts.callout-medium; }
+        }
+    }
+}
+
+export component Appearance inherits PageBody {
+    property <length> inset: max(Sizes.margin, (root.width - Page.settings-width) / 2);
+
+    // The title keeps to the same column as the groups under it.
+    HorizontalLayout {
+        padding-left: root.inset - Sizes.margin;
+        PageTitle { title: "Appearance"; back: true; }
+    }
+
+    VerticalLayout {
+        padding-left: root.inset;
+        padding-right: root.inset;
+        padding-top: Page.settings-top;
+        spacing: Page.group-gap;
+
+        Group {
+            VerticalLayout {
+                padding: Sizes.hairline;
+                SettingRow {
+                    icon: Icons.layers;
+                    title: "Live background";
+                    detail: "Animate the Ciel background throughout the app.";
+                    Switch {
+                        label: "Live background";
+                        checked: Look.live-background;
+                        clicked => {
+                            Look.live-background = !Look.live-background;
+                            Look.save();
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: Sizes.hairline;
+                    Rectangle {
+                        x: Page.line-inset;
+                        width: parent.width - self.x;
+                        background: Colors.divider;
+                    }
+                }
+
+                SettingRow {
+                    icon: Icons.palette;
+                    title: "Theme";
+                    Segments {
+                        label: "Theme";
+                        value: Look.theme;
+                        choices: [
+                            { value: "dark", label: "Dark" },
+                            { value: "system", label: "System" },
+                            { value: "light", label: "Light" },
+                        ];
+                        chosen(theme) => {
+                            Look.theme = theme;
+                            Look.save();
+                        }
+                    }
+                }
+            }
+        }
+
+        Group {
+            VerticalLayout {
+                padding: Page.group-inset + Sizes.hairline;
+                spacing: Page.small-gap;
+                Label { text: "Color theme"; style: Fonts.title-3-bold; }
+
+                Label {
+                    text: "Choose the colors of the app surfaces.";
+                    style: Fonts.callout;
+                    color: Colors.secondary;
+                }
+
+                HorizontalLayout {
+                    padding-top: Page.choice-gap;
+                    spacing: Page.choice-gap;
+                    for choice in [
+                        { id: "ciel", label: "Ciel", swatch: Colors.swatch-ciel },
+                        { id: "midnight", label: "Midnight", swatch: Colors.swatch-midnight },
+                        { id: "black", label: "True black", swatch: Colors.swatch-black },
+                    ]: PalettePick {
+                        label: choice.label;
+                        swatch: choice.swatch;
+                        on: Look.palette == choice.id;
+                        clicked => {
+                            Look.palette = choice.id;
+                            Look.save();
+                        }
+                    }
+                }
+
+                Rectangle { height: Page.group-gap; }
+
+                Label { text: "Accent buttons"; style: Fonts.title-3-bold; }
+
+                Label {
+                    text: "Set the color of buttons, highlights and focus indicators.";
+                    style: Fonts.callout;
+                    color: Colors.secondary;
+                }
+
+                HorizontalLayout {
+                    padding-top: Page.choice-gap;
+                    spacing: Page.choice-gap;
+                    alignment: start;
+                    for choice[i] in [
+                        { id: "neutral", label: "Ciel" },
+                        { id: "blue", label: "Blue" },
+                        { id: "purple", label: "Purple" },
+                        { id: "pink", label: "Pink" },
+                    ]: AccentPick {
+                        label: choice.label;
+                        dot: Colors.dots[i];
+                        on: Look.accent == choice.id;
+                        clicked => {
+                            Look.accent = choice.id;
+                            Look.save();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

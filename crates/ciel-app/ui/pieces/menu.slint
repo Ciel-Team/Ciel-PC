@@ -1,0 +1,246 @@
+import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { MenuRow } from "../state.slint";
+import { Artwork } from "art.slint";
+import { Label } from "basics.slint";
+import { Piece } from "tokens.slint";
+
+// A symbol over a word, for what is done most.
+component Tile inherits Rectangle {
+    in property <MenuRow> choice;
+    in property <bool> current;
+    callback clicked;
+    callback pointed(bool);
+
+    border-radius: Piece.menu-row-radius;
+    background: root.current && !root.choice.disabled ? Colors.quaternary : transparent;
+    opacity: root.choice.disabled ? 0.45 : 1;
+
+    TouchArea {
+        enabled: !root.choice.disabled;
+        mouse-cursor: pointer;
+        accessible-role: button;
+        accessible-label: root.choice.text;
+        accessible-enabled: !root.choice.disabled;
+        accessible-action-default => { root.clicked(); }
+        clicked => { root.clicked(); }
+        changed has-hover => { root.pointed(self.has-hover); }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: Piece.menu-tile-gap;
+
+        Rectangle {
+            height: Piece.menu-icon;
+            Image {
+                width: Piece.menu-icon;
+                source: root.choice.icon;
+                colorize: root.choice.checked ? Colors.key : Colors.primary;
+            }
+        }
+
+        Label {
+            horizontal-alignment: center;
+            text: root.choice.text;
+            style: Fonts.subhead;
+        }
+    }
+}
+
+component Row inherits Rectangle {
+    in property <MenuRow> choice;
+    callback clicked;
+    callback pointed(bool);
+
+    if root.choice.kind == "line": Rectangle {
+        x: Piece.menu-line-inset;
+        width: parent.width - 2 * self.x;
+        height: Sizes.hairline;
+        background: Colors.divider;
+    }
+
+    if root.choice.kind == "heading": Label {
+        x: Piece.menu-row-inset;
+        width: parent.width - 2 * self.x;
+        text: root.choice.text;
+        style: Fonts.subhead;
+        color: Colors.secondary;
+    }
+
+    if root.choice.kind == "": TouchArea {
+        enabled: !root.choice.disabled;
+        mouse-cursor: pointer;
+        accessible-role: button;
+        accessible-label: root.choice.text;
+        accessible-enabled: !root.choice.disabled;
+        accessible-action-default => { root.clicked(); }
+        clicked => { root.clicked(); }
+        changed has-hover => { root.pointed(self.has-hover); }
+
+        HorizontalLayout {
+            padding-left: Piece.menu-row-inset;
+            padding-right: Piece.menu-row-inset;
+            spacing: Piece.menu-row-gap;
+
+            if root.choice.icon.width > 0: Rectangle {
+                width: Piece.menu-icon;
+                Image {
+                    width: Piece.icon;
+                    source: root.choice.icon;
+                    colorize: root.choice.danger ? Colors.red : Colors.secondary;
+                }
+            }
+
+            if root.choice.picture != "": Rectangle {
+                width: Piece.menu-icon;
+                Artwork {
+                    width: Piece.menu-icon;
+                    height: Piece.menu-icon;
+                    border-radius: self.width / 2;
+                    source: root.choice.picture;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Label {
+                    text: root.choice.text;
+                    color: root.choice.disabled ? Colors.tertiary : root.choice.danger ? Colors.red : Colors.primary;
+                }
+            }
+
+            if root.choice.trailing != "": VerticalLayout {
+                alignment: center;
+                Label {
+                    text: root.choice.trailing;
+                    style: Fonts.callout;
+                    color: Colors.secondary;
+                }
+            }
+
+            if root.choice.checked || root.choice.leads: Rectangle {
+                width: Piece.menu-check;
+                Image {
+                    width: Piece.menu-check;
+                    source: root.choice.leads ? Icons.chevron-right : Icons.check;
+                    colorize: root.choice.leads ? Colors.secondary : Colors.key;
+                }
+            }
+        }
+    }
+}
+
+// A list of choices on frosted glass. The arrow keys move, Enter picks, Esc closes.
+export component MenuPanel inherits Rectangle {
+    in property <[MenuRow]> rows;
+    // The rows from here up to there are tiles, side by side at the top.
+    in property <int> tiles-from;
+    in property <int> tiles-to;
+    // A longer list scrolls.
+    in property <length> most: Piece.no-limit;
+    callback picked(string);
+    callback close;
+
+    property <int> at: -1;
+
+    pure function height-of(row: MenuRow) -> length {
+        return row.kind == "line" ? Piece.menu-line : row.kind == "heading" ? Piece.menu-heading : row.kind == "" ? Piece.menu-row : 0px;
+    }
+
+    pure function can-pick(i: int) -> bool {
+        return i >= 0 && i < root.rows.length && (root.rows[i].kind == "" || (root.rows[i].kind == "tile" && i >= root.tiles-from)) && !root.rows[i].disabled;
+    }
+
+    // No menu has more than four rows in a row that can't be picked.
+    pure function after(i: int, step: int) -> int {
+        return root.can-pick(i + step) ? i + step : root.can-pick(i + 2 * step) ? i + 2 * step : root.can-pick(i + 3 * step) ? i + 3 * step : root.can-pick(i + 4 * step) ? i + 4 * step : root.can-pick(i + 5 * step) ? i + 5 * step : i;
+    }
+
+    function pick(i: int) {
+        if root.can-pick(i) { root.picked(root.rows[i].id); }
+    }
+
+    // Keeps the row the arrow keys are on in sight.
+    function follow() {
+        if view.content-height > view.height {
+            view.content-y = min(0px, max(-root.at * Piece.menu-row, min(view.content-y, view.height - (root.at + 2) * Piece.menu-row)));
+        }
+    }
+
+    height: min(root.most, list.preferred-height);
+    border-radius: Piece.menu-radius;
+    background: Colors.menu;
+    backdrop-blur: Piece.menu-blur;
+    border-width: Sizes.hairline;
+    border-color: Colors.menu-edge;
+    drop-shadow-offset-y: Piece.menu-drop;
+    drop-shadow-blur: Piece.menu-shadow;
+    drop-shadow-color: Colors.menu-shadow;
+
+    init => { keys.focus(); }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape || event.text == Key.Tab || event.text == Key.Backtab {
+                root.close();
+            } else if event.text == Key.DownArrow {
+                root.at = root.after(root.at, 1);
+                root.follow();
+            } else if event.text == Key.UpArrow {
+                root.at = root.after(root.at < 0 ? root.rows.length : root.at, -1);
+                root.follow();
+            } else if event.text == Key.Home {
+                root.at = root.after(-1, 1);
+                root.follow();
+            } else if event.text == Key.End {
+                root.at = root.after(root.rows.length, -1);
+                root.follow();
+            } else if event.text == Key.Return || event.text == " " {
+                root.pick(root.at);
+            }
+            // Nothing typed here reaches the player.
+            accept
+        }
+    }
+
+    // Clicks between the rows stay in the menu.
+    TouchArea { }
+
+    view := Flickable {
+        content-height: list.preferred-height;
+        mouse-drag-pan-enabled: false;
+
+        list := VerticalLayout {
+            padding: Piece.menu-inset;
+
+            if root.tiles-to > root.tiles-from: tiles := Rectangle {
+                property <int> count: root.tiles-to - root.tiles-from;
+                property <length> tile: (self.width - (self.count - 1) * Piece.menu-tile-gap) / self.count;
+
+                height: Piece.menu-tile;
+
+                for place in tiles.count: Tile {
+                    property <int> index: root.tiles-from + place;
+
+                    x: place * (tiles.tile + Piece.menu-tile-gap);
+                    width: tiles.tile;
+                    choice: root.rows[self.index];
+                    current: root.at == self.index;
+                    clicked => { root.pick(self.index); }
+                    pointed(over) => { root.at = over ? self.index : -1; }
+                }
+            }
+
+            for row[i] in root.rows: Row {
+                height: root.height-of(row);
+                border-radius: Piece.menu-row-radius;
+                background: root.at == i && row.kind == "" && !row.disabled ? Colors.quaternary : transparent;
+                choice: row;
+                clicked => { root.pick(i); }
+                pointed(over) => { root.at = over ? i : -1; }
+            }
+        }
+    }
+}

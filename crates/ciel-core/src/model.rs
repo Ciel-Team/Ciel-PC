@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Kind {
     Song,
@@ -12,6 +12,7 @@ pub enum Kind {
     Artist,
     Episode,
     Podcast,
+    #[default]
     Unknown,
 }
 
@@ -23,7 +24,7 @@ pub struct Named {
 }
 
 /// Anything a shelf, a grid or a search can hold.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Item {
     pub kind: Kind,
@@ -143,6 +144,9 @@ pub struct ArtistPage {
     pub name: String,
     pub description: Option<String>,
     pub hero_image: Option<String>,
+    /// "1.2M monthly audience", or how many subscribers.
+    #[serde(default)]
+    pub audience: Option<String>,
     pub top_songs: Vec<Track>,
     pub top_songs_see_all: Option<Link>,
     pub shelves: Vec<Shelf>,

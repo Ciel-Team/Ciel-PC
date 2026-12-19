@@ -1,0 +1,99 @@
+// Covers and what is drawn over them.
+
+import { Colors, Motion, Sizes } from "../tokens.slint";
+import { Music, Pictures } from "../state.slint";
+import { Piece } from "tokens.slint";
+
+// A picture from the internet, over a plain colour until it arrives.
+export component Artwork inherits Rectangle {
+    in property <string> source;
+    // Off while it is far out of sight, so it neither loads nor takes up memory.
+    in property <bool> near: true;
+
+    border-radius: Piece.art-radius-small;
+    background: Colors.placeholder;
+    clip: true;
+
+    picture := Image {
+        width: 100%;
+        height: 100%;
+        source: root.near && root.source != "" ? Pictures.find(root.source, root.width, Pictures.loaded) : @image-url("");
+        image-fit: cover;
+        opacity: self.source.width > 0 ? 1 : 0;
+        animate opacity { duration: Motion.art; }
+    }
+
+    @children
+
+    Rectangle {
+        border-radius: root.border-radius;
+        border-width: Sizes.hairline;
+        border-color: Colors.art-edge;
+    }
+}
+
+// Three bars that move while the song does.
+export component PlayingBars inherits Rectangle {
+    // Off where the bars sit on the page rather than on a cover.
+    in property <bool> plate: true;
+
+    width: Piece.bars;
+    height: Piece.bars;
+    border-radius: Piece.row-radius;
+    background: root.plate ? Colors.playing-plate : transparent;
+
+    HorizontalLayout {
+        width: self.preferred-width;
+        height: Piece.bars-height;
+        spacing: Piece.bar-gap;
+        for low[i] in Piece.bar-low: Rectangle {
+            property <bool> moving: Music.now.playing && Motion.quick > 0ms;
+            property <float> swing: self.moving ? abs(sin(360deg * mod(animation-tick(), 2 * (Motion.bar + i * Motion.bar-step)) / (2 * (Motion.bar + i * Motion.bar-step)))) : 0;
+
+            width: Piece.bar-width;
+            Rectangle {
+                y: parent.height - self.height;
+                height: parent.height * (low + (1 - low) * parent.swing);
+                border-radius: self.width / 2;
+                background: root.plate ? Colors.on-color : Colors.primary;
+            }
+        }
+    }
+}
+
+// Three dots in turn, where a symbol would be, while something loads.
+export component Loader inherits Rectangle {
+    in property <color> tint: Colors.primary;
+
+    HorizontalLayout {
+        width: self.preferred-width;
+        height: Piece.loader-dot * 3;
+        spacing: Piece.loader-dot / 2;
+        for i in 3: Rectangle {
+            property <float> wave: Motion.quick > 0ms ? (1 + cos(360deg * mod(animation-tick() - i * Motion.wave-step, Motion.wave) / Motion.wave)) / 2 : 1;
+
+            width: Piece.loader-dot;
+            Rectangle {
+                height: parent.height * (0.38 + 0.62 * parent.wave);
+                border-radius: self.width / 2;
+                background: root.tint;
+                opacity: 0.42 + 0.58 * parent.wave;
+            }
+        }
+    }
+}
+
+// A grey stand-in for something that is loading, with a glow passing over it.
+export component Skeleton inherits Rectangle {
+    property <length> sweep: root.width + Piece.glow;
+
+    border-radius: Piece.line-radius;
+    background: Colors.skeleton;
+    clip: true;
+
+    if Motion.quick > 0ms: Rectangle {
+        x: mod(animation-tick(), Motion.shimmer) / Motion.shimmer * root.sweep - self.width;
+        width: Piece.glow;
+        background: @linear-gradient(90deg, transparent, Colors.shimmer, transparent);
+    }
+}

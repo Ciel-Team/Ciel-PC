@@ -1,0 +1,146 @@
+//! The music video in the full-screen player, in step with the sound.
+//!
+//! YouTube's video comes split into fragments, which Windows' own decoder won't read, so it is
+//! saved, laid out as one plain MP4, and decoded from the file.
+
+use std::{
+    cell::RefCell,
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU32, Ordering::Relaxed},
+    },
+    thread,
+    time::Duration,
+};
+
+use anyhow::Result;
+use ciel_core::youtube::Refusal;
+use ciel_platform::{
+    remux,
+    video::{Frame, Video},
+};
+use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
+
+use super::Screen;
+use crate::Music;
+
+/// How far apart the picture and the sound may drift before the picture jumps.
+const DRIFT: f64 = 1.0;
+const NAP: Duration = Duration::from_millis(10);
+
+pub fn join(screen: &Screen) {
+    let app = screen.window.unwrap();
+    // The watcher running now; turning the video off or on again stops it.
+    let running: RefCell<Arc<AtomicBool>> = RefCell::default();
+    let screen = screen.clone();
+    app.global::<Music>().on_toggle_video(move || {
+        let app = screen.window.unwrap();
+        let music = app.global::<Music>();
+        let on = !music.get_show_video();
+        music.set_show_video(on);
+        running.borrow().store(false, Relaxed);
+        if on {
+            let flag = Arc::new(AtomicBool::new(true));
+            *running.borrow_mut() = flag.clone();
+            let screen = screen.clone();
+            let _ = thread::Builder::new()
+                .name("video".into())
+                .spawn(move || watch(&screen, &flag));
+        }
+    });
+}
+
+fn tell(screen: &Screen, state: &'static str) {
+    let _ = screen.window.upgrade_in_event_loop(move |app| {
+        let music = app.global::<Music>();
+        music.set_video_state(state.into());
+        if !state.is_empty() {
+            music.set_video(Image::default());
+        }
+    });
+}
+
+fn show(screen: &Screen, frame: &Frame) {
+    let pixels =
+        SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&frame.pixels, frame.width, frame.height);
+    let _ = screen.window.upgrade_in_event_loop(move |app| {
+        app.global::<Music>().set_video(Image::from_rgba8(pixels));
+    });
+}
+
+/// A video and the file it plays from, which goes when the video does.
+struct Clip {
+    // First, since Windows won't delete a file that is still open.
+    video: Video,
+    _file: Scrap,
+}
+
+struct Scrap(PathBuf);
+
+impl Drop for Scrap {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+fn load(screen: &Screen, id: &str) -> Result<Clip> {
+    // A name of its own, since the last video may still be open.
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let (copy, number) = (std::process::id(), NEXT.fetch_add(1, Relaxed));
+    let file = Scrap(std::env::temp_dir().join(format!("ciel-video-{copy}-{number}.mp4")));
+    screen.online.youtube()?.save_video(id, &file.0)?;
+    std::fs::write(&file.0, remux::unfragment(&std::fs::read(&file.0)?)?)?;
+    let video = Video::open(&file.0.to_string_lossy())?;
+    Ok(Clip { video, _file: file })
+}
+
+/// Follows the song: a new video when it changes, a jump when it is seeked, still when paused.
+fn watch(screen: &Screen, running: &AtomicBool) {
+    let clock = screen.player.clock.clone();
+    let mut playing: Option<(String, Option<Clip>)> = None;
+    let mut next: Option<Frame> = None;
+    while running.load(Relaxed) {
+        thread::sleep(NAP);
+        let Some((id, seconds, _)) = clock.now() else {
+            continue;
+        };
+        if playing.as_ref().is_none_or(|(shown, _)| *shown != id) {
+            tell(screen, "loading");
+            next = None;
+            drop(playing.take());
+            let clip = load(screen, &id);
+            // Turned off, or off and on again, while it loaded: no longer this one's to tell.
+            if !running.load(Relaxed) {
+                return;
+            }
+            tell(
+                screen,
+                match &clip {
+                    Ok(_) => "",
+                    Err(problem) if problem.is::<Refusal>() => "missing",
+                    Err(_) => "failed",
+                },
+            );
+            playing = Some((id, clip.ok()));
+            continue;
+        }
+        let Some((_, Some(Clip { video, .. }))) = playing.as_mut() else {
+            continue;
+        };
+        if next
+            .as_ref()
+            .is_none_or(|frame| (frame.at - seconds).abs() > DRIFT)
+        {
+            let _ = video.seek(seconds);
+            next = video.read().ok().flatten();
+        }
+        // Late pictures are passed over; the one due now is shown.
+        while let Some(frame) = next.take_if(|frame| frame.at <= seconds) {
+            next = video.read().ok().flatten();
+            if next.as_ref().is_none_or(|later| later.at > seconds) {
+                show(screen, &frame);
+            }
+        }
+    }
+}

@@ -1,10 +1,14 @@
 //! YouTube Music: its pages, the account, and where a song's sound is.
 
 mod catalogue;
+mod charts;
 mod client;
+mod details;
+mod edits;
 mod history;
 mod items;
 pub mod pages;
+pub mod panel;
 mod read;
 mod regions;
 mod session;
@@ -13,7 +17,9 @@ mod streams;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub use catalogue::{Library, Part};
-pub use client::{MUSIC, YouTube};
+pub use charts::ChartSong;
+pub use client::{MUSIC, USER_AGENT, YouTube};
+pub use details::Info;
 pub use history::{History, Play, Report, State};
 pub use regions::Feed;
 pub use session::{Account, Accounts, Channel, Cookies, Login};

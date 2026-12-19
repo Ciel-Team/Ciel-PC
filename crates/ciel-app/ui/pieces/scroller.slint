@@ -1,0 +1,62 @@
+import { Colors, Motion } from "../tokens.slint";
+import { Piece } from "tokens.slint";
+
+// Scrolls up and down, with a thin bar that brightens when the pointer is on it.
+export component Scroller inherits Rectangle {
+    // Without it, Slint never makes this taller than its content.
+    max-height: Piece.no-limit;
+
+    // Room left under the content, so the player bar never covers the last of it.
+    in property <length> bottom;
+    out property <length> scrolled: -view.content-y;
+    out property <length> whole: content.preferred-height + root.bottom;
+    property <length> thumb: max(Piece.scroll-least, root.height / root.whole * root.height);
+
+    public function to-top() {
+        view.scroll-to({ x: 0px, y: 0px }, Motion.quick > 0ms ? ScrollBehavior.smooth : ScrollBehavior.instant);
+    }
+
+    public function jump(to: length) {
+        view.content-y = -clamp(to, 0px, max(0px, root.whole - view.height));
+    }
+
+    view := Flickable {
+        mouse-drag-pan-enabled: false;
+        content-width: self.width;
+        content-height: max(root.whole, self.height);
+
+        content := VerticalLayout {
+            y: 0px;
+            width: view.width;
+            height: self.preferred-height;
+            @children
+        }
+    }
+
+    bar := TouchArea {
+        property <length> from;
+        property <length> start;
+
+        x: parent.width - self.width;
+        width: Piece.scroll-width + 2 * Piece.scroll-inset;
+        visible: root.whole > root.height;
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {
+                self.from = self.mouse-y;
+                self.start = root.scrolled;
+            }
+        }
+        moved => { root.jump(self.start + (self.mouse-y - self.from) / (root.height - root.thumb) * (root.whole - root.height)); }
+
+        Rectangle {
+            x: Piece.scroll-inset;
+            y: root.scrolled / (root.whole - root.height) * (root.height - root.thumb);
+            width: Piece.scroll-width;
+            height: root.thumb;
+            border-radius: self.width / 2;
+            background: Colors.tertiary;
+            opacity: bar.has-hover || bar.pressed ? 1 : 0.35;
+            animate opacity { duration: Motion.quick; }
+        }
+    }
+}

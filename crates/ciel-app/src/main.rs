@@ -1,13 +1,18 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! Ciel for desktop: start-up, and the window.
 
+mod look;
 mod online;
+mod pictures;
 mod player;
+mod screens;
 #[cfg(windows)]
 mod sign_in;
-mod test_screen;
 
-use std::env;
+use std::{
+    env,
+    hash::{BuildHasher, RandomState},
+};
 
 use anyhow::{Context, Result};
 use ciel_core::{
@@ -51,8 +56,14 @@ fn run() -> Result<()> {
         .renderer_name("skia".into())
         .select()?;
     let app = App::new()?;
-    let player = test_screen::join(&app, &online)?;
+    look::join(&app, &online);
+    pictures::join(&app);
+    let player = screens::join(&app, &online)?;
     open_link(&app, &args);
+    // Today's odds of asking for support when Ciel opens.
+    if RandomState::new().hash_one(0).is_multiple_of(20) {
+        app.global::<Pages>().set_dialog("support".into());
+    }
 
     let window = app.as_weak();
     waiting.listen(move |args| {
@@ -77,7 +88,7 @@ fn run() -> Result<()> {
 /// Opens the first argument that is one of Ciel's links, if any.
 fn open_link(app: &App, args: &[String]) {
     if let Some(page) = args.iter().find_map(|arg| links::resolve(arg)) {
-        app.set_page(page.into());
+        app.global::<Pages>().invoke_open(page.into());
     }
 }
 

@@ -1,0 +1,33 @@
+import { Fonts, Sizes } from "../tokens.slint";
+import { Pages } from "../state.slint";
+import { Label } from "../pieces/basics.slint";
+import { BackButton } from "../pieces/buttons.slint";
+import { Scroller } from "../pieces/scroller.slint";
+import { Frame } from "../frame/tokens.slint";
+import { Page } from "tokens.slint";
+
+export component PageTitle inherits HorizontalLayout {
+    in property <string> title;
+    in property <bool> back;
+
+    padding-left: Sizes.margin;
+    padding-right: Sizes.margin;
+    padding-top: clamp(Sizes.window-now * 0.035, Page.top-least, Page.top-most);
+    padding-bottom: Page.head-gap;
+    spacing: Page.back-gap;
+
+    if root.back: BackButton {
+        clicked => { Pages.back(); }
+    }
+
+    Label {
+        text: root.title;
+        style: Fonts.header;
+        font-size: clamp(Sizes.window-now * 0.025, Page.title-least, Page.title-most);
+    }
+}
+
+// What every page sits in: it scrolls, and ends clear of the player bar.
+export component PageBody inherits Scroller {
+    bottom: Frame.page-bottom;
+}

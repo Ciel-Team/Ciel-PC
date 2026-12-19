@@ -119,6 +119,13 @@ impl Queue {
         Move::Load
     }
 
+    /// A header's Shuffle button: shuffle on, starting from a song picked at random.
+    pub fn shuffle_list(&mut self, tracks: Vec<Track>, source: &Source) -> Move {
+        self.shuffle = true;
+        let at = fastrand::usize(..tracks.len().max(1));
+        self.play_list(tracks, at, source)
+    }
+
     /// Plays one song on its own.
     pub fn play_one(&mut self, track: Track, source: &Source) -> Move {
         self.leave_radio();
@@ -142,6 +149,22 @@ impl Queue {
         } else {
             Move::Stay
         }
+    }
+
+    /// Adds a station's next song, before AutoPlay's own. Says no once something else plays.
+    pub fn follow(&mut self, track: Track, source: &Source) -> bool {
+        let playing = self.current().and_then(|entry| entry.source.as_ref());
+        if playing != Some(source) {
+            return false;
+        }
+        let known = |entry: &Entry| entry.track.video_id == track.video_id;
+        if !self.entries.iter().any(known) {
+            let rest = timeline::upcoming(&self.entries, self.at, Tier::Autoplay);
+            let place = rest.first().copied().unwrap_or(self.entries.len());
+            let entry = Entry::new(track, Tier::Context, Some(source.clone()));
+            self.entries.insert(place, entry);
+        }
+        true
     }
 
     pub fn jump(&mut self, target: usize) -> Move {

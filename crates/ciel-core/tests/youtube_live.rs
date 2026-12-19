@@ -1,7 +1,10 @@
 //! Asks the real YouTube Music, signed out. Not part of the usual checks, since it needs
 //! the internet: `cargo test -p ciel-core --test youtube_live -- --ignored --nocapture`
 
-use ciel_core::youtube::{Library, YouTube};
+use ciel_core::{
+    moods,
+    youtube::{Library, YouTube},
+};
 
 #[test]
 #[ignore = "needs the internet"]
@@ -45,6 +48,25 @@ fn every_page_answers() {
     assert!(radio.candidates.len() > 20 && !radio.seed_is_video);
     let stream = youtube.stream(&song.video_id).unwrap();
     assert!(stream.seconds > 60.0 && stream.bytes > 1_000_000);
+
+    let linked = youtube.links(&song.video_id).unwrap();
+    assert!(linked.album.is_some() && linked.artists[0].id.is_some());
+    let info = youtube.info(song);
+    println!("{info:?}");
+    assert!(!info.partial && info.views.is_some() && info.released.is_some());
+    let named = youtube.artist_named("björk").unwrap().unwrap();
+    assert!(named.starts_with("UC"));
+
+    let chart = youtube.chart("US").unwrap();
+    let found = chart
+        .iter()
+        .take(5)
+        .filter_map(|song| youtube.chart_track(song).unwrap());
+    let found = found.count();
+    println!("{found} of 5 chart songs found");
+    assert!(chart.len() > 20 && found > 2);
+    let chill = moods::MOODS.iter().find(|mood| mood.title == "Chill");
+    assert!(moods::mix(&youtube, chill.unwrap()).unwrap().len() > 20);
 
     // Signed out, the library is empty rather than a fault.
     assert!(
@@ -98,4 +120,13 @@ fn every_song_plays_or_says_why_not() {
     }
     println!("{plays} of {} play", SONGS.len());
     assert!(plays >= 15);
+}
+
+#[test]
+#[ignore = "needs the internet"]
+fn a_music_video_has_a_picture() {
+    let youtube = YouTube::connect().unwrap();
+    // Radiohead, "Creep", the music video.
+    let video = youtube.video("XFkzRNyygfk").unwrap();
+    assert!(video.bytes > 1_000_000 && video.seconds > 60.0);
 }

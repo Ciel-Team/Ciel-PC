@@ -3,7 +3,10 @@
 
 use std::{fmt::Debug, fs::File, path::PathBuf};
 
-use ciel_core::{model::BrowsePage, youtube::pages};
+use ciel_core::{
+    model::BrowsePage,
+    youtube::{pages, panel},
+};
 use flate2::read::GzDecoder;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -62,7 +65,11 @@ fn playlist() {
 
 #[test]
 fn artist() {
-    same(pages::artist("UCtest", &reply("browse-artist")), "artist");
+    let mut ours = pages::artist("UCtest", &reply("browse-artist"));
+    // 2.x’s reader looks for it where this reply no longer keeps it.
+    let audience = ours.audience.take();
+    assert_eq!(audience.as_deref(), Some("206M monthly audience"));
+    same(ours, "artist");
 }
 
 #[test]
@@ -93,7 +100,10 @@ fn new_releases() {
 
 #[test]
 fn radio() {
-    same(pages::radio("QQnc-hM80UQ", &reply("next-radio")), "radio");
+    let reply = reply("next-radio");
+    same(panel::radio("QQnc-hM80UQ", &reply), "radio");
+    let song = panel::watched("QQnc-hM80UQ", &reply).unwrap();
+    assert!(song.artists.iter().all(|artist| artist.id.is_some()));
 }
 
 #[test]
@@ -104,5 +114,5 @@ fn nothing_breaks_on_an_empty_reply() {
     assert!(pages::artist("a", &empty).top_songs.is_empty());
     assert!(pages::search(&empty).top.is_empty());
     assert!(pages::more_tracks(&empty).0.is_empty());
-    assert!(pages::radio("a", &empty).candidates.is_empty());
+    assert!(panel::radio("a", &empty).candidates.is_empty());
 }

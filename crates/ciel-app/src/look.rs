@@ -1,0 +1,99 @@
+//! Remembers how Ciel should look, and follows what the computer asks for.
+
+use ciel_core::store::JsonFile;
+use serde_json::{Value, json};
+use slint::{
+    ComponentHandle,
+    winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent},
+};
+
+use crate::{App, Look, online::Online};
+
+/// 2.x keeps these in its browser's own storage, which isn't one of the files.
+const KEY: &str = "look";
+
+const THEMES: [&str; 3] = ["system", "light", "dark"];
+const PALETTES: [&str; 3] = ["ciel", "midnight", "black"];
+const ACCENTS: [&str; 4] = ["neutral", "blue", "purple", "pink"];
+
+pub fn join(app: &App, online: &Online) {
+    let look = app.global::<Look>();
+    let saved = online
+        .store()
+        .settings
+        .get(KEY)
+        .cloned()
+        .unwrap_or_default();
+    look.set_theme(one_of(&THEMES, &saved["theme"]).into());
+    look.set_palette(one_of(&PALETTES, &saved["palette"]).into());
+    look.set_accent(one_of(&ACCENTS, &saved["accent"]).into());
+    look.set_live_background(saved["liveBackground"] != false);
+    look.set_sidebar_collapsed(saved["sidebarCollapsed"] == true);
+    look.set_welcomed(saved["welcomed"] == true);
+
+    let (window, online) = (app.as_weak(), online.clone());
+    look.on_save(move || {
+        let app = window.unwrap();
+        let mut store = online.store();
+        save(&app.global::<Look>(), &mut store.settings);
+        if let Err(problem) = store.settings.save() {
+            eprintln!("appearance: {problem:#}");
+        }
+    });
+
+    follow_computer(app);
+}
+
+fn save(look: &Look, file: &mut JsonFile) {
+    let look = json!({
+        "theme": look.get_theme().as_str(),
+        "palette": look.get_palette().as_str(),
+        "accent": look.get_accent().as_str(),
+        "liveBackground": look.get_live_background(),
+        "sidebarCollapsed": look.get_sidebar_collapsed(),
+        "welcomed": look.get_welcomed(),
+    });
+    file.set(KEY, look);
+}
+
+/// The saved choice, or the first one if it isn't a choice any more.
+fn one_of<'a>(choices: &[&'a str], saved: &Value) -> &'a str {
+    let known = choices.iter().find(|choice| saved == **choice);
+    known.unwrap_or(&choices[0])
+}
+
+/// High contrast and reduced motion, looked at again each time Ciel comes to the front.
+/// shortcut: Windows only, macOS and Linux follow when Ciel is made ready for them.
+fn follow_computer(app: &App) {
+    let read = |app: &App| {
+        #[cfg(windows)]
+        {
+            let look = app.global::<Look>();
+            look.set_contrast(ciel_platform::windows::wants_contrast());
+            look.set_still(ciel_platform::windows::wants_stillness());
+        }
+        #[cfg(not(windows))]
+        let _ = app;
+    };
+    read(app);
+    let window = app.as_weak();
+    app.window().on_winit_window_event(move |_, event| {
+        if let (WindowEvent::Focused(true), Some(app)) = (event, window.upgrade()) {
+            read(&app);
+        }
+        EventResult::Propagate
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unknown_choice_becomes_the_first() {
+        assert_eq!(one_of(&THEMES, &json!("dark")), "dark");
+        for unknown in [json!("sepia"), json!(3), Value::Null] {
+            assert_eq!(one_of(&THEMES, &unknown), "system");
+        }
+    }
+}

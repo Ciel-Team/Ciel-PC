@@ -1,0 +1,212 @@
+import { Fonts, Look, Motion, Sizes, Welcome } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
+import { Backdrop } from "backdrop.slint";
+import { Frame } from "tokens.slint";
+
+component Option inherits Rectangle {
+    border-radius: Frame.welcome-card-radius;
+    background: Welcome.card;
+    backdrop-blur: Frame.welcome-blur;
+    border-width: Sizes.hairline;
+    border-color: Welcome.card-edge;
+
+    HorizontalLayout {
+        padding: Frame.welcome-card-inset;
+        spacing: Frame.welcome-card-gap;
+        Rectangle {
+            width: Frame.welcome-tile;
+            height: Frame.welcome-tile;
+            border-radius: Frame.welcome-tile-radius;
+            background: Welcome.tile;
+            Image {
+                width: Frame.welcome-tile-icon;
+                source: Icons.sparkles;
+                colorize: Welcome.text;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: Frame.welcome-copy-gap;
+            Label { text: "Live background"; style: Fonts.body-bold; color: Welcome.text; }
+
+            Label { text: "Animate the background inside Ciel."; color: Welcome.detail; }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            toggle := Pressable {
+                width: Frame.welcome-switch-width;
+                height: Frame.welcome-switch-height;
+                radius: self.height / 2;
+                label: "Live background";
+                accessible-role: switch;
+                accessible-checkable: true;
+                accessible-checked: Look.live-background;
+                clicked => { Look.live-background = !Look.live-background; }
+
+                Rectangle {
+                    border-radius: toggle.radius;
+                    background: Look.live-background ? Welcome.switch-on : Welcome.switch-off;
+                    animate background { duration: Motion.quick; }
+                }
+
+                Rectangle {
+                    x: Look.live-background ? parent.width - self.width - Frame.welcome-thumb-inset : Frame.welcome-thumb-inset;
+                    width: Frame.welcome-thumb;
+                    height: Frame.welcome-thumb;
+                    border-radius: self.width / 2;
+                    background: Welcome.button;
+                    animate x { duration: Motion.quick; }
+                    if Look.live-background: Image {
+                        width: Frame.welcome-check;
+                        source: Icons.check;
+                        colorize: Welcome.check;
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Name inherits Pressable {
+    in property <string> link;
+
+    width: words.preferred-width;
+    height: Fonts.body.line;
+    clicked => { Platform.open-url(root.link); }
+
+    words := Label {
+        text: root.label;
+        color: Welcome.foot;
+    }
+}
+
+// Shown once, the first time Ciel opens.
+export component WelcomeScreen inherits Rectangle {
+    callback entered;
+
+    property <bool> short: root.height <= Frame.welcome-short;
+
+    Backdrop { welcome: true; }
+
+    TouchArea {
+        scroll-event => { accept }
+    }
+
+    HorizontalLayout {
+        x: clamp(root.width * 0.05, Frame.welcome-edge-least, Frame.welcome-edge-most);
+        y: root.short ? Frame.welcome-top-short : clamp(root.height * 0.05, Frame.welcome-edge-least, Frame.welcome-top-most);
+        width: self.preferred-width;
+        height: Frame.welcome-mark;
+        spacing: Frame.welcome-mark-gap;
+        Image {
+            width: Frame.welcome-mark;
+            source: Icons.ciel;
+            colorize: Welcome.text;
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Label { text: "Ciel"; style: Fonts.welcome-brand; color: Welcome.text; }
+        }
+    }
+
+    VerticalLayout {
+        width: min(Frame.welcome-width, root.width - 2 * Frame.welcome-edge-least);
+        y: (root.height - self.height) / 2 + Frame.welcome-lower;
+        height: self.preferred-height;
+
+        HorizontalLayout {
+            alignment: start;
+            Image {
+                width: root.short ? Frame.welcome-logo-short : Frame.welcome-logo;
+                height: self.width;
+                source: Icons.ciel;
+                colorize: Welcome.text;
+            }
+        }
+
+        Rectangle { height: root.short ? Frame.welcome-after-logo-short : Frame.welcome-after-logo; }
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: Frame.welcome-kicker-gap;
+            Image {
+                width: Frame.welcome-kicker;
+                source: Icons.waveform;
+                colorize: Welcome.kicker;
+            }
+
+            Label { text: "YOUR MUSIC SPACE"; style: Fonts.welcome-kicker; color: Welcome.kicker; }
+        }
+
+        Rectangle { height: Frame.welcome-after-kicker; }
+
+        Label {
+            text: "Welcome to Ciel.";
+            style: Fonts.welcome-title;
+            font-size: clamp(root.width * 0.05, Frame.welcome-title-least, Fonts.welcome-title.size);
+            color: Welcome.text;
+        }
+
+        Rectangle { height: Frame.welcome-after-title; }
+
+        Paragraph {
+            text: "Your music, in one place. Discover, play and make the experience your own.";
+            style: Fonts.welcome-text;
+            color: Welcome.soft;
+        }
+
+        Rectangle { height: Frame.welcome-after-text; }
+
+        Option { }
+
+        Rectangle { height: Frame.welcome-after-option; }
+
+        enter := Pressable {
+            height: Frame.welcome-button;
+            radius: Frame.welcome-button-radius;
+            label: "Enter Ciel";
+            clicked => { root.entered(); }
+
+            Rectangle {
+                border-radius: enter.radius;
+                background: enter.hovered ? Welcome.button-hover : Welcome.button;
+                animate background { duration: Motion.quick; }
+            }
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: Frame.welcome-mark-gap;
+                VerticalLayout {
+                    alignment: center;
+                    Label { text: enter.label; style: Fonts.welcome-button; color: Welcome.button-text; }
+                }
+
+                Image {
+                    width: Frame.welcome-arrow;
+                    source: Icons.arrow-right;
+                    colorize: Welcome.button-text;
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        x: clamp(root.width * 0.05, Frame.welcome-edge-least, Frame.welcome-edge-most);
+        y: root.height - self.height - (root.short ? Frame.welcome-foot-short : Frame.welcome-foot);
+        height: Fonts.body.line;
+        alignment: start;
+        Name { label: "Ciel"; link: "https://github.com/diimhaze/Ciel-Desktop"; }
+
+        Label { text: " made by "; color: Welcome.foot; }
+
+        Name { label: "haze"; link: "https://github.com/diimhaze"; }
+
+        Label { text: " & "; color: Welcome.foot; }
+
+        Name { label: "0synix"; link: "https://github.com/0xsynix"; }
+    }
+}

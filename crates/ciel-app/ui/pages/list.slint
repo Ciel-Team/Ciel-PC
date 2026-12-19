@@ -1,0 +1,134 @@
+// An album or a playlist: its cover and buttons, its songs, the footer, then more by the artist.
+
+import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Lists, Menus, Pages, Toast } from "../state.slint";
+import { ListHeader } from "list-header.slint";
+import { Label, Paragraph, Pressable, SongTitle } from "../pieces/basics.slint";
+import { BackButton, IconButton } from "../pieces/buttons.slint";
+import { Artwork, Loader, Skeleton } from "../pieces/art.slint";
+import { AlbumSongs } from "../pieces/album-songs.slint";
+import { PageMessage } from "../pieces/messages.slint";
+import { ShelfView } from "../pieces/shelf.slint";
+import { SongList, SongListSkeleton } from "../pieces/song-list.slint";
+import { Piece } from "../pieces/tokens.slint";
+import { PageBody } from "page.slint";
+import { Page } from "tokens.slint";
+
+component HeaderSkeleton inherits Rectangle {
+    height: Page.header-top + Page.cover + Page.header-bottom;
+
+    Skeleton {
+        x: Sizes.margin;
+        y: Page.header-top;
+        width: Page.cover;
+        height: Page.cover;
+        border-radius: Page.cover-radius;
+    }
+
+    Skeleton {
+        x: Sizes.margin + Page.cover + Page.header-gap;
+        y: Page.header-top + Page.heads-top;
+        width: Page.pill-width * 1.4;
+        height: Fonts.large-title.size;
+    }
+}
+
+export component ListPageView inherits PageBody {
+    property <string> page: Pages.page;
+    changed page => { self.jump(0px); }
+    property <bool> near-end: Lists.has-more && !Lists.loading-more && Lists.more-problem == "" && root.scrolled + 2 * root.height + Page.ahead > root.whole;
+
+    changed near-end => {
+        if root.near-end { Lists.load-more(); }
+    }
+
+    HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-top: Page.header-top;
+        alignment: start;
+        BackButton {
+            clicked => { Pages.back(); }
+        }
+    }
+
+    if Lists.loading: HeaderSkeleton { }
+
+    if Lists.loading: HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-right: Sizes.margin;
+        SongListSkeleton { rows: 8; }
+    }
+
+    if Lists.problem != "": PageMessage {
+        title: "Couldn’t load this page";
+        text: Lists.problem;
+        button: "Try Again";
+        pressed => { Lists.retry(); }
+    }
+
+    if !Lists.loading && Lists.problem == "": ListHeader { }
+
+    if !Lists.loading && Lists.problem == "" && Lists.info.album: HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-right: Sizes.margin;
+        AlbumSongs {
+            songs: Lists.songs;
+            picked(at) => { Lists.play(at); }
+        }
+    }
+
+    if !Lists.loading && Lists.problem == "" && !Lists.info.album: songs := HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-right: Sizes.margin;
+        SongList {
+            songs: Lists.songs;
+            artist-at: Piece.playlist-artist;
+            album-at: Piece.playlist-album;
+            scrolled: root.scrolled - songs.y;
+            room: root.height;
+            picked(at) => { Lists.play(at); }
+        }
+    }
+
+    if Lists.loading-more: HorizontalLayout {
+        alignment: center;
+        padding: Page.more-bottom;
+        spacing: Page.pill-icon-gap;
+        Loader { tint: Colors.secondary; }
+        Label {
+            text: "Getting more songs…";
+            style: Fonts.callout;
+            color: Colors.secondary;
+        }
+    }
+
+    if Lists.more-problem != "": PageMessage {
+        title: "Couldn’t load more.";
+        text: Lists.more-problem;
+        button: "Try Again";
+        pressed => { Lists.load-more(); }
+    }
+
+    if !Lists.loading && Lists.problem == "": VerticalLayout {
+        padding-left: Sizes.margin + Page.footer-inset;
+        padding-top: Page.footer-top;
+        padding-bottom: Page.footer-bottom;
+        for line in Lists.info.footer: Label {
+            text: line;
+            style: Fonts.body-tall;
+            color: Colors.secondary;
+        }
+    }
+
+    if !Lists.loading && Lists.more.length > 0: Rectangle {
+        background: Colors.shelf;
+        VerticalLayout {
+            padding-bottom: Page.more-bottom;
+            for shelf in Lists.more: ShelfView {
+                shelf: shelf;
+                near: true;
+            }
+        }
+    }
+}

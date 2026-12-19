@@ -1,0 +1,298 @@
+// Explore, every See All, mood and genre page, and Moods.
+
+import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Account, Browse, Category, Menus, Pages, Pictures } from "../state.slint";
+import { Label, Pressable } from "../pieces/basics.slint";
+import { CircleCard, PictureCard } from "../pieces/cards.slint";
+import { PageMessage } from "../pieces/messages.slint";
+import { ShelfSkeleton, ShelfView } from "../pieces/shelf.slint";
+import { SongList } from "../pieces/song-list.slint";
+import { Piece } from "../pieces/tokens.slint";
+import { PageBody, PageTitle } from "page.slint";
+import { Page } from "tokens.slint";
+
+// A See All page's cards, as many across as fit.
+export component CardGrid inherits Rectangle {
+    in property <length> scrolled;
+    in property <length> room;
+    property <length> space: root.width - 2 * Sizes.margin;
+    property <int> across: Sizes.window-now >= Page.grid-six-window && !Browse.grid-wide ? 6 : Sizes.window-now >= Page.grid-five-window ? (Browse.grid-wide ? 4 : 5) : max(2, floor((root.space + Page.grid-gap) / ((Browse.grid-wide ? Page.grid-least-wide : Page.grid-least) + Page.grid-gap)));
+    property <length> card: (root.space - (root.across - 1) * Page.grid-gap) / root.across;
+    property <length> step: root.card * (Browse.grid-wide ? 9 / 16 : 1) + Piece.card-text + Page.grid-row-gap;
+
+    height: Page.grid-top + ceil(Browse.grid.length / root.across) * root.step - Page.grid-row-gap + Page.grid-bottom;
+
+    for item[i] in Browse.grid: Rectangle {
+        property <bool> near: self.y + root.step > root.scrolled - Piece.ahead && self.y < root.scrolled + root.room + Piece.ahead;
+
+        x: Sizes.margin + mod(i, root.across) * (root.card + Page.grid-gap);
+        y: Page.grid-top + floor(i / root.across) * root.step;
+        width: root.card;
+        height: root.step - Page.grid-row-gap;
+
+        if self.near && item.kind == "artist": CircleCard { item: item; near: true; }
+
+        if self.near && item.kind != "artist": PictureCard {
+            y: 0px;
+            item: item;
+            near: true;
+            wide: Browse.grid-wide;
+        }
+    }
+}
+
+// A mood or genre: its colour, its name at the foot.
+// On Explore with a cover darkening its right side; on Search with one in its colours
+// beside a stripe.
+export component CategoryCard inherits Pressable {
+    in property <Category> category;
+    in property <bool> striped;
+    // Close enough to the screen to look for its cover.
+    in property <bool> near;
+    property <string> cover: root.near ? Pictures.tile(root.category.page, !root.striped, root.category.tint, Pictures.loaded) : "";
+
+    radius: Page.category-radius;
+    label: root.category.title;
+    clicked => { Pages.open(root.category.page); }
+
+    Rectangle {
+        border-radius: root.radius;
+        clip: true;
+        background: root.category.tint;
+        transform-scale: root.hovered && !root.striped ? 1.015 : 1;
+        animate transform-scale { duration: Motion.quick; }
+
+        if root.cover != "": Image {
+            property <length> side: root.striped ? parent.width - Page.tile-stripe : parent.width * Page.category-art;
+
+            x: parent.width - self.side;
+            // Today shows the top of the cover on Explore, and just under it on Search.
+            y: root.striped ? (parent.height - self.side) / 4 : 0px;
+            width: self.side;
+            height: self.side;
+            source: Pictures.find(root.cover, self.side, Pictures.loaded);
+            image-fit: ImageFit.cover;
+            opacity: self.source.width > 0 ? 1 : 0;
+            animate opacity { duration: Motion.art; }
+        }
+
+        Rectangle {
+            background: root.striped ? @linear-gradient(180deg, transparent 40%, Colors.tile-shade 100%) : @linear-gradient(180deg, transparent 45%, Colors.category-shade 100%);
+        }
+
+        Label {
+            x: root.striped ? Page.tile-inset : Page.category-inset;
+            y: parent.height - self.height - Page.category-bottom;
+            width: parent.width - 2 * self.x;
+            text: root.category.title;
+            style: root.striped ? Fonts.title-2-bold : Fonts.title-3-bold;
+            color: Colors.on-color;
+        }
+    }
+}
+
+component Categories inherits Rectangle {
+    property <length> step: Page.category + Piece.shelf-gap;
+
+    height: Piece.shelf-top + Piece.shelf-head + Page.category * Page.category-shape + Piece.shelf-gap;
+
+    Label {
+        x: Sizes.margin;
+        y: Piece.shelf-top;
+        text: "Moods and genres";
+        style: Fonts.title-2-bold;
+    }
+
+    row := Flickable {
+        y: Piece.shelf-top + Piece.shelf-head;
+        height: Page.category * Page.category-shape;
+        content-width: Browse.categories.length * root.step - Piece.shelf-gap + 2 * Sizes.margin;
+
+        for category[i] in Browse.categories: CategoryCard {
+            x: Sizes.margin + i * root.step;
+            width: Page.category;
+            category: category;
+            near: self.x < 2 * row.width - row.content-x && self.x + self.width > -row.content-x;
+        }
+    }
+}
+
+// Explore, and whatever a See All, mood or genre leads to.
+export component BrowsePage inherits PageBody {
+    property <string> page: Pages.page;
+    changed page => { self.jump(0px); }
+    property <bool> library: Pages.page.starts-with("/library/");
+    property <bool> near-end: Browse.has-more && !Browse.loading && root.scrolled + 2 * root.height + Page.ahead > root.whole;
+
+    changed near-end => {
+        if root.near-end { Browse.load-more(); }
+    }
+
+    PageTitle {
+        title: Browse.title;
+        back: Pages.page != "/explore";
+    }
+
+    if root.library && !Account.signed-in: PageMessage {
+        title: "Sign in to see your library";
+        text: "Ciel shows the library of the YouTube Music account you sign in with.";
+        button: "Sign In";
+        pressed => { Account.picked("sign-in"); }
+    }
+
+    if Browse.loading: ShelfSkeleton { }
+
+    if Browse.loading: ShelfSkeleton { layout: "tracks"; }
+
+    if Browse.problem != "": PageMessage {
+        title: "Couldn’t load this page";
+        text: Browse.problem;
+        button: "Try Again";
+        pressed => { Browse.retry(); }
+    }
+
+    if !(root.library && !Account.signed-in) && !Browse.loading && Browse.problem == "" && Browse.shelves.length + Browse.grid.length + Browse.tracks.length + Browse.categories.length == 0: PageMessage {
+        title: "Nothing here yet";
+    }
+
+    if Browse.grid.length > 0: grid := CardGrid {
+        scrolled: root.scrolled - self.y;
+        room: root.height;
+    }
+
+    if Browse.tracks.length > 0: VerticalLayout {
+        padding-top: Page.tracks-top;
+
+        songs := SongList {
+            songs: Browse.tracks;
+            artist-at: Piece.playlist-artist;
+            album-at: Piece.playlist-album;
+            scrolled: root.scrolled - parent.y - songs.y;
+            room: root.height;
+            picked(at) => { Browse.play(at); }
+        }
+    }
+
+    for shelf in Browse.shelves: holder := Rectangle {
+        height: view.height;
+
+        view := ShelfView {
+            y: 0px;
+            shelf: shelf;
+            near: holder.y + self.height > root.scrolled - Piece.ahead && holder.y < root.scrolled + root.height + Piece.ahead;
+        }
+    }
+
+    if Browse.categories.length > 0: Categories { }
+}
+
+export component MoodButton inherits Pressable {
+    in property <string> id;
+    in property <string> title;
+    in property <image> art;
+
+    height: self.width + Page.mood-title-gap + Fonts.mood-title.line;
+    radius: Page.mood-radius;
+    label: "Play " + root.title + " mood";
+    clicked => { Browse.play-mood(root.id); }
+
+    Rectangle {
+        y: 0px;
+        height: root.width;
+        border-radius: root.radius;
+        border-width: Sizes.hairline;
+        border-color: Colors.mood-edge;
+        clip: true;
+
+        Image {
+            source: root.art;
+            image-fit: cover;
+        }
+
+        Image {
+            x: parent.width - self.width - Page.mood-brand-inset;
+            y: Page.mood-brand-inset;
+            width: Page.mood-brand;
+            height: Page.mood-brand;
+            source: Icons.ciel;
+            colorize: Colors.on-color;
+        }
+    }
+
+    Label {
+        x: 0px;
+        y: root.width + Page.mood-title-gap;
+        width: root.width;
+        text: Browse.starting == root.id ? "Starting…" : root.title;
+        style: Fonts.mood-title;
+    }
+}
+
+// Seven moods for now, each a mix of the playlists that suit it.
+export component MoodsPage inherits PageBody {
+    property <length> space: root.width - 2 * Sizes.margin;
+    property <int> across: max(1, floor((root.space + Page.mood-gap) / (Page.mood-least + Page.mood-gap)));
+    property <length> tile: (root.space - (root.across - 1) * Page.mood-gap) / root.across;
+    property <length> step: root.tile + Page.mood-title-gap + Fonts.mood-title.line + Page.mood-row-gap;
+
+    PageTitle { title: "Moods"; }
+
+    HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-bottom: Page.activity-bottom;
+        spacing: Page.activity-gap;
+        alignment: start;
+
+        Label {
+            height: Page.activity-height;
+            vertical-alignment: center;
+            text: "Current activity";
+            style: Fonts.body;
+            color: Colors.secondary;
+        }
+
+        picker := Pressable {
+            width: chosen.preferred-width + 2 * Page.activity-inset + Page.activity-gap;
+            height: Page.activity-height;
+            radius: Page.activity-radius;
+            label: "Current activity: " + Browse.activity;
+            clicked => {
+                Menus.show("activity", { x: self.absolute-position.x, y: self.absolute-position.y }, self.width, self.height, false);
+            }
+
+            Rectangle {
+                border-radius: parent.radius;
+                background: Colors.quinary;
+            }
+
+            chosen := Label {
+                x: Page.activity-inset;
+                width: self.preferred-width;
+                text: Browse.activity;
+                style: Fonts.body-bold;
+            }
+
+            Image {
+                x: parent.width - Page.activity-inset - self.width;
+                width: Page.activity-gap;
+                source: Icons.chevron-right;
+                colorize: Colors.secondary;
+                transform-rotation: 90deg;
+            }
+        }
+    }
+
+    Rectangle {
+        height: ceil(Browse.moods.length / root.across) * root.step - Page.mood-row-gap + Page.moods-bottom;
+
+        for mood[i] in Browse.moods: MoodButton {
+            x: Sizes.margin + mod(i, root.across) * (root.tile + Page.mood-gap);
+            y: floor(i / root.across) * root.step;
+            width: root.tile;
+            id: mood.id;
+            title: mood.title;
+            art: mood.art;
+        }
+    }
+}

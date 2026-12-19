@@ -1,0 +1,197 @@
+// The sizes of the pages.
+export global Page {
+    out property <length> top-least: 24px;
+    out property <length> top-most: 40px;
+    out property <length> title-least: 30px;
+    out property <length> title-most: 36px;
+    out property <length> back-gap: 12px;
+    out property <length> head-gap: 4px;
+
+    out property <length> field-width: 620px;
+    out property <length> field-height: 38px;
+    out property <length> field-margin: 12px;
+    out property <length> field-top: 44px;
+    out property <length> field-inset: 10px;
+    out property <length> field-icon: 15px;
+    out property <length> field-gap: 8px;
+    out property <length> field-radius: 12px;
+    out property <length> cursor: 1px;
+    out property <length> clear: 22px;
+    out property <length> clear-icon: 12px;
+    // The next shelves start loading this far before the end.
+    out property <length> ahead: 600px;
+
+    // An album's header, songs and footer.
+    out property <length> cover: 270px;
+    out property <length> cover-small: 220px;
+    out property <length> cover-radius: 10px;
+    out property <length> cover-shadow: 20px;
+    out property <length> cover-shadow-drop: 10px;
+    out property <length> header-top: 20px;
+    out property <length> header-gap: 34px;
+    out property <length> header-bottom: 40px;
+    out property <length> heads-top: 37px;
+    out property <length> heads-line-gap: 4px;
+    out property <length> about-width: 440px;
+    out property <length> about-gap: 14px;
+    out property <length> about-top-gap: 38px;
+    out property <length> about-more: 44px;
+    // Narrower than this, the header stands in the middle.
+    out property <length> stacked-window: 768px;
+    out property <length> stacked-top: 12px;
+    out property <length> stacked-gap: 20px;
+    out property <length> actions-gap: 14px;
+    out property <length> tools-gap: 10px;
+    out property <length> tools-field: 270px;
+    out property <length> pill-width: 150px;
+    out property <length> header-button: 36px;
+    out property <length> header-icon: 18px;
+    out property <length> pill-icon-gap: 6px;
+    out property <length> track: 46px;
+    out property <length> track-number: 40px;
+    out property <length> track-gap: 12px;
+    out property <length> track-time: 12px;
+    out property <length> footer-top: 34px;
+    out property <length> footer-inset: 12px;
+    out property <length> footer-bottom: 40px;
+    out property <length> more-bottom: 20px;
+    out property <int> about-lines: 3;
+    // Narrower than this, the cover is smaller.
+    out property <length> small-cover-window: 1024px;
+
+    // An artist: the picture across the top, then the newest release beside the top songs.
+    out property <float> hero-shape: 0.5185;
+    out property <length> hero-least: 340px;
+    out property <length> hero-most: 704px;
+    out property <float> hero-share: 0.82;
+    out property <length> hero-back: 16px;
+    out property <length> hero-more: 52px;
+    out property <length> hero-bottom: 24px;
+    out property <length> hero-gap: 6px;
+    out property <length> name-least: 34px;
+    out property <length> name-most: 64px;
+    out property <float> name-share: 0.05;
+    out property <length> big-play: 56px;
+    out property <length> big-play-icon: 26px;
+    out property <length> big-play-top: 10px;
+    out property <length> latest-art: 196px;
+    out property <length> latest-gap: 16px;
+    out property <length> latest-text: 168px;
+    out property <length> latest-beside: 28px;
+    out property <length> top-song-window: 1280px;
+    out property <length> top-song: 330px;
+    out property <length> top-song-medium: 310px;
+    out property <length> top-song-small: 295px;
+    out property <length> section-top: 36px;
+    out property <length> section-head: 36px;
+    out property <length> about-top: 12px;
+    out property <length> about-text-gap: 8px;
+    out property <length> about-most: 720px;
+
+    // See All: a grid of cards, then any songs.
+    out property <length> grid-top: 20px;
+    out property <length> grid-bottom: 40px;
+    out property <length> grid-gap: 20px;
+    out property <length> grid-row-gap: 24px;
+    out property <length> grid-least: 170px;
+    out property <length> grid-least-wide: 240px;
+    out property <length> grid-five-window: 1260px;
+    out property <length> grid-six-window: 1580px;
+    out property <length> tracks-top: 28px;
+
+    // Explore's moods and genres, and the Moods page.
+    out property <length> category: 180px;
+    out property <float> category-shape: 0.58;
+    out property <length> category-radius: 15px;
+    out property <length> category-inset: 12px;
+    out property <length> category-bottom: 12px;
+    out property <float> category-art: 0.72;
+    out property <length> tile-stripe: 10px;
+    out property <length> tile-inset: 14px;
+    out property <length> title-blur: 6px;
+    out property <length> activity-gap: 12px;
+    out property <length> activity-bottom: 16px;
+    out property <length> activity-height: 24px;
+    out property <length> activity-inset: 10px;
+    out property <length> activity-radius: 6px;
+    out property <length> mood-least: 145px;
+    out property <length> mood-gap: 16px;
+    out property <length> mood-row-gap: 22px;
+    out property <length> mood-radius: 12px;
+    out property <length> mood-title-gap: 9px;
+    out property <length> mood-brand: 11px;
+    out property <length> mood-brand-inset: 8px;
+    // Home: Picked for you, then a row of moods.
+    out property <length> pick-card: 280px;
+    out property <float> pick-share: 0.6;
+    out property <float> pick-shape: 1.3333;
+    out property <length> pick-gap: 14px;
+    out property <length> pick-inset: 15px;
+    out property <length> pick-brand: 15px;
+    out property <length> pick-brand-inset: 10px;
+    out property <length> mood-shelf-tile: 170px;
+    out property <length> moods-bottom: 32px;
+
+    // The Library page: its sections in one rounded box, then what was added lately.
+    out property <length> library-width: 720px;
+    out property <length> library-top: 20px;
+    out property <length> library-radius: 18px;
+    out property <length> library-row: 54px;
+    out property <length> library-inset: 16px;
+    out property <length> library-icon: 23px;
+    out property <length> library-chevron: 17px;
+    out property <length> library-gap: 12px;
+    out property <length> added-top: 32px;
+    out property <length> added-head: 16px;
+    out property <length> missing-top: 8px;
+
+    // Radio: its search, then square station cards.
+    out property <length> radio-field: 480px;
+    out property <length> radio-top: 4px;
+    out property <length> station-gap: 12px;
+    out property <length> station-radius: 16px;
+    out property <length> station-inset: 10px;
+    out property <length> station-icon: 22px;
+    out property <length> chart-radius: 12px;
+    out property <length> chart-blur: 24px;
+    out property <length> chart-foot: 24px;
+    out property <length> chart-cover: 60px;
+    out property <float> chart-mark: 0.42;
+    out property <duration> wait-to-search: 300ms;
+
+    // Search: suggestions under the field, the best matches, and mood and genre tiles.
+    out property <length> suggest-width: 302px;
+    out property <length> suggest-radius: 9px;
+    out property <length> suggest-row: 32px;
+    out property <length> suggest-item: 58px;
+    out property <length> suggest-art: 46px;
+    out property <length> suggest-gap: 3px;
+    out property <length> suggest-inset: 8px;
+    out property <length> top-card: 118px;
+    out property <length> top-art: 90px;
+    out property <length> top-radius: 8px;
+    out property <length> top-inset: 14px;
+    out property <int> top-across: 3;
+    out property <int> tiles-across: 4;
+    out property <float> tile-shape: 0.5625;
+
+    out property <length> settings-width: 640px;
+    out property <length> settings-top: 20px;
+    out property <length> group-radius: 18px;
+    out property <length> group-gap: 12px;
+    out property <length> group-inset: 16px;
+    out property <length> row-inset: 14px;
+    out property <length> row-icon: 24px;
+    out property <length> row-gap: 16px;
+    out property <length> line-inset: 16px;
+    out property <length> small-gap: 4px;
+    out property <length> group-blur: 20px;
+    out property <length> row-text-gap: 2px;
+    out property <length> choice-gap: 8px;
+    out property <length> swatch: 48px;
+    out property <length> swatch-inset: 6px;
+    out property <length> swatch-card: 81px;
+    out property <length> accent: 32px;
+    out property <length> dot: 16px;
+    out property <length> check: 12px;
+}

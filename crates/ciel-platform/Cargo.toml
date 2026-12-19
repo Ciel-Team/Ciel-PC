@@ -18,11 +18,20 @@ aes-gcm = "0.11.1"
 base64 = "0.23.1"
 ciel-core = { path = "../ciel-core" }
 serde_json.workspace = true
+windows = { version = "0.62", features = [
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+] }
 windows-registry = "0.101"
 windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Security_Cryptography",
     "Win32_System_Memory",
+    "Win32_System_SystemInformation",
+    "Win32_UI_Accessibility",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }

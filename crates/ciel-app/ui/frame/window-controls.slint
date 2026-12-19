@@ -1,16 +1,16 @@
-import { Tokens } from "tokens.slint";
+import { Colors, Motion, Sizes } from "../tokens.slint";
 
 component WindowButton inherits Rectangle {
     in property <image> icon;
-    in property <length> icon-size: Tokens.window-icon;
+    in property <length> icon-size: Sizes.window-icon;
     in property <string> label;
     in property <bool> closes;
     callback pressed <=> touch.clicked;
 
-    width: Tokens.window-button;
-    height: Tokens.window-button;
-    background: touch.has-hover ? (root.closes ? Tokens.red : Tokens.hover) : transparent;
-    animate background { duration: Tokens.quick; }
+    width: Sizes.window-button;
+    height: Sizes.window-button;
+    background: touch.has-hover ? (root.closes ? Colors.red : Colors.quinary) : transparent;
+    animate background { duration: Motion.quick; }
 
     accessible-role: button;
     accessible-label: root.label;
@@ -22,8 +22,8 @@ component WindowButton inherits Rectangle {
         width: root.icon-size;
         height: root.icon-size;
         source: root.icon;
-        colorize: !touch.has-hover ? Tokens.secondary : root.closes ? Tokens.on-red : Tokens.primary;
-        animate colorize { duration: Tokens.quick; }
+        colorize: !touch.has-hover ? Colors.secondary : root.closes ? Colors.on-color : Colors.primary;
+        animate colorize { duration: Motion.quick; }
     }
 }
 
@@ -36,21 +36,21 @@ export component WindowControls inherits HorizontalLayout {
 
     WindowButton {
         label: "Minimize";
-        icon: @image-url("../assets/icons/minimize.svg");
+        icon: @image-url("../../assets/icons/minimize.svg");
         pressed => { root.minimize(); }
     }
 
     WindowButton {
         label: root.maximized ? "Restore" : "Maximize";
-        icon: root.maximized ? @image-url("../assets/icons/restore.svg") : @image-url("../assets/icons/maximize.svg");
-        icon-size: root.maximized ? Tokens.window-icon-small : Tokens.window-icon-square;
+        icon: root.maximized ? @image-url("../../assets/icons/restore.svg") : @image-url("../../assets/icons/maximize.svg");
+        icon-size: root.maximized ? Sizes.window-icon-small : Sizes.window-icon-square;
         pressed => { root.maximize(); }
     }
 
     WindowButton {
         label: "Close";
         closes: true;
-        icon: @image-url("../assets/icons/close.svg");
+        icon: @image-url("../../assets/icons/close.svg");
         pressed => { root.close(); }
     }
 }
