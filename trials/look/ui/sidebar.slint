@@ -1,0 +1,114 @@
+import { Tokens } from "tokens.slint";
+import { Icons } from "icons.slint";
+
+component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> current;
+    callback clicked <=> touch.clicked;
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { touch.clicked(); }
+
+    height: 40px;
+    border-radius: 11px;
+    background: root.current ? Tokens.selected : touch.has-hover ? Tokens.hover : transparent;
+    animate background { duration: Tokens.quick; }
+
+    Image {
+        x: 10px;
+        width: 24px;
+        height: 24px;
+        source: root.icon;
+        colorize: Tokens.primary;
+    }
+
+    Text {
+        x: 46px;
+        text: root.label;
+        color: Tokens.primary;
+        font-size: 14px;
+        font-weight: Tokens.medium;
+    }
+
+    touch := TouchArea { mouse-cursor: pointer; }
+}
+
+export component Sidebar inherits Rectangle {
+    property <string> current: "Home";
+
+    width: Tokens.sidebar;
+    background: Tokens.sidebar-glass;
+    backdrop-blur: 24px;
+
+    Image {
+        x: 18px;
+        y: 23px;
+        width: 22px;
+        source: Icons.ciel;
+    }
+
+    Text {
+        x: 48px;
+        y: 34px - self.height / 2;
+        text: "Ciel";
+        color: Tokens.primary;
+        font-size: 19px;
+        font-weight: 700;
+    }
+
+    for item[i] in [
+        { icon: Icons.search, label: "Search" },
+        { icon: Icons.home, label: "Home" },
+        { icon: Icons.explore, label: "Explore" },
+        { icon: Icons.radio, label: "Radio" },
+        { icon: Icons.library, label: "Library" },
+    ]: NavItem {
+        x: 12px;
+        y: 68px + i * 42px;
+        width: 235px;
+        icon: item.icon;
+        label: item.label;
+        current: root.current == item.label;
+        clicked => { root.current = item.label; }
+    }
+
+    NavItem {
+        x: 12px;
+        y: root.height - 106px;
+        width: 235px;
+        icon: Icons.collapse;
+        label: "Collapse sidebar";
+    }
+
+    Rectangle {
+        x: 18px;
+        y: root.height - 50px;
+        width: 28px;
+        height: 28px;
+        border-radius: 14px;
+        background: #ffffff0d;
+
+        Text {
+            text: "C";
+            color: Tokens.secondary;
+            font-size: 11px;
+            font-weight: 600;
+        }
+    }
+
+    Text {
+        x: 56px;
+        y: root.height - 36px - self.height / 2;
+        text: "Ciel Listener";
+        color: Tokens.primary;
+        font-size: 14px;
+    }
+
+    Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        background: Tokens.sidebar-edge;
+    }
+}

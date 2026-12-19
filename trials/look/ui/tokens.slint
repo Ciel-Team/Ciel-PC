@@ -1,0 +1,34 @@
+// Every colour, size and speed in one place, from Ciel's tokens.css (dark, "ciel" palette).
+
+export global Tokens {
+    // What Windows users see today: Ciel names DM Sans but doesn't include it.
+    out property <string> font: "Segoe UI";
+
+    // Windows draws today's medium text as semibold; Slint would pick regular.
+    out property <int> medium: 600;
+
+    out property <color> page: #171823;
+    out property <color> sky: #02040a;
+    out property <color> placeholder: #292a39;
+    out property <color> primary: #ffffffeb;
+    out property <color> secondary: #ffffffa3;
+    out property <color> tertiary: #ffffff66;
+    out property <color> quaternary: #ffffff1a;
+    out property <color> selected: #ffffff18;
+    out property <color> hover: #ffffff0f;
+    out property <color> sidebar-glass: #11152357;
+    out property <color> sidebar-edge: #ffffff40;
+    out property <color> pill-glass: #26262899;
+    out property <color> pill-edge: #ffffff40;
+    out property <color> pill-shadow: #00000033;
+    out property <color> art-edge: #ffffff40;
+
+    out property <length> sidebar: 260px;
+    out property <length> gutter: 40px;
+    out property <length> pill-height: 56px;
+    out property <length> pill-bottom: 20px;
+
+    out property <duration> quick: 120ms;
+    out property <duration> panel: 480ms;
+    out property <easing> panel-ease: cubic-bezier(0.42, 0, 0.58, 1);
+}

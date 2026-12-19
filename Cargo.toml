@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["trials/*"]
+members = ["trials/look", "trials/sign-in", "trials/sound"]
 
 [workspace.package]
 edition = "2024"

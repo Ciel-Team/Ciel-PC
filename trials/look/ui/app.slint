@@ -1,0 +1,113 @@
+import { Tokens } from "tokens.slint";
+import { Album } from "types.slint";
+import { Sky } from "sky.slint";
+import { Sidebar } from "sidebar.slint";
+import { Home } from "home.slint";
+import { PlayerBar } from "player-bar.slint";
+import { FullScreen } from "full-screen.slint";
+
+export component App inherits Window {
+    in property <[image]> backdrops;
+    in property <[image]> thumbs;
+    in-out property <bool> expanded;
+    in-out property <bool> playing;
+    in property <bool> measuring;
+    callback ticked;
+
+    // The same made-up music as the visual check in today's app.
+    property <[Album]> albums: [
+        { title: "Blue Hour", artist: "Mira Vale", cover: @image-url("../assets/album-0.jpg"), thumb: root.thumbs[0] },
+        { title: "Rose Current", artist: "Luna North", cover: @image-url("../assets/album-1.jpg"), thumb: root.thumbs[1] },
+        { title: "Glass Forest", artist: "Echo Field", cover: @image-url("../assets/album-2.jpg"), thumb: root.thumbs[2] },
+        { title: "Amber Light", artist: "Arden Grey", cover: @image-url("../assets/album-3.jpg"), thumb: root.thumbs[3] },
+        { title: "Afterimage", artist: "Noa Bloom", cover: @image-url("../assets/album-4.jpg"), thumb: root.thumbs[4] },
+        { title: "Still Water", artist: "Sol Harbor", cover: @image-url("../assets/album-5.jpg"), thumb: root.thumbs[5] },
+    ];
+    property <int> current;
+    property <float> progress;
+    property <int> seconds: 210 + root.current * 12;
+
+    function choose(index: int) {
+        root.current = mod(index + root.albums.length, root.albums.length);
+        root.progress = 0;
+    }
+
+    // Just after starting, the player is drawn once too faintly to see. The first drawing
+    // prepares its pictures, which would otherwise make the first opening stutter.
+    property <bool> warmed;
+    Timer {
+        interval: 300ms;
+        running: !root.warmed;
+        triggered => { root.warmed = true; }
+    }
+
+    property <float> openness: root.expanded ? 1 : root.warmed ? 0 : 0.001;
+    animate openness { duration: Tokens.panel; easing: Tokens.panel-ease; }
+
+    title: "Ciel (look trial)";
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    min-width: 760px;
+    min-height: 560px;
+    background: black;
+    default-font-family: Tokens.font;
+
+    Timer {
+        interval: 250ms;
+        running: root.playing;
+        triggered => {
+            root.progress += 0.25 / root.seconds;
+            if root.progress >= 1 { root.choose(root.current + 1); }
+        }
+    }
+
+    if root.measuring: Rectangle {
+        property <duration> clock: animation-tick();
+        changed clock => { root.ticked(); }
+    }
+
+    // The page sinks back while the full-screen player covers it.
+    Rectangle {
+        visible: root.openness < 1;
+        opacity: 1 - 0.45 * root.openness;
+        transform-scale: 1 - 0.08 * root.openness;
+
+        Sky { }
+        Home {
+            x: Tokens.sidebar;
+            width: root.width - Tokens.sidebar;
+            albums: root.albums;
+            current: root.current;
+            chose(index) => { root.choose(index); root.playing = true; }
+        }
+        Sidebar { x: 0; }
+    }
+
+    bar := PlayerBar {
+        x: Tokens.sidebar + (root.width - Tokens.sidebar - self.width) / 2;
+        y: root.height - self.height - Tokens.pill-bottom;
+        visible: root.openness < 1;
+        opacity: 1 - root.openness;
+        album: root.albums[root.current];
+        playing: root.playing;
+        progress: root.progress;
+        toggled => { root.playing = !root.playing; }
+        stepped(by) => { root.choose(root.current + by); }
+        sought(to) => { root.progress = to; }
+        opened => { root.expanded = true; }
+    }
+
+    FullScreen {
+        openness: root.openness;
+        pill-x: bar.x;
+        album: root.albums[root.current];
+        backdrop: root.backdrops[root.current];
+        playing: root.playing;
+        progress: root.progress;
+        seconds: root.seconds;
+        toggled => { root.playing = !root.playing; }
+        stepped(by) => { root.choose(root.current + by); }
+        sought(to) => { root.progress = to; }
+        closed => { root.expanded = false; }
+    }
+}

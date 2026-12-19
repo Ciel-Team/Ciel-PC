@@ -1,0 +1,61 @@
+import { Tokens } from "tokens.slint";
+import { Icons } from "icons.slint";
+import { IconButton, Level } from "controls.slint";
+import { Album } from "types.slint";
+
+export component PlayerBar inherits Rectangle {
+    in property <Album> album;
+    in property <bool> playing;
+    in property <float> progress;
+    callback toggled;
+    callback stepped(int);
+    callback sought(float);
+    callback opened;
+
+    width: 668px;
+    height: Tokens.pill-height;
+    border-radius: self.height / 2;
+    background: Tokens.pill-glass;
+    backdrop-blur: 16px;
+    border-width: 1px;
+    border-color: Tokens.pill-edge;
+    drop-shadow-offset-y: 10px;
+    drop-shadow-blur: 40px;
+    drop-shadow-color: Tokens.pill-shadow;
+
+    TouchArea { mouse-cursor: pointer; clicked => { root.opened(); } }
+
+    IconButton { x: 16px; width: 28px; height: 28px; icon-size: 28px; icon: Icons.shuffle; label: "Shuffle"; }
+    IconButton { x: 56px; width: 28px; height: 28px; icon-size: 26px; icon: Icons.previous; label: "Previous"; tint: Tokens.primary; clicked => { root.stepped(-1); } }
+    IconButton { x: 90px; width: 28px; height: 28px; icon-size: 28px; icon: root.playing ? Icons.pause : Icons.play; label: root.playing ? "Pause" : "Play"; tint: Tokens.primary; clicked => { root.toggled(); } }
+    IconButton { x: 124px; width: 28px; height: 28px; icon-size: 26px; icon: Icons.next; label: "Next"; tint: Tokens.primary; clicked => { root.stepped(1); } }
+    IconButton { x: 164px; width: 28px; height: 28px; icon-size: 28px; icon: Icons.repeat; label: "Repeat"; }
+
+    Rectangle {
+        x: 216px;
+        y: 8px;
+        width: 34px;
+        height: 34px;
+        border-radius: 6px;
+        clip: true;
+        Image { width: 100%; height: 100%; source: root.album.thumb; }
+    }
+    Text { x: 258px; y: 17.5px - self.height / 2; text: root.album.title; color: Tokens.primary; font-size: 13px; font-weight: 600; }
+    Text { x: 258px; y: 33px - self.height / 2; text: root.album.artist; color: Tokens.secondary; font-size: 12px; font-weight: Tokens.medium; }
+    Level { x: 216px; y: 46px; width: 264px; value: root.progress; changed-to(value) => { root.sought(value); } }
+
+    for button[i] in [
+        { icon: Icons.favorite, label: "Favorite" },
+        { icon: Icons.more, label: "More options" },
+        { icon: Icons.lyrics, label: "Lyrics" },
+        { icon: Icons.up-next, label: "Up Next" },
+        { icon: Icons.volume, label: "Mute" },
+    ]: IconButton {
+        x: 496px + i * 33px;
+        width: 24px;
+        height: 28px;
+        icon-size: i == 4 ? 20px : 18px;
+        icon: button.icon;
+        label: button.label;
+    }
+}

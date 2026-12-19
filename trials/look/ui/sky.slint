@@ -1,0 +1,37 @@
+import { Tokens } from "tokens.slint";
+
+component Picture inherits Image {
+    in property <int> index;
+
+    width: 100%;
+    height: 100%;
+    source: @image-url("../assets/sky.jpg");
+    // Two pixels in from each side, so the neighbours never bleed through.
+    source-clip-x: mod(self.index, 8) * 320 + 2;
+    source-clip-y: floor(self.index / 8) * 180 + 2;
+    source-clip-width: 316;
+    source-clip-height: 176;
+    image-fit: cover;
+}
+
+// The moving background. Today's app plays a 6 MB video here; this is the same ten
+// seconds as 80 small pictures on one sheet, each fading into the next.
+export component Sky inherits Rectangle {
+    property <int> pictures: 80;
+    property <float> position: mod(animation-tick(), 10042ms) / 10042ms * root.pictures;
+
+    background: Tokens.sky;
+
+    Picture { index: floor(root.position); }
+    Picture {
+        index: mod(floor(root.position) + 1, root.pictures);
+        opacity: root.position - floor(root.position);
+    }
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("../assets/sky-shade.svg");
+        image-fit: fill;
+    }
+}
