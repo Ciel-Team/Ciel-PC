@@ -1,6 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! Ciel for desktop: start-up, and the window.
 
+mod online;
+mod player;
+#[cfg(windows)]
+mod sign_in;
+mod test_screen;
+
 use std::env;
 
 use anyhow::{Context, Result};
@@ -10,6 +16,7 @@ use ciel_core::{
     store::{Library, Store},
 };
 use ciel_platform::one_copy::{self, Copy};
+use online::Online;
 use slint::{ComponentHandle, winit_030::WinitWindowAccessor};
 
 slint::include_modules!();
@@ -38,12 +45,13 @@ fn run() -> Result<()> {
     let profile = identity.profile()?;
     let library = Library::open(&profile, identity.music())
         .context("neither the Music folder nor app data can be written to")?;
-    let mut store = Store::open(&profile, &library)?;
+    let online = Online::new(&profile, Store::open(&profile, &library)?);
 
     slint::BackendSelector::new()
         .renderer_name("skia".into())
         .select()?;
     let app = App::new()?;
+    let player = test_screen::join(&app, &online)?;
     open_link(&app, &args);
 
     let window = app.as_weak();
@@ -54,7 +62,11 @@ fn run() -> Result<()> {
         });
     });
     app.run()?;
-    store.save()
+    // Saves the place in the song, which the files below then hold.
+    drop(app);
+    drop(player);
+    let session = online.save_session();
+    online.store().save().and(session)
 }
 
 /// Opens the first argument that is one of Ciel's links, if any.

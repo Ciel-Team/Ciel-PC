@@ -1,0 +1,157 @@
+//! Joins the queue, the downloads and the speakers. It runs on a thread of its own, so
+//! the window never waits for the internet and the music never waits for the window.
+
+mod engine;
+mod loading;
+mod report;
+mod settings;
+#[cfg(test)]
+mod tests;
+
+use std::{
+    sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel},
+    thread::{self, JoinHandle},
+    time::Duration,
+};
+
+use anyhow::{Context, Result};
+use ciel_core::{
+    model::{Radio, Track},
+    player::{Entry, Move, Queue, Repeat, Resume, Wanted},
+    youtube::Play,
+};
+use engine::Engine;
+use loading::Loaded;
+
+use crate::online::Online;
+
+/// How often the player looks at the song.
+const LOOK: Duration = Duration::from_millis(50);
+
+type Edit = Box<dyn FnOnce(&mut Queue, f64) -> Move + Send>;
+
+enum Order {
+    Edit(Edit),
+    StartRadio(Track),
+    PlayPause,
+    Seek(f64),
+    Volume(f64),
+    Mute,
+    Crossfade(f64),
+    /// Somebody signed in or out.
+    AccountChanged,
+    Close,
+    /// What the helpers found, away from this thread.
+    Loaded(u64, Result<Loaded>),
+    AutoPlay(Wanted, Result<Radio>),
+    Radio(Track, Result<Radio>),
+    PlayOpened(String, Option<Play>),
+    Resume(Option<Resume>),
+}
+
+/// What the window shows, sent whenever it changes.
+pub enum Shown {
+    Now(Box<Now>),
+    Queue(Vec<Entry>, usize),
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Now {
+    pub track: Option<Track>,
+    pub playing: bool,
+    /// Waiting for the internet.
+    pub loading: bool,
+    /// Whole seconds, so the window isn't redrawn more than it must.
+    pub position: u32,
+    pub duration: u32,
+    pub volume: f64,
+    pub muted: bool,
+    pub shuffle: bool,
+    pub repeat: Repeat,
+    pub autoplay: bool,
+    pub crossfade: f64,
+    pub radio: bool,
+    /// Why the song won't play.
+    pub problem: Option<String>,
+}
+
+/// The buttons. Every one returns at once.
+pub struct Player {
+    orders: Sender<Order>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Player {
+    pub fn start(online: Online, show: impl Fn(Shown) + Send + 'static) -> Result<Self> {
+        let (orders, receive) = channel();
+        let sender = orders.clone();
+        let thread = thread::Builder::new()
+            .name("player".into())
+            .spawn(move || run(Engine::new(online, sender, Box::new(show)), &receive))
+            .context("the player didn’t start")?;
+        Ok(Self {
+            orders,
+            thread: Some(thread),
+        })
+    }
+
+    /// Any change to the queue; the second value is the second being heard.
+    pub fn edit(&self, edit: impl FnOnce(&mut Queue, f64) -> Move + Send + 'static) {
+        self.order(Order::Edit(Box::new(edit)));
+    }
+
+    pub fn start_radio(&self, track: Track) {
+        self.order(Order::StartRadio(track));
+    }
+
+    pub fn play_pause(&self) {
+        self.order(Order::PlayPause);
+    }
+
+    pub fn seek(&self, seconds: f64) {
+        self.order(Order::Seek(seconds));
+    }
+
+    pub fn set_volume(&self, volume: f64) {
+        self.order(Order::Volume(volume));
+    }
+
+    pub fn mute(&self) {
+        self.order(Order::Mute);
+    }
+
+    pub fn set_crossfade(&self, seconds: f64) {
+        self.order(Order::Crossfade(seconds));
+    }
+
+    pub fn account_changed(&self) {
+        self.order(Order::AccountChanged);
+    }
+
+    fn order(&self, order: Order) {
+        let _ = self.orders.send(order);
+    }
+}
+
+impl Drop for Player {
+    /// Waits until the place in the song is saved.
+    fn drop(&mut self) {
+        self.order(Order::Close);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn run(mut engine: Engine, orders: &Receiver<Order>) {
+    engine.resume();
+    loop {
+        match orders.recv_timeout(LOOK) {
+            Ok(Order::Close) | Err(RecvTimeoutError::Disconnected) => break,
+            Ok(order) => engine.obey(order),
+            Err(RecvTimeoutError::Timeout) => {}
+        }
+        engine.look();
+    }
+    engine.close();
+}

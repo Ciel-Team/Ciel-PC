@@ -1,9 +1,40 @@
 import { Tokens } from "tokens.slint";
+import { SignIn } from "sign-in.slint";
+import { Playing, Row, TestScreen } from "test-screen.slint";
 import { WindowControls } from "window-controls.slint";
+
+export { SignIn }
 
 export component App inherits Window {
     // The page on screen, as today's addresses name it, such as /album/MPREb_123.
     in property <string> page: "/";
+
+    in property notice <=> test.notice;
+    in property results <=> test.results;
+    in property queue <=> test.queue;
+    in property now <=> test.now;
+    in property channels <=> test.channels;
+    in property channel <=> test.channel;
+    callback search <=> test.search;
+    callback play-result <=> test.play-result;
+    callback queue-result <=> test.queue-result;
+    callback jump <=> test.jump;
+    callback remove <=> test.remove;
+    callback back <=> test.back;
+    callback play-pause <=> test.play-pause;
+    callback next <=> test.next;
+    callback seek <=> test.seek;
+    callback set-volume <=> test.set-volume;
+    callback mute <=> test.mute;
+    callback shuffle <=> test.shuffle;
+    callback repeat <=> test.repeat;
+    callback autoplay <=> test.autoplay;
+    callback set-crossfade <=> test.set-crossfade;
+    callback radio <=> test.radio;
+    callback like <=> test.like;
+    callback sign-in <=> test.sign-in;
+    callback sign-out <=> test.sign-out;
+    callback choose-channel <=> test.choose-channel;
 
     title: "Ciel";
     icon: @image-url("../assets/icon.png");
@@ -15,12 +46,10 @@ export component App inherits Window {
     min-width: Tokens.window-min-width;
     min-height: Tokens.window-min-height;
 
-    // Phase 3 draws the pages. Until then this shows that links arrive.
-    Text {
+    test := TestScreen {
         width: 100%;
-        horizontal-alignment: center;
-        text: root.page;
-        color: Tokens.secondary;
+        height: 100%;
+        page: root.page;
     }
 
     WindowMoveArea {

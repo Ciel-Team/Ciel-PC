@@ -1,0 +1,178 @@
+//! Turns a WebM/Opus or MP4/AAC file into stereo sound at one fixed rate.
+
+use std::io::{Seek, SeekFrom};
+
+use anyhow::{Context, Result};
+use ropus::{Channels, DecodeMode, Decoder};
+use symphonia::core::{
+    codecs::audio::{AudioCodecParameters, AudioDecoder, well_known::CODEC_ID_OPUS},
+    formats::{FormatReader, SeekMode, SeekTo, TrackType},
+    io::{MediaSource, MediaSourceStream},
+    units::{Time, TimeBase},
+};
+
+use crate::{Frame, RATE, resample::Resampler};
+
+/// The longest an Opus packet may be, 120 ms, in stereo samples.
+const LONGEST_PACKET: usize = RATE as usize * 120 / 1000 * 2;
+/// Opus needs this much sound before a jump to settle, in seconds.
+const RUN_UP: f64 = 0.08;
+
+enum Codec {
+    /// Symphonia reads WebM but has no Opus decoder of its own.
+    Opus(Box<Decoder>),
+    Other(Box<dyn AudioDecoder>, usize),
+}
+
+pub struct Sound {
+    /// `None` only if reopening the file failed.
+    reader: Option<Box<dyn FormatReader>>,
+    ended: bool,
+    codec: Codec,
+    rate: u32,
+    track: u32,
+    time_base: TimeBase,
+    resampler: Resampler,
+    samples: Vec<f32>,
+    /// After a jump, sound before this second is left out.
+    from: f64,
+}
+
+impl Sound {
+    pub fn open(source: impl MediaSource + 'static) -> Result<Self> {
+        let stream = MediaSourceStream::new(Box::new(source), Default::default());
+        let reader = read_container(stream)?;
+        let track = reader
+            .default_track(TrackType::Audio)
+            .context("no sound in the file")?;
+        let params = track.codec_params.as_ref().and_then(|p| p.audio());
+        let (codec, rate) = open_codec(params.context("unknown kind of sound")?)?;
+        let (track, time_base) = (track.id, track.time_base.context("no clock in the file")?);
+        Ok(Self {
+            reader: Some(reader),
+            ended: false,
+            codec,
+            rate,
+            track,
+            time_base,
+            resampler: Resampler::new(rate, RATE),
+            samples: Vec::new(),
+            from: 0.0,
+        })
+    }
+
+    /// The next stretch of sound, or `None` at the end.
+    pub fn next(&mut self) -> Result<Option<Vec<Frame>>> {
+        let reader = self.reader.as_mut().context("the song is closed")?;
+        while let Some(packet) = reader.next_packet()? {
+            if packet.track_id != self.track {
+                continue;
+            }
+            let channels = match &mut self.codec {
+                Codec::Opus(decoder) => {
+                    self.samples.resize(LONGEST_PACKET, 0.0);
+                    let frames = decoder.decode_float(
+                        &packet.data,
+                        &mut self.samples,
+                        DecodeMode::Normal,
+                    )?;
+                    self.samples.truncate(frames * 2);
+                    2
+                }
+                Codec::Other(decoder, channels) => {
+                    decoder
+                        .decode(&packet)?
+                        .copy_to_vec_interleaved(&mut self.samples);
+                    *channels
+                }
+            };
+            let at = self.time_base.calc_time_saturating(packet.pts);
+            let early = (self.from - at.as_secs_f64()).max(0.0) * f64::from(self.rate);
+            let frames = self.samples.chunks_exact(channels).map(to_stereo);
+            let frames: Vec<Frame> = frames.skip(early.round() as usize).collect();
+            return Ok(Some(self.resampler.push(&frames)));
+        }
+        if self.ended {
+            return Ok(None);
+        }
+        self.ended = true;
+        Ok(Some(self.resampler.finish()))
+    }
+
+    pub fn seek(&mut self, seconds: f64) -> Result<()> {
+        if self.ended {
+            // Symphonia 0.6.1 can't seek once it has read past the end, so start the file over.
+            let reader = self.reader.take().context("the song is closed")?;
+            let mut stream = reader.into_inner();
+            stream.seek(SeekFrom::Start(0))?;
+            self.reader = Some(read_container(stream)?);
+            self.ended = false;
+        }
+        let start = (seconds - RUN_UP).max(0.0);
+        let to = SeekTo::Time {
+            time: Time::try_from_secs_f64(start).context("not a time")?,
+            track_id: Some(self.track),
+        };
+        let reader = self.reader.as_mut().context("the song is closed")?;
+        reader.seek(SeekMode::Accurate, to)?;
+        match &mut self.codec {
+            Codec::Opus(decoder) => **decoder = opus()?,
+            Codec::Other(decoder, _) => decoder.reset(),
+        }
+        self.resampler = Resampler::new(self.rate, RATE);
+        self.from = seconds;
+        Ok(())
+    }
+}
+
+/// Mono plays on both sides. Surround keeps its front pair and adds the centre and the
+/// back to it, turned down so the sum still fits; the bass channel is left out, as usual.
+fn to_stereo(sample: &[f32]) -> Frame {
+    const QUIETER: f32 = std::f32::consts::FRAC_1_SQRT_2;
+    match *sample {
+        [both] => [both, both],
+        [left, right] => [left, right],
+        [left, right, centre] => [left, right].map(|s| (s + centre * QUIETER) / (1.0 + QUIETER)),
+        [left, right, centre, _, back_left, back_right, ..] => {
+            [(left, back_left), (right, back_right)]
+                .map(|(front, back)| (front + (centre + back) * QUIETER) / (1.0 + 2.0 * QUIETER))
+        }
+        [left, right, ..] => [left, right],
+        [] => [0.0; 2],
+    }
+}
+
+fn read_container(stream: MediaSourceStream<'static>) -> Result<Box<dyn FormatReader>> {
+    let defaults = (Default::default(), Default::default(), Default::default());
+    Ok(symphonia::default::get_probe().probe(&defaults.0, stream, defaults.1, defaults.2)?)
+}
+
+fn opus() -> Result<Decoder> {
+    Ok(Decoder::new(RATE, Channels::Stereo)?)
+}
+
+fn open_codec(params: &AudioCodecParameters) -> Result<(Codec, u32)> {
+    if params.codec == CODEC_ID_OPUS {
+        return Ok((Codec::Opus(Box::new(opus()?)), RATE));
+    }
+    let decoder =
+        symphonia::default::get_codecs().make_audio_decoder(params, &Default::default())?;
+    let channels = params.channels.as_ref().context("no channels")?.count();
+    let rate = params.sample_rate.context("no sample rate")?;
+    Ok((Codec::Other(decoder, channels.max(1)), rate))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_layout_becomes_stereo_without_getting_louder() {
+        assert_eq!(to_stereo(&[0.5]), [0.5, 0.5]);
+        assert_eq!(to_stereo(&[0.1, 0.2]), [0.1, 0.2]);
+        for channels in 1..=8 {
+            let [left, right] = to_stereo(&vec![1.0; channels]);
+            assert!(left <= 1.0001 && right <= 1.0001, "{channels}");
+        }
+    }
+}

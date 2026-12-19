@@ -17,6 +17,8 @@ use super::{
 const SIGNING: [&str; 3] = ["SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID"];
 /// Google allows ten logins side by side, and the live ones need not be next to each other.
 const MOST_LOGINS: usize = 10;
+/// What the login's own channel has for a page id.
+const OWN: &str = "own";
 
 /// The sign-in itself. Kept sealed when saved, and never shown.
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -70,6 +72,17 @@ pub struct Login {
     pub auth_user: String,
     /// Set for a brand channel.
     pub page_id: Option<String>,
+}
+
+impl Login {
+    /// Reads a saved channel id, `<login>:<page or own>`.
+    pub fn of_channel(id: &str) -> Self {
+        let (auth_user, page) = id.split_once(':').unwrap_or(("0", OWN));
+        Self {
+            auth_user: auth_user.to_owned(),
+            page_id: (page != OWN).then(|| page.to_owned()),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -222,7 +235,7 @@ fn account(menu: &Value, switcher: &Value, auth_user: &str) -> Option<Account> {
 }
 
 fn channel_id(auth_user: &str, page_id: Option<&str>) -> String {
-    format!("{auth_user}:{}", page_id.unwrap_or("own"))
+    format!("{auth_user}:{}", page_id.unwrap_or(OWN))
 }
 
 fn picture(node: &Value) -> Option<String> {
@@ -291,6 +304,9 @@ mod tests {
         assert_eq!(id(Some("1:own")), Some("1:own"));
         assert_eq!(id(None), Some("2:42"));
         assert_eq!(id(Some("9:gone")), Some("2:42"));
+        for channel in accounts.list.iter().flat_map(|a| &a.channels) {
+            assert_eq!(Login::of_channel(&channel.id), channel.login);
+        }
     }
 
     #[test]

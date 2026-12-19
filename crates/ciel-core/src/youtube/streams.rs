@@ -97,6 +97,56 @@ impl YouTube {
     }
 }
 
+/// A song being fetched piece by piece.
+pub struct Download {
+    youtube: YouTube,
+    id: String,
+    pub stream: Stream,
+}
+
+impl Download {
+    pub fn start(youtube: &YouTube, id: &str) -> Result<Self, Refusal> {
+        Ok(Self {
+            stream: youtube.stream(id)?,
+            youtube: youtube.clone(),
+            id: id.to_owned(),
+        })
+    }
+
+    /// The bytes from one place up to, but not including, another.
+    pub fn read(&mut self, from: u64, to: u64) -> Result<Vec<u8>, Refusal> {
+        let problem = match self.fetch(from, to) {
+            // Links stop working after some hours, so ask for a new one, once.
+            Err(ureq::Error::StatusCode(403 | 410)) => {
+                let new = self.youtube.stream(&self.id)?;
+                if new.bytes == self.stream.bytes {
+                    self.stream = new;
+                }
+                self.fetch(from, to)
+            }
+            done => done,
+        };
+        problem.map_err(|error| Refusal {
+            reason: match error {
+                ureq::Error::StatusCode(403) if from > 0 => {
+                    "Right now, YouTube only lets Ciel play the start of songs.".into()
+                }
+                error => format!("The song stopped arriving: {error}"),
+            },
+            settled: false,
+        })
+    }
+
+    fn fetch(&self, from: u64, to: u64) -> Result<Vec<u8>, ureq::Error> {
+        let range = format!("bytes={from}-{}", to.saturating_sub(1));
+        persist(|| {
+            let request = self.youtube.agent.get(&self.stream.url);
+            let mut answer = request.header("Range", &range).call()?;
+            answer.body_mut().read_to_vec()
+        })
+    }
+}
+
 fn read_stream(answer: &Value) -> Result<Stream, Refusal> {
     let verdict = &answer["playabilityStatus"];
     if verdict["status"] != "OK" {

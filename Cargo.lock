@@ -975,12 +975,26 @@ name = "ciel-app"
 version = "3.0.0-dev"
 dependencies = [
  "anyhow",
+ "ciel-audio",
  "ciel-core",
  "ciel-platform",
  "image",
+ "serde",
+ "serde_json",
  "slint",
  "slint-build",
  "winresource",
+ "wry",
+]
+
+[[package]]
+name = "ciel-audio"
+version = "3.0.0-dev"
+dependencies = [
+ "anyhow",
+ "cpal",
+ "ropus",
+ "symphonia",
 ]
 
 [[package]]

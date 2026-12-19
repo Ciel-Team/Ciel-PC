@@ -3,5 +3,6 @@
 pub mod identity;
 pub mod links;
 pub mod model;
+pub mod player;
 pub mod store;
 pub mod youtube;

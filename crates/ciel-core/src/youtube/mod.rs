@@ -13,18 +13,18 @@ mod streams;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub use catalogue::{Library, Part};
-pub use client::YouTube;
+pub use client::{MUSIC, YouTube};
 pub use history::{History, Play, Report, State};
 pub use regions::Feed;
 pub use session::{Account, Accounts, Channel, Cookies, Login};
-pub use streams::{Refusal, Stream};
+pub use streams::{Download, Refusal, Stream};
 
-fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.unwrap_or_default().as_secs()
 }
 
 /// The page that plays a song in YouTube Music itself.
 pub fn web_address(video_id: &str) -> String {
-    format!("{}/watch?v={video_id}", client::MUSIC)
+    format!("{MUSIC}/watch?v={video_id}")
 }
