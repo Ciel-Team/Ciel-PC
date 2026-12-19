@@ -4,24 +4,20 @@ use std::{
     cell::RefCell,
     mem,
     rc::Rc,
-    sync::{
-        Arc, Mutex, PoisonError,
-        atomic::{AtomicU32, Ordering::Relaxed},
-    },
+    sync::{Arc, Mutex, PoisonError},
 };
 
 use anyhow::Result;
 use ciel_core::{
-    model::{Layout, Link, Shelf, Track},
-    player::{Source, SourceKind},
+    model::{Layout, Link, Shelf},
     youtube::{Feed, YouTube},
 };
-use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, VecModel};
 
 use super::{
-    Screen, artist::Artists, browse::Browse, card, list, lists::Lists, radio::Radio, song, track,
+    Screen, artist::Artists, browse::Browse, card, list, lists::Lists, radio::Radio, track,
 };
-use crate::{App, Music, Pages as View, Shelf as ShelfRow};
+use crate::{App, Pages as View, Shelf as ShelfRow};
 
 struct Pages {
     screen: Screen,
@@ -32,9 +28,6 @@ struct Pages {
     /// The pages before this one.
     before: RefCell<Vec<String>>,
     feed: Arc<Mutex<Option<Feed>>>,
-    found: Arc<Mutex<Vec<Track>>>,
-    /// Counts searches, so a slow answer never covers a newer one.
-    asked: Arc<AtomicU32>,
 }
 
 pub fn join(app: &App, screen: &Screen) {
@@ -46,8 +39,6 @@ pub fn join(app: &App, screen: &Screen) {
         radio: Radio::join(app, screen),
         before: RefCell::default(),
         feed: Arc::default(),
-        found: Arc::default(),
-        asked: Arc::default(),
     });
     /// Gives a button its own handle to the pages.
     macro_rules! on {
@@ -56,13 +47,12 @@ pub fn join(app: &App, screen: &Screen) {
             $from.$button(move |$($value),*| $does);
         };
     }
-    let (view, music) = (app.global::<View>(), app.global::<Music>());
+    let view = app.global::<View>();
     on!(view, on_open, |pages, page| pages.open(&page));
     on!(view, on_back, |pages| pages.back());
     on!(view, on_load_home, |pages| pages.load_home(true));
     on!(view, on_load_more_home, |pages| pages.load_home(false));
-    on!(view, on_search, |pages, words| pages.search(words.trim()));
-    on!(music, on_play_list, |pages, at| pages.play_found(at));
+    super::search::join(app, screen);
     view.invoke_load_home();
 }
 
@@ -127,56 +117,6 @@ impl Pages {
                 Err(problem) => view.set_home_problem(format!("{problem:#}").into()),
             }
         });
-    }
-
-    fn search(&self, words: &str) {
-        if words.is_empty() {
-            return;
-        }
-        let app = self.screen.window.unwrap();
-        let view = app.global::<View>();
-        view.set_searching(true);
-        view.set_search_problem("".into());
-        let number = self.asked.fetch_add(1, Relaxed) + 1;
-        let (newest, found) = (self.asked.clone(), self.found.clone());
-        let (words, songs) = (words.to_owned(), self.screen.songs.clone());
-        self.screen.ask(
-            move |youtube| youtube.search_songs(&words),
-            move |app, tracks| {
-                if newest.load(Relaxed) != number {
-                    return;
-                }
-                let view = app.global::<View>();
-                view.set_searching(false);
-                view.set_searched(true);
-                match tracks {
-                    Ok(tracks) => {
-                        view.set_found(list(tracks.iter().map(song)));
-                        songs.know(tracks.clone());
-                        *found.lock().unwrap_or_else(PoisonError::into_inner) = tracks;
-                    }
-                    Err(problem) => {
-                        view.set_found(ModelRc::default());
-                        view.set_search_problem(format!("{problem:#}").into());
-                    }
-                }
-            },
-        );
-    }
-
-    /// The whole list of results, starting at the one that was clicked.
-    fn play_found(&self, at: i32) {
-        let found = self.found.lock().unwrap_or_else(PoisonError::into_inner);
-        let tracks = found.clone();
-        let source = Source {
-            title: "Search".into(),
-            kind: SourceKind::Search,
-            id: None,
-        };
-        let play = move |queue: &mut ciel_core::player::Queue, _| {
-            queue.play_list(tracks, at as usize, &source)
-        };
-        self.screen.player.edit(play);
     }
 }
 

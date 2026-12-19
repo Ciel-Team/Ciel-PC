@@ -1,14 +1,19 @@
 import { Colors, Fonts, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Music, Pages } from "../state.slint";
-import { Label } from "../pieces/basics.slint";
+import { Completion, Find, Item, Pages } from "../state.slint";
+
 import { IconButton } from "../pieces/buttons.slint";
 import { PageMessage } from "../pieces/messages.slint";
-import { SongList, SongListSkeleton } from "../pieces/song-list.slint";
+import { Artwork } from "../pieces/art.slint";
+import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
+import { ShelfSkeleton, ShelfView } from "../pieces/shelf.slint";
+import { Piece } from "../pieces/tokens.slint";
+import { CategoryCard } from "browse.slint";
 import { PageBody } from "page.slint";
 import { Page } from "tokens.slint";
 
 export component SearchField inherits Rectangle {
+    out property <bool> focused: input.has-focus;
     in property <string> placeholder: "Artists, Songs, Lyrics, and More";
     in-out property <string> text;
     callback accepted(string);
@@ -72,46 +77,246 @@ export component SearchField inherits Rectangle {
         }
     }
 }
+// A completion or a suggested song, album or artist under the field.
+component Suggestion inherits Pressable {
+    in property <Completion> completion;
+    in property <Item> item;
+    in property <bool> is-item;
 
-// Phase 4 adds suggestions and the other kinds of results; songs work now.
-export component Search inherits PageBody {
-    public function focus-field() { field.focus(); }
-
-    init => { field.focus(); }
+    height: root.is-item ? Page.suggest-item : Page.suggest-row;
+    radius: Page.suggest-radius;
+    label: root.is-item ? root.item.title : root.completion.text;
 
     Rectangle {
-        height: Page.field-top + Page.field-height + 2 * Page.field-margin;
-        field := SearchField {
-            text <=> Pages.query;
-            accepted(words) => { Pages.search(words); }
-            y: Page.field-top + Page.field-margin;
-            width: min(Page.field-width, root.width - 2 * Sizes.margin);
+        border-radius: root.radius;
+        background: root.hovered ? Colors.key-fill : transparent;
+    }
+
+    if !root.is-item: HorizontalLayout {
+        padding-left: Page.suggest-inset;
+        padding-right: Page.suggest-inset;
+
+        Label {
+            width: self.preferred-width;
+            text: root.completion.typed;
+            color: root.hovered ? Colors.on-color : Colors.primary;
+        }
+
+        Label {
+            horizontal-stretch: 1;
+            text: root.completion.rest;
+            style: Fonts.body-bold;
+            color: root.hovered ? Colors.on-color : Colors.primary;
         }
     }
 
-    results := HorizontalLayout {
-        padding-left: Sizes.margin;
-        padding-right: Sizes.margin;
+    if root.is-item: HorizontalLayout {
+        padding-left: Page.suggest-inset;
+        padding-right: Page.suggest-inset;
+        spacing: Page.suggest-inset;
 
-        if Pages.searching: SongListSkeleton { }
-
-        if !Pages.searching && Pages.found.length > 0: SongList {
-            songs: Pages.found;
-            scrolled: root.scrolled - results.y;
-            room: root.height;
-            picked(at) => { Music.play-list(at); }
+        VerticalLayout {
+            alignment: center;
+            Artwork {
+                width: Page.suggest-art;
+                height: Page.suggest-art;
+                border-radius: root.item.kind == "artist" ? self.width / 2 : Piece.art-radius-small;
+                source: root.item.art;
+            }
         }
 
-        if !Pages.searching && Pages.search-problem != "": PageMessage {
+        VerticalLayout {
+            alignment: center;
+            Label { text: root.item.title; color: root.hovered ? Colors.on-color : Colors.primary; }
+            Label {
+                text: root.item.detail;
+                style: Fonts.callout;
+                color: root.hovered ? Colors.on-color : Colors.secondary;
+            }
+        }
+    }
+}
+
+// A best match: its picture, then what it is and who by.
+component TopResult inherits Pressable {
+    in property <Item> item;
+
+    height: Page.top-card;
+    radius: Page.top-radius;
+    label: root.item.title;
+    clicked => { Pages.pick(root.item); }
+
+    Rectangle {
+        border-radius: root.radius;
+        background: root.hovered ? Colors.quaternary : Colors.quinary;
+    }
+
+    HorizontalLayout {
+        padding: Page.top-inset;
+        spacing: Page.top-inset;
+
+        VerticalLayout {
+            alignment: center;
+            Artwork {
+                width: Page.top-art;
+                height: Page.top-art;
+                border-radius: root.item.kind == "artist" ? self.width / 2 : Piece.art-radius-small;
+                source: root.item.art;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Paragraph { text: root.item.title; style: Fonts.title-3; color: Colors.primary; }
+            Label { text: root.item.detail; style: Fonts.callout; color: Colors.secondary; }
+        }
+    }
+}
+
+// The field, then moods and genres, or the results grouped by kind.
+export component Search inherits Rectangle {
+    property <bool> open;
+    property <bool> showing: root.open && Find.query != "" && Find.completions.length + Find.suggested.length > 0;
+
+    public function focus-field() { field.focus(); }
+
+    function search(words: string) {
+        root.open = false;
+        Find.query = words;
+        Find.search(words);
+    }
+
+    init => {
+        field.focus();
+        if Find.groups.length == 0 { Find.load-groups(); }
+    }
+
+    body := PageBody {
+        Rectangle {
+            height: Page.field-top + Page.field-height + 2 * Page.field-margin;
+            field := SearchField {
+                y: Page.field-top + Page.field-margin;
+                width: min(Page.field-width, root.width - 2 * Sizes.margin);
+                text <=> Find.query;
+                accepted(words) => { root.search(words); }
+                edited(words) => {
+                    root.open = true;
+                    wait.running = false;
+                    wait.running = true;
+                }
+            }
+        }
+
+        if Find.searched == "": VerticalLayout {
+            for group in Find.groups: box := VerticalLayout {
+                property <int> across: Page.tiles-across;
+                property <length> tile: (body.width - 2 * Sizes.margin - (self.across - 1) * Page.grid-gap) / self.across;
+
+                padding-left: Sizes.margin;
+                padding-right: Sizes.margin;
+                padding-bottom: Page.grid-gap;
+
+                Label { text: group.title; style: Fonts.title-2-bold; height: Piece.shelf-head; }
+
+                Rectangle {
+                    height: ceil(group.categories.length / box.across) * (box.tile * Page.tile-shape + Page.grid-gap);
+
+                    for category[i] in group.categories: CategoryCard {
+                        x: mod(i, Page.tiles-across) * (box.tile + Page.grid-gap);
+                        y: floor(i / Page.tiles-across) * (box.tile * Page.tile-shape + Page.grid-gap);
+                        width: box.tile;
+                        height: self.width * Page.tile-shape;
+                        title: category.title;
+                        tint: category.tint;
+                        clicked => { Pages.open(category.page); }
+                    }
+                }
+            }
+        }
+
+        if Find.searching: ShelfSkeleton { layout: "tracks"; }
+
+        if !Find.searching && Find.top.length > 0: tops := VerticalLayout {
+            property <int> across: Sizes.is-wide ? Page.top-across : 2;
+            property <length> card: (body.width - 2 * Sizes.margin - (self.across - 1) * Page.grid-gap) / self.across;
+
+            padding-left: Sizes.margin;
+            padding-right: Sizes.margin;
+
+            Label { text: "Top Results"; style: Fonts.title-2-bold; height: Piece.shelf-head; }
+
+            Rectangle {
+                height: ceil(Find.top.length / tops.across) * (Page.top-card + Page.grid-gap);
+
+                for item[i] in Find.top: TopResult {
+                    x: mod(i, tops.across) * (tops.card + Page.grid-gap);
+                    y: floor(i / tops.across) * (Page.top-card + Page.grid-gap);
+                    width: tops.card;
+                    item: item;
+                }
+            }
+        }
+
+        if !Find.searching: VerticalLayout {
+            for shelf in Find.shelves: ShelfView { shelf: shelf; near: true; }
+        }
+
+        if !Find.searching && Find.problem != "": PageMessage {
             title: "Couldn’t load this page";
-            text: Pages.search-problem;
+            text: Find.problem;
             button: "Try Again";
-            pressed => { Pages.search(Pages.query); }
+            pressed => { Find.search(Find.searched); }
         }
 
-        if !Pages.searching && Pages.searched && Pages.search-problem == "" && Pages.found.length == 0: PageMessage {
+        if !Find.searching && Find.searched != "" && Find.problem == "" && Find.top.length + Find.shelves.length == 0: PageMessage {
             title: "No Results";
-            text: "Try a different search.";
+            text: "Try a new search for something other than “" + Find.searched + "”.";
+        }
+    }
+
+    wait := Timer {
+        interval: Page.wait-to-search;
+        running: false;
+        triggered => {
+            self.running = false;
+            Find.suggest(Find.query);
+        }
+    }
+
+    if root.showing: TouchArea {
+        clicked => { root.open = false; }
+    }
+
+    if root.showing: Rectangle {
+        x: field.absolute-position.x - root.absolute-position.x;
+        y: field.absolute-position.y - root.absolute-position.y + field.height + Page.suggest-gap;
+        width: Page.suggest-width;
+        height: list.preferred-height;
+        border-radius: Page.suggest-radius;
+        background: Colors.menu;
+        backdrop-blur: Piece.menu-blur;
+        border-width: Sizes.hairline;
+        border-color: Colors.menu-edge;
+        drop-shadow-offset-y: Piece.menu-drop;
+        drop-shadow-blur: Piece.menu-shadow;
+        drop-shadow-color: Colors.menu-shadow;
+
+        list := VerticalLayout {
+            padding: Page.suggest-gap;
+
+            for completion in Find.completions: Suggestion {
+                completion: completion;
+                clicked => { root.search(completion.text); }
+            }
+
+            for item in Find.suggested: Suggestion {
+                item: item;
+                is-item: true;
+                clicked => {
+                    root.open = false;
+                    Pages.pick(item);
+                }
+            }
         }
     }
 }

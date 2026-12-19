@@ -75,7 +75,6 @@ export global Music {
 
     // Songs on a page, by their id.
     callback play(string);
-    callback play-list(int);
     callback play-next(string);
     callback add(string);
     callback start-radio(string);
@@ -105,13 +104,6 @@ export global Pages {
     in property <bool> home-has-more;
     callback load-home;
     callback load-more-home;
-
-    in-out property <string> query;
-    in property <[Item]> found;
-    in property <bool> searching;
-    in property <bool> searched;
-    in property <string> search-problem;
-    callback search(string);
 
     // Any of these being set stops the shortcuts that would type or act behind it.
     in-out property <bool> typing;
@@ -317,4 +309,35 @@ export global Radio {
     in property <bool> loading;
     callback search(string);
     callback play-mix(string, string);
+}
+
+// A completion of what was typed: the typed part, then the rest.
+export struct Completion {
+    typed: string,
+    rest: string,
+    // The whole search it stands for.
+    text: string,
+}
+
+// Moods and genres under one heading, before anything is searched.
+export struct CategoryGroup {
+    title: string,
+    categories: [Category],
+}
+
+// The Search page.
+export global Find {
+    in-out property <string> query;
+    in property <[Completion]> completions;
+    in property <[Item]> suggested;
+    in property <[CategoryGroup]> groups;
+    in property <[Item]> top;
+    in property <[Shelf]> shelves;
+    in property <bool> searching;
+    // What the results on screen are for, or empty before any search.
+    in property <string> searched;
+    in property <string> problem;
+    callback search(string);
+    callback suggest(string);
+    callback load-groups;
 }

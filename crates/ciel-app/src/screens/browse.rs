@@ -303,7 +303,7 @@ fn releases(shelf: &Shelf) -> Vec<crate::Shelf> {
 }
 
 /// Every mood and genre once, as today's uniqueCategories.
-fn categories(groups: &[CategoryGroup]) -> Vec<Category> {
+pub(super) fn categories(groups: &[CategoryGroup]) -> Vec<Category> {
     let mut seen = HashSet::new();
     let all = groups.iter().flat_map(|group| &group.categories);
     all.filter(|category| {

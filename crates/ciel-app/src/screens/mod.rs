@@ -9,6 +9,7 @@ mod moods;
 mod music;
 mod pages;
 mod radio;
+mod search;
 
 use std::{
     collections::HashMap,
