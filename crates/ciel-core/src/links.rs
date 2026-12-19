@@ -2,6 +2,97 @@
 
 use url::{Url, form_urlencoded::byte_serialize};
 
+/// What a shared link's preview shows. Never anything private to the person sharing.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Preview<'a> {
+    pub title: &'a str,
+    pub by: &'a str,
+    pub art: &'a str,
+    /// The album a song is on.
+    pub album: &'a str,
+}
+
+const SITE: &str = "https://ciel.party";
+const ART_HOSTS: [&str; 7] = [
+    "lh3.googleusercontent.com",
+    "yt3.googleusercontent.com",
+    "yt3.ggpht.com",
+    "i.ytimg.com",
+    "img.youtube.com",
+    "i.scdn.co",
+    "resources.tidal.com",
+];
+
+/// The link to share for a "song", "album", "artist" or "playlist".
+pub fn share(kind: &str, id: &str, about: Preview<'_>) -> Option<String> {
+    if !is_id(id) {
+        return None;
+    }
+    let bare = id.strip_prefix("VL").unwrap_or(id);
+    let address = match kind {
+        "song" if id.len() != 11 => return None,
+        "song" => format!("{SITE}/watch?v={id}"),
+        "playlist" => format!("{SITE}/playlist?list={bare}"),
+        "artist" if id.starts_with("UC") => format!("{SITE}/channel/{id}"),
+        _ => format!("{SITE}/browse/{id}"),
+    };
+    let (title, by) = (label(about.title), label(about.by));
+    let album = about.album;
+    let hint = kind == "song" && album.len() > 6 && album.starts_with("MPREb_") && is_id(album);
+    let parts = [
+        ("title", title),
+        ("by", if kind == "artist" { String::new() } else { by }),
+        ("art", public_art(about.art).unwrap_or_default()),
+        ("album", if hint { album } else { "" }.to_owned()),
+    ];
+    let mut url = Url::parse(&address).ok()?;
+    let told: Vec<_> = parts.iter().filter(|(_, text)| !text.is_empty()).collect();
+    if !told.is_empty() {
+        let clear = match kind {
+            "album" => id.starts_with("MPREb_"),
+            "artist" => id.starts_with("UC"),
+            _ => true,
+        };
+        let mut query = url.query_pairs_mut();
+        query.extend_pairs(told);
+        if !clear {
+            query.append_pair("kind", kind);
+        }
+    }
+    Some(url.into())
+}
+
+/// On one line, and no longer than 120.
+fn label(text: &str) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let mut room = 120;
+    let fits = |c: &char| {
+        let width = c.len_utf16();
+        let fits = width <= room;
+        room -= width.min(room);
+        fits
+    };
+    words.join(" ").chars().take_while(fits).collect()
+}
+
+/// A cover anyone may open, without the parts of its address that could say who shared it.
+fn public_art(address: &str) -> Option<String> {
+    let url = Url::parse(address).ok()?;
+    let host = url.host_str()?;
+    let apple = host
+        .strip_prefix("is")
+        .and_then(|rest| rest.strip_suffix("-ssl.mzstatic.com"));
+    let apple = apple.is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()));
+    let known = apple || ART_HOSTS.contains(&host);
+    let plain = url.scheme() == "https"
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none();
+    let shown = format!("https://{host}{}", url.path());
+    let picture = !url.path().ends_with(".mp4") && !shown.contains("i.ytimg.com/pl_c/");
+    (known && plain && picture && shown.len() <= 512).then_some(shown)
+}
+
 /// The page a link opens, such as `/album/MPREb_123`, or `None` for anything not Ciel's.
 pub fn resolve(link: &str) -> Option<String> {
     let url = Url::parse(link).ok()?;
@@ -107,7 +198,79 @@ fn encode(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::resolve;
+    use std::collections::HashMap;
+
+    use super::*;
+
+    /// From `shared/src/cielLinks.test.ts` in Ciel-Desktop, like the two below.
+    #[test]
+    fn shares_links_that_open_the_same_page() {
+        for (kind, id, page) in [
+            ("song", "abcdefghijk", "/watch?v=abcdefghijk"),
+            ("album", "MPREb_123", "/album/MPREb_123"),
+            ("artist", "UC123", "/artist/UC123"),
+            ("playlist", "VLPL123", "/playlist/PL123"),
+        ] {
+            let link = share(kind, id, Preview::default()).unwrap();
+            assert_eq!(resolve(&link).as_deref(), Some(page));
+        }
+        assert_eq!(share("song", "src:local", Preview::default()), None);
+        assert_eq!(share("album", "../other", Preview::default()), None);
+    }
+
+    #[test]
+    fn a_shared_link_tells_only_what_is_public() {
+        let cover = "https://lh3.googleusercontent.com/cover=w544-h544-l90-rj";
+        let parts = |kind, id, about| -> HashMap<String, String> {
+            let link = Url::parse(&share(kind, id, about).unwrap()).unwrap();
+            link.query_pairs().into_owned().collect()
+        };
+        let song = Preview {
+            title: " R&B + 🎧 ",
+            by: "Duo #1",
+            art: &format!("{cover}?token=secret#fragment"),
+            album: "MPREb_12",
+        };
+        let told = parts("song", "abcdefghijk", song);
+        assert_eq!(told["title"], "R&B + 🎧");
+        assert_eq!(
+            (told["by"].as_str(), told["album"].as_str()),
+            ("Duo #1", "MPREb_12")
+        );
+        assert_eq!(told["art"], cover);
+
+        let title = |title| Preview {
+            title,
+            ..Preview::default()
+        };
+        assert_eq!(parts("artist", "other", title("A"))["kind"], "artist");
+        assert_eq!(parts("album", "VLOLAK5uy_1", title("A"))["kind"], "album");
+        assert!(!parts("album", "MPREb_1", title("A")).contains_key("kind"));
+        let long = format!("{}🎧", "A".repeat(119));
+        assert_eq!(
+            parts("song", "abcdefghijk", title(&long))["title"].len(),
+            119
+        );
+
+        for art in [
+            "data:image/png;base64,xx",
+            "http://lh3.googleusercontent.com/a",
+            "https://lh3.googleusercontent.com.evil.example/a",
+            "https://user:pass@yt3.ggpht.com/a",
+            "https://i.ytimg.com:8080/a",
+            "https://i.scdn.co/clip.mp4",
+            "https://i.ytimg.com/pl_c/PL123/studio_square_thumbnail.jpg?sqp=a",
+        ] {
+            let about = Preview {
+                art,
+                by: "   ",
+                album: "MPREb_bad&by=other",
+                ..Preview::default()
+            };
+            let plain = "https://ciel.party/watch?v=abcdefghijk";
+            assert_eq!(share("song", "abcdefghijk", about).as_deref(), Some(plain));
+        }
+    }
 
     /// From `shared/src/cielLinks.test.ts` in Ciel-Desktop.
     #[test]

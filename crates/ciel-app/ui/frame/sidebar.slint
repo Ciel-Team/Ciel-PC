@@ -41,7 +41,8 @@ component SideIcon inherits Image {
     x: Frame.nav-inset;
     width: Frame.nav-icon;
     height: Frame.nav-icon;
-    colorize: root.current ? Colors.key : Colors.primary;
+    colorize: root.current && !Look.has-artist-color ? Colors.key : Colors.side-icon;
+    animate colorize { duration: Motion.quick; }
 }
 
 export component Sidebar inherits Rectangle {
@@ -68,7 +69,7 @@ export component Sidebar inherits Rectangle {
         y: Frame.logo-y;
         width: Frame.logo;
         source: Icons.ciel;
-        colorize: Colors.primary;
+        colorize: Colors.side-icon;
     }
 
     Label {

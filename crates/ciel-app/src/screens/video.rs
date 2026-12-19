@@ -8,13 +8,14 @@ use std::{
     path::PathBuf,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering::Relaxed},
+        atomic::{AtomicBool, AtomicU32, Ordering::Relaxed},
     },
     thread,
     time::Duration,
 };
 
 use anyhow::Result;
+use ciel_core::youtube::Refusal;
 use ciel_platform::{
     remux,
     video::{Frame, Video},
@@ -68,17 +69,36 @@ fn show(screen: &Screen, frame: &Frame) {
     });
 }
 
-fn load(screen: &Screen, id: &str) -> Result<Video> {
-    let file: PathBuf = std::env::temp_dir().join("ciel-video.mp4");
-    screen.online.youtube()?.save_video(id, &file)?;
-    std::fs::write(&file, remux::unfragment(&std::fs::read(&file)?)?)?;
-    Video::open(&file.to_string_lossy())
+/// A video and the file it plays from, which goes when the video does.
+struct Clip {
+    // First, since Windows won't delete a file that is still open.
+    video: Video,
+    _file: Scrap,
+}
+
+struct Scrap(PathBuf);
+
+impl Drop for Scrap {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+fn load(screen: &Screen, id: &str) -> Result<Clip> {
+    // A name of its own, since the last video may still be open.
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let (copy, number) = (std::process::id(), NEXT.fetch_add(1, Relaxed));
+    let file = Scrap(std::env::temp_dir().join(format!("ciel-video-{copy}-{number}.mp4")));
+    screen.online.youtube()?.save_video(id, &file.0)?;
+    std::fs::write(&file.0, remux::unfragment(&std::fs::read(&file.0)?)?)?;
+    let video = Video::open(&file.0.to_string_lossy())?;
+    Ok(Clip { video, _file: file })
 }
 
 /// Follows the song: a new video when it changes, a jump when it is seeked, still when paused.
 fn watch(screen: &Screen, running: &AtomicBool) {
     let clock = screen.player.clock.clone();
-    let mut playing: Option<(String, Option<Video>)> = None;
+    let mut playing: Option<(String, Option<Clip>)> = None;
     let mut next: Option<Frame> = None;
     while running.load(Relaxed) {
         thread::sleep(NAP);
@@ -88,12 +108,24 @@ fn watch(screen: &Screen, running: &AtomicBool) {
         if playing.as_ref().is_none_or(|(shown, _)| *shown != id) {
             tell(screen, "loading");
             next = None;
-            let video = load(screen, &id).ok();
-            tell(screen, if video.is_some() { "" } else { "missing" });
-            playing = Some((id, video));
+            drop(playing.take());
+            let clip = load(screen, &id);
+            // Turned off, or off and on again, while it loaded: no longer this one's to tell.
+            if !running.load(Relaxed) {
+                return;
+            }
+            tell(
+                screen,
+                match &clip {
+                    Ok(_) => "",
+                    Err(problem) if problem.is::<Refusal>() => "missing",
+                    Err(_) => "failed",
+                },
+            );
+            playing = Some((id, clip.ok()));
             continue;
         }
-        let Some((_, Some(video))) = playing.as_mut() else {
+        let Some((_, Some(Clip { video, .. }))) = playing.as_mut() else {
             continue;
         };
         if next

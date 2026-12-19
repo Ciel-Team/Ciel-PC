@@ -12,6 +12,8 @@ export struct Item {
     duration: string,
     art: string,
     explicit: bool,
+    // What it can be taken out of where it is shown: "playlist", "history" or nothing.
+    removal: string,
 }
 
 export struct Shelf {
@@ -68,7 +70,7 @@ export global Music {
     // The music video instead of the artwork there, and its pictures as they come.
     in property <bool> show-video;
     in property <image> video;
-    // "loading", "missing" or "" once pictures arrive.
+    // "loading", "missing", "failed" or "" once pictures arrive.
     in property <string> video-state;
     callback toggle-video;
     out property <bool> has-song: root.now.item.id != "";
@@ -199,6 +201,9 @@ export global Lists {
 // The artist open now.
 export global Artist {
     in property <string> name;
+    // "1.2M monthly audience".
+    in property <string> audience;
+    in property <string> share;
     in property <string> picture;
     in property <string> about;
     in property <[Item]> top-songs;
@@ -206,22 +211,28 @@ export global Artist {
     in property <string> top-link;
     // The newest album or single, if there is one.
     in property <Item> latest;
+    // "12 songs".
+    in property <string> latest-songs;
     in property <[Shelf]> shelves;
     in property <bool> loading;
     in property <string> problem;
     callback play(int);
+    // Every top song, next or last in the queue.
+    callback add-all(bool);
     callback retry;
 }
 
 export struct MenuRow {
     id: string,
     text: string,
-    // "" for a choice, or "line", "heading" or "hidden".
+    // "" for a choice, "tile" for one across the top, or "line", "heading" or "hidden".
     kind: string,
     icon: image,
     picture: string,
     checked: bool,
     trailing: string,
+    // Opens another menu.
+    leads: bool,
     danger: bool,
     disabled: bool,
 }
@@ -292,6 +303,8 @@ export global Toast {
 export global Pictures {
     in property <int> loaded;
     pure callback find(string, length, int) -> image;
+    // A cover's address for a mood or genre's page, in its colour; soft ones only darken it.
+    pure callback tile(string, bool, color, int) -> string;
 }
 
 // A mood or genre on Explore.
@@ -331,50 +344,4 @@ export global Browse {
     in property <bool> has-more;
     callback load-more;
     callback retry;
-}
-
-// The Radio page.
-export global Radio {
-    in-out property <string> query;
-    in property <string> searched;
-    in property <bool> searching;
-    in property <[Item]> results;
-    // One song from each artist listened to lately.
-    in property <[Item]> seeds;
-    in property <[Item]> stations;
-    in property <[Shelf]> shelves;
-    in property <bool> loading;
-    callback search(string);
-    callback play-mix(string, string);
-}
-
-// A completion of what was typed: the typed part, then the rest.
-export struct Completion {
-    typed: string,
-    rest: string,
-    // The whole search it stands for.
-    text: string,
-}
-
-// Moods and genres under one heading, before anything is searched.
-export struct CategoryGroup {
-    title: string,
-    categories: [Category],
-}
-
-// The Search page.
-export global Find {
-    in-out property <string> query;
-    in property <[Completion]> completions;
-    in property <[Item]> suggested;
-    in property <[CategoryGroup]> groups;
-    in property <[Item]> top;
-    in property <[Shelf]> shelves;
-    in property <bool> searching;
-    // What the results on screen are for, or empty before any search.
-    in property <string> searched;
-    in property <string> problem;
-    callback search(string);
-    callback suggest(string);
-    callback load-groups;
 }

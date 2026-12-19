@@ -13,7 +13,8 @@ component TransportButton inherits IconButton {
 }
 
 // Play and pause turn into each other.
-component PlayButton inherits TransportButton {
+export component PlayButton inherits TransportButton {
+    in property <length> size: Frame.transport-wide;
     in property <bool> playing;
     in property <bool> loading;
 
@@ -22,7 +23,7 @@ component PlayButton inherits TransportButton {
     if root.loading: Loader { }
 
     for shown[i] in [!root.playing, root.playing]: Image {
-        width: Frame.transport-wide;
+        width: root.size;
         source: i == 0 ? Icons.play : Icons.pause;
         colorize: Colors.primary;
         opacity: root.loading || !shown ? 0 : root.held ? 0.6 : 1;

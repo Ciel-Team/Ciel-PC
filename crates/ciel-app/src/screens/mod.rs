@@ -3,6 +3,8 @@
 mod account;
 mod artist;
 mod browse;
+mod covers;
+mod list_info;
 mod lists;
 mod mood_art;
 mod moods;
@@ -11,6 +13,9 @@ mod pages;
 mod picks;
 mod radio;
 mod search;
+mod song;
+mod stations;
+mod tint;
 #[cfg(windows)]
 mod video;
 
@@ -51,6 +56,8 @@ pub fn join(app: &App, online: &Online) -> Result<Arc<Player>> {
     music::join(app, &screen);
     pages::join(app, &screen);
     account::join(app, &screen);
+    song::join(app, &screen);
+    covers::join(app, &screen);
     #[cfg(windows)]
     video::join(&screen);
     Ok(player)
@@ -107,6 +114,12 @@ fn song(track: &Track) -> Item {
         duration: track.duration_sec.map(clock).unwrap_or_default().into(),
         art: track.thumbnail.as_deref().unwrap_or_default().into(),
         explicit: track.explicit,
+        removal: match (&track.removal, &track.history_token) {
+            (Some(_), _) => "playlist",
+            (_, Some(_)) => "history",
+            _ => "",
+        }
+        .into(),
     }
 }
 
@@ -129,6 +142,7 @@ fn card(item: &model::Item) -> Item {
         duration: item.duration_sec.map(clock).unwrap_or_default().into(),
         art: item.thumbnail.as_deref().unwrap_or_default().into(),
         explicit: item.explicit,
+        ..Item::default()
     }
 }
 

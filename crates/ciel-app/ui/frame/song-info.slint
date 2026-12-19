@@ -1,0 +1,193 @@
+// Song Info: what there is to know about the song in the menu.
+
+import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Menus, Toast } from "../state.slint";
+import { InfoRow, Song } from "../song.slint";
+import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
+import { IconButton } from "../pieces/buttons.slint";
+import { Loader } from "../pieces/art.slint";
+import { Frame } from "tokens.slint";
+
+component Line inherits Rectangle {
+    height: Sizes.hairline;
+    background: Colors.info-line;
+}
+
+component Row inherits VerticalLayout {
+    in property <InfoRow> line;
+    in property <bool> first;
+    callback copy;
+
+    if !root.first: Line { }
+
+    HorizontalLayout {
+        padding-top: Frame.info-row-inset;
+        padding-bottom: Frame.info-row-inset;
+        spacing: Frame.info-gap;
+
+        Label {
+            width: Frame.info-label;
+            text: root.line.label;
+            style: Fonts.body-tall;
+            color: Colors.info-soft;
+        }
+
+        if root.line.value == "" && Song.info-loading: Rectangle {
+            Loader {
+                x: parent.width - self.width;
+                tint: Colors.info-faint;
+            }
+        }
+
+        if root.line.value != "" || !Song.info-loading: Paragraph {
+            horizontal-stretch: 1;
+            horizontal-alignment: right;
+            text: root.line.value != "" ? root.line.value : "Unavailable";
+            style: Fonts.body-tall;
+            color: root.line.value != "" ? Colors.on-color : Colors.info-faint;
+        }
+
+        if root.line.copies: IconButton {
+            width: Frame.info-copy;
+            height: Frame.info-copy;
+            label: "Copy " + root.line.label;
+            icon: Icons.layers;
+            icon-size: Frame.info-copy-icon;
+            tint: Colors.info-soft;
+            clicked => { root.copy(); }
+        }
+    }
+}
+
+component FootButton inherits Pressable {
+    height: Frame.info-button;
+    radius: Frame.info-button-radius;
+
+    Rectangle {
+        border-radius: root.radius;
+        background: root.hovered ? Colors.info-line : transparent;
+    }
+
+    Label {
+        horizontal-alignment: center;
+        text: root.label;
+        style: Fonts.title-3-bold;
+        color: Colors.on-color;
+    }
+}
+
+export component SongInfo inherits Rectangle {
+    callback cancelled;
+
+    background: Colors.info-scrim;
+    backdrop-blur: Frame.info-scrim-blur;
+    init => { keys.focus(); }
+
+    TouchArea {
+        clicked => { root.cancelled(); }
+        scroll-event => { accept }
+    }
+
+    copier := TextInput { visible: false; }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.cancelled(); }
+            // Tab still moves between the buttons; nothing else gets behind this.
+            event.text == Key.Tab || event.text == Key.Backtab ? reject : accept
+        }
+
+        Rectangle {
+            width: min(Frame.info-width, root.width - Frame.info-margin);
+            height: head.height + view.height + foot.height;
+            border-radius: Frame.info-radius;
+            background: Colors.info;
+            backdrop-blur: Frame.full-blur;
+            border-width: Sizes.hairline;
+            border-color: Colors.info-edge;
+
+            TouchArea { }
+
+            head := VerticalLayout {
+                y: 0px;
+                height: self.preferred-height;
+                padding: Frame.info-inset;
+                padding-top: Frame.info-top;
+                padding-bottom: Frame.info-top;
+
+                Label {
+                    horizontal-alignment: center;
+                    text: "Song Info";
+                    style: Fonts.title-2-bold;
+                    color: Colors.on-color;
+                }
+
+                Label {
+                    horizontal-alignment: center;
+                    text: Menus.item.title;
+                    style: Fonts.body-bold;
+                    color: Colors.on-color;
+                }
+
+                Label {
+                    horizontal-alignment: center;
+                    text: Menus.item.detail;
+                    color: Colors.info-soft;
+                }
+            }
+
+            Line { y: view.y; }
+
+            view := Flickable {
+                y: head.height;
+                height: min(rows.preferred-height, Frame.info-most, root.height - Frame.info-spare);
+                content-height: rows.preferred-height;
+                mouse-drag-pan-enabled: false;
+
+                rows := VerticalLayout {
+                    padding-left: Frame.info-inset;
+                    padding-right: Frame.info-inset;
+
+                    for row[i] in Song.info: Row {
+                        line: row;
+                        first: i == 0;
+                        copy => {
+                            copier.text = row.value;
+                            copier.select-all();
+                            copier.copy();
+                            Toast.say(row.label + " copied");
+                        }
+                    }
+
+                    if Song.info-failed: Label {
+                        text: "Couldn’t load full song info.";
+                        style: Fonts.callout;
+                        color: Colors.red;
+                    }
+                }
+            }
+
+            foot := VerticalLayout {
+                y: view.y + view.height;
+                height: self.preferred-height;
+
+                Line { }
+
+                VerticalLayout {
+                    padding: Frame.info-foot;
+
+                    if Song.info-failed: FootButton {
+                        label: "Retry";
+                        clicked => { Song.load-info(Menus.item.id); }
+                    }
+
+                    FootButton {
+                        label: "Done";
+                        clicked => { root.cancelled(); }
+                    }
+                }
+            }
+        }
+    }
+}

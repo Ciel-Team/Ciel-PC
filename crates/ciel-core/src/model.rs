@@ -144,6 +144,9 @@ pub struct ArtistPage {
     pub name: String,
     pub description: Option<String>,
     pub hero_image: Option<String>,
+    /// "1.2M monthly audience", or how many subscribers.
+    #[serde(default)]
+    pub audience: Option<String>,
     pub top_songs: Vec<Track>,
     pub top_songs_see_all: Option<Link>,
     pub shelves: Vec<Shelf>,

@@ -269,7 +269,7 @@ fn newest(youtube: &YouTube) -> Result<BrowsePage> {
 }
 
 /// `ID` or `ID?params=P`, as `pages::page` writes them.
-fn link(rest: &str) -> Link {
+pub(super) fn link(rest: &str) -> Link {
     let (id, params) = match rest.split_once("?params=") {
         Some((id, params)) => (id, Some(params.to_owned())),
         None => (rest, None),

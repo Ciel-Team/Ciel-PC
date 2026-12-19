@@ -1,6 +1,8 @@
 import { Colors, Fonts, Look, Motion, Sizes } from "tokens.slint";
 import { Icons } from "icons.slint";
-import { Account, Artist, Browse, Find, Lists, Radio, Menus, Music, Pages, Pictures, Toast } from "state.slint";
+import { Account, Artist, Browse, Lists, Menus, Music, Pages, Pictures, Toast } from "state.slint";
+import { Find, Radio } from "finding.slint";
+import { Song } from "song.slint";
 import { Button } from "pieces/buttons.slint";
 import { Dialog, PageMessage, ToastView } from "pieces/messages.slint";
 import { Piece } from "pieces/tokens.slint";
@@ -22,9 +24,10 @@ import { Home } from "pages/home.slint";
 import { PageBody, PageTitle } from "pages/page.slint";
 import { Search } from "pages/search.slint";
 import { SignIn } from "sign-in.slint";
-import { FullPlayer, SongInfo } from "frame/full-player.slint";
+import { FullPlayer } from "frame/full-player.slint";
+import { SongInfo } from "frame/song-info.slint";
 
-export { Account, Artist, Browse, Find, Icons, Lists, Radio, Look, Menus, Music, Pages, Pictures, SignIn, Toast }
+export { Account, Artist, Browse, Find, Icons, Lists, Radio, Look, Menus, Music, Pages, Pictures, SignIn, Song, Toast }
 
 component SupportDialog inherits Dialog {
     title: "Support Ciel";
@@ -143,6 +146,9 @@ export component App inherits Window {
         }
     }
     changed width => { Sizes.window-now = root.width; }
+    // Only the player fills the screen.
+    property <bool> full: Music.full;
+    changed full => { if !root.full { root.full-screen = false; } }
 
     keys := FocusScope {
         width: 100%;
@@ -150,10 +156,10 @@ export component App inherits Window {
         key-pressed(event) => { root.shortcut(event) }
 
         Rectangle {
-            background: Colors.page;
+            background: Colors.ground;
             animate background { duration: Motion.theme; }
 
-            if Look.live-background: Backdrop { }
+            if Look.live-background && !Look.tinted: Backdrop { }
 
             content := Rectangle {
                 x: side.width;
@@ -214,6 +220,9 @@ export component App inherits Window {
         }
 
         if Music.full: FullPlayer {
+            maximized: root.maximized;
+            filled: root.full-screen;
+            fill => { root.full-screen = !root.full-screen; }
             closed => { Music.full = false; }
             panel(which) => {
                 Music.full = false;
@@ -250,12 +259,13 @@ export component App inherits Window {
         }
     }
 
-    WindowMoveArea {
+    // The full player has its own.
+    if !Music.full: WindowMoveArea {
         y: 0px;
         height: Sizes.drag-height;
     }
 
-    WindowControls {
+    if !Music.full: WindowControls {
         x: parent.width - self.width;
         y: 0px;
         width: self.preferred-width;

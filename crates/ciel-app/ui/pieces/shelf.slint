@@ -50,7 +50,9 @@ export component ShelfView inherits Rectangle {
     callback picked(int);
     // Close enough to the screen for its cards to be built.
     in property <bool> near;
-    property <length> card: Grid.card(root.shelf.layout, root.width - 2 * Sizes.margin);
+    // How wide each card is, instead of so many filling the row.
+    in property <length> fixed;
+    property <length> card: root.fixed > 0px ? root.fixed : Grid.card(root.shelf.layout, root.width - 2 * Sizes.margin);
     property <length> card-height: Grid.card-height(root.shelf.layout, root.card);
     property <length> step: root.card + Grid.gap;
     property <int> rows: Grid.rows(root.shelf.layout);

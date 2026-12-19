@@ -1,12 +1,12 @@
-//! The Radio page: find a song to start a station, or pick one of your mixes.
+//! The Radio page: find a song to start a station, or pick one started before, one of
+//! your mixes, or a song from your country's chart.
 //!
-//! shortcut: today's recent stations, country chart stations and Replay seeds wait for
-//! the radio history (phase 8) and Ciel's chart service; these come from YouTube alone.
+//! shortcut: the history's songs come from YouTube alone; Replay's join them in phase 8.
 
 use std::{
     collections::HashSet,
     sync::{
-        Arc,
+        Arc, Mutex, PoisonError,
         atomic::{AtomicU32, Ordering::Relaxed},
     },
 };
@@ -15,18 +15,28 @@ use anyhow::Result;
 use ciel_core::{
     model::{Item, Kind, Layout, Link, Shelf, Track},
     player::{Source, SourceKind},
-    youtube::{Library, YouTube},
+    youtube::{ChartSong, Library, YouTube},
 };
 use slint::ComponentHandle;
 
-use super::{Screen, card, list, pages, song, tell};
-use crate::{Account, App, Radio as View};
+use super::{
+    Screen, card, list, pages, song,
+    stations::{self, Station, What},
+    tell,
+};
+use crate::{Account, App, Item as Row, Radio as View, Toast};
+
+/// How many of the chart's songs show, one for each artist.
+const CHARTS: usize = 6;
 
 #[derive(Clone)]
 pub struct Radio {
     screen: Screen,
     /// Counts searches, so a slow answer never covers a newer one.
     asked: Arc<AtomicU32>,
+    /// This computer's, as its two letters and its name.
+    country: (String, String),
+    charts: Arc<Mutex<Vec<ChartSong>>>,
 }
 
 /// Your mixes the way Ciel's Android Radio screen groups them.
@@ -42,12 +52,28 @@ impl Radio {
         let radio = Self {
             screen: screen.clone(),
             asked: Arc::default(),
+            country: country(),
+            charts: Arc::default(),
         };
         let view = app.global::<View>();
+        view.set_country(radio.country.1.as_str().into());
         let on = radio.clone();
         view.on_search(move |words| on.search(words.trim()));
         let on = radio.clone();
-        view.on_play_mix(move |id, title| on.play_mix(id.into(), title.into()));
+        view.on_play_mix(move |mix| on.play_mix(mix));
+        let on = radio.clone();
+        view.on_play_recent(move |id| on.play_recent(&id));
+        let on = radio.clone();
+        view.on_play_chart(move |id| {
+            let charts = on.charts.lock().unwrap_or_else(PoisonError::into_inner);
+            let country = &on.country.0;
+            let station = |song: &&ChartSong| id == Station::chart(country, (*song).clone()).id;
+            if let Some(song) = charts.iter().find(station) {
+                stations::play_chart(&on.screen, country, song.clone());
+            }
+        });
+        let on = radio.clone();
+        view.on_retry_charts(move || on.show_charts());
         radio
     }
 
@@ -56,10 +82,13 @@ impl Radio {
             return;
         }
         let app = self.screen.window.unwrap();
+        let view = app.global::<View>();
+        let recent = stations::recent(&self.screen.online);
+        view.set_recent(list(recent.iter().map(Station::tile)));
+        self.show_charts();
         if !app.global::<Account>().get_signed_in() {
             return;
         }
-        let view = app.global::<View>();
         view.set_loading(true);
         let songs = self.screen.songs.clone();
         self.screen.ask(
@@ -75,7 +104,11 @@ impl Radio {
                     Ok(answer) => answer,
                     Err(problem) => return tell(app, Err(problem)),
                 };
-                view.set_seeds(list(seeds.iter().map(song)));
+                let fresh = |seed: &&Track| {
+                    let id = format!("song:{}", seed.video_id);
+                    !recent.iter().any(|station| station.id == id)
+                };
+                view.set_seeds(list(seeds.iter().filter(fresh).map(song)));
                 view.set_stations(list(mixes.stations.iter().map(card)));
                 let shelf = |title: &str, items: Vec<Item>, layout| {
                     let shelf = Shelf {
@@ -94,6 +127,50 @@ impl Radio {
                 view.set_shelves(list(shelves));
             },
         );
+    }
+
+    fn show_charts(&self) {
+        let app = self.screen.window.unwrap();
+        app.global::<View>().set_charts_failed(false);
+        let (radio, country) = (self.clone(), self.country.0.clone());
+        self.screen.ask(
+            move |youtube| youtube.in_country(&country).chart(&country),
+            move |app, chart| {
+                let view = app.global::<View>();
+                view.set_charts_failed(chart.is_err());
+                let mut artists = HashSet::new();
+                let mut chart = chart.unwrap_or_default();
+                chart.retain(|song| artists.insert(song.artist.clone()));
+                chart.truncate(CHARTS);
+                let country = &radio.country.0;
+                let tiles = chart.iter().cloned();
+                view.set_charts(list(tiles.map(|song| Station::chart(country, song).tile())));
+                *radio.charts.lock().unwrap_or_else(PoisonError::into_inner) = chart;
+            },
+        );
+    }
+
+    /// Starts a station from the list of recent ones again.
+    fn play_recent(&self, id: &str) {
+        let recent = stations::recent(&self.screen.online);
+        let Some(station) = recent.into_iter().find(|station| station.id == id) else {
+            return;
+        };
+        let tile = station.tile();
+        match station.what {
+            What::Song { track } => {
+                self.screen.songs.know([track.clone()]);
+                self.screen.player.start_radio(track.clone());
+                stations::remember(&self.screen, Station::song(track));
+            }
+            What::Mix { playlist } => self.play_mix(Row {
+                id: playlist.into(),
+                ..tile
+            }),
+            What::Country { country, chart } => {
+                stations::play_chart(&self.screen, &country, chart);
+            }
+        }
     }
 
     fn search(&self, words: &str) {
@@ -126,25 +203,39 @@ impl Radio {
         );
     }
 
-    fn play_mix(&self, id: String, title: String) {
-        let player = self.screen.player.clone();
+    fn play_mix(&self, mix: Row) {
+        let (screen, id) = (self.screen.clone(), mix.id.to_string());
         let source = Source {
-            title,
+            title: mix.title.to_string(),
             kind: SourceKind::Radio,
             id: Some(id.clone()),
         };
+        let app = self.screen.window.unwrap();
+        app.global::<View>().set_starting(mix.id.clone());
         self.screen.ask(
             move |youtube| youtube.playlist(&id),
-            move |app, page| match page {
-                Ok(page) if !page.data.tracks.is_empty() => {
-                    let tracks = page.data.tracks;
-                    player.edit(move |queue, _| queue.play_list(tracks, 0, &source));
+            move |app, page| {
+                app.global::<View>().set_starting("".into());
+                let tracks = page.map(|page| page.data.tracks).unwrap_or_default();
+                if tracks.is_empty() {
+                    let toast = app.global::<Toast>();
+                    return toast.invoke_say("Couldn’t start this mix".into());
                 }
-                Ok(_) => tell(app, Err(anyhow::anyhow!("This mix is empty."))),
-                Err(problem) => tell(app, Err(problem)),
+                screen
+                    .player
+                    .edit(move |queue, _| queue.play_list(tracks, 0, &source));
+                stations::remember(&screen, Station::mix(&mix));
             },
         );
     }
+}
+
+fn country() -> (String, String) {
+    #[cfg(windows)]
+    if let Some(country) = ciel_platform::windows::country() {
+        return country;
+    }
+    ("US".into(), "United States".into())
 }
 
 /// One song from each of the last six artists listened to, as today.

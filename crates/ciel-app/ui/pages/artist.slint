@@ -3,9 +3,9 @@
 
 import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Artist, Pages } from "../state.slint";
+import { Artist, Menus, Pages } from "../state.slint";
 import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
-import { BackButton } from "../pieces/buttons.slint";
+import { BackButton, IconButton } from "../pieces/buttons.slint";
 import { Artwork, Skeleton } from "../pieces/art.slint";
 import { PageMessage } from "../pieces/messages.slint";
 import { ShelfSkeleton, ShelfView } from "../pieces/shelf.slint";
@@ -27,11 +27,11 @@ component Hero inherits Rectangle {
 
     // The picture fades into the page at its foot and its left edge.
     Rectangle {
-        background: @linear-gradient(180deg, transparent 45%, Colors.page.with-alpha(0.7) 80%, Colors.page 100%);
+        background: @linear-gradient(180deg, transparent 45%, Colors.ground.with-alpha(0.7) 80%, Colors.ground 100%);
     }
 
     Rectangle {
-        background: @linear-gradient(90deg, Colors.page 0%, Colors.page.with-alpha(0.48) 8%, transparent 18%);
+        background: @linear-gradient(90deg, Colors.ground 0%, Colors.ground.with-alpha(0.48) 8%, transparent 18%);
     }
 
     VerticalLayout {
@@ -48,6 +48,13 @@ component Hero inherits Rectangle {
             font-weight: Fonts.header.weight;
             letter-spacing: self.font-size * Fonts.header.tracking;
             overflow: elide;
+        }
+
+        if Artist.audience != "": Label {
+            horizontal-alignment: center;
+            text: Artist.audience;
+            style: Fonts.callout-medium;
+            color: Colors.secondary;
         }
 
         HorizontalLayout {
@@ -116,13 +123,22 @@ component Latest inherits VerticalLayout {
                 style: Fonts.body-bold;
                 color: Colors.primary;
             }
+
+            if Artist.latest-songs != "": Label {
+                text: Artist.latest-songs;
+                style: Fonts.callout;
+                color: Colors.secondary;
+            }
         }
     }
 }
 
 export component ArtistPage inherits PageBody {
-    // Today tints the whole page, so the moving background stays out of it.
-    background: Colors.page;
+    property <string> page: Pages.page;
+
+    // It takes its picture's colour, so the moving background stays out of it.
+    background: Colors.ground;
+    changed page => { self.jump(0px); }
 
     if Artist.loading: Skeleton {
         height: Page.hero-least;
@@ -157,6 +173,19 @@ export component ArtistPage inherits PageBody {
             y: Page.hero-back;
             clicked => { Pages.back(); }
         }
+
+        IconButton {
+            x: parent.width - self.width - Sizes.margin;
+            y: Page.hero-more;
+            width: Page.header-button;
+            height: Page.header-button;
+            label: "More";
+            icon: Icons.more;
+            tint: Colors.primary;
+            fill: Colors.quinary;
+            hover-fill: Colors.quaternary;
+            clicked => { Menus.show("artist-more", self.absolute-position, self.width, self.height, false); }
+        }
     }
 
     if !Artist.loading && Artist.problem == "" && (Artist.latest.id != "" || Artist.top-songs.length > 0): HorizontalLayout {
@@ -173,6 +202,7 @@ export component ArtistPage inherits PageBody {
             shelf: { title: "Top Songs", layout: "tracks", items: Artist.top-songs, link: Artist.top-link };
             near: true;
             as-list: true;
+            fixed: Sizes.window-now >= Page.top-song-window ? Page.top-song : Sizes.window-now >= Page.small-cover-window ? Page.top-song-medium : Page.top-song-small;
             picked(at) => { Artist.play(at); }
         }
     }

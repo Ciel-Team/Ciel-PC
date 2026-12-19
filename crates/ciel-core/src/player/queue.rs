@@ -151,6 +151,22 @@ impl Queue {
         }
     }
 
+    /// Adds a station's next song, before AutoPlay's own. Says no once something else plays.
+    pub fn follow(&mut self, track: Track, source: &Source) -> bool {
+        let playing = self.current().and_then(|entry| entry.source.as_ref());
+        if playing != Some(source) {
+            return false;
+        }
+        let known = |entry: &Entry| entry.track.video_id == track.video_id;
+        if !self.entries.iter().any(known) {
+            let rest = timeline::upcoming(&self.entries, self.at, Tier::Autoplay);
+            let place = rest.first().copied().unwrap_or(self.entries.len());
+            let entry = Entry::new(track, Tier::Context, Some(source.clone()));
+            self.entries.insert(place, entry);
+        }
+        true
+    }
+
     pub fn jump(&mut self, target: usize) -> Move {
         if target == self.at {
             return Move::Stay;

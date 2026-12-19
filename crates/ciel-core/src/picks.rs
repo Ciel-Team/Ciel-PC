@@ -56,7 +56,7 @@ pub fn artists(history: &[Track], shelves: &[Shelf]) -> Vec<String> {
         .collect()
 }
 
-fn year(text: &str) -> i32 {
+pub(crate) fn year(text: &str) -> i32 {
     let words = text.split(|c: char| !c.is_ascii_digit());
     let years = words.filter(|w| w.len() == 4 && (w.starts_with("19") || w.starts_with("20")));
     years

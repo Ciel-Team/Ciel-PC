@@ -1,0 +1,59 @@
+// What Radio and Search show and ask for.
+
+import { Category, Item, Shelf } from "state.slint";
+
+// The Radio page.
+export global Radio {
+    in-out property <string> query;
+    in property <string> searched;
+    in property <bool> searching;
+    in property <[Item]> results;
+    // One song from each artist listened to lately.
+    in property <[Item]> seeds;
+    // The stations started last, and those made from this country's chart.
+    in property <[Item]> recent;
+    in property <[Item]> charts;
+    in property <string> country;
+    in property <bool> charts-failed;
+    // The station whose music is on its way.
+    in property <string> starting;
+    in property <[Item]> stations;
+    in property <[Shelf]> shelves;
+    in property <bool> loading;
+    callback search(string);
+    callback play-mix(Item);
+    callback play-recent(string);
+    callback play-chart(string);
+    callback retry-charts;
+}
+
+// A completion of what was typed: the typed part, then the rest.
+export struct Completion {
+    typed: string,
+    rest: string,
+    // The whole search it stands for.
+    text: string,
+}
+
+// Moods and genres under one heading, before anything is searched.
+export struct CategoryGroup {
+    title: string,
+    categories: [Category],
+}
+
+// The Search page.
+export global Find {
+    in-out property <string> query;
+    in property <[Completion]> completions;
+    in property <[Item]> suggested;
+    in property <[CategoryGroup]> groups;
+    in property <[Item]> top;
+    in property <[Shelf]> shelves;
+    in property <bool> searching;
+    // What the results on screen are for, or empty before any search.
+    in property <string> searched;
+    in property <string> problem;
+    callback search(string);
+    callback suggest(string);
+    callback load-groups;
+}

@@ -83,6 +83,27 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
+/// The country of the language this computer speaks, as its two letters and its name.
+pub fn country() -> Option<(String, String)> {
+    use windows_sys::Win32::Globalization::{
+        GetLocaleInfoW, GetUserDefaultUILanguage, LOCALE_SENGLISHCOUNTRYNAME,
+        LOCALE_SISO3166CTRYNAME,
+    };
+    // SAFETY: it only answers.
+    let language = u32::from(unsafe { GetUserDefaultUILanguage() });
+    let read = |kind| {
+        let mut text = [0u16; 128];
+        // SAFETY: Windows writes at most the room it is told of.
+        let written =
+            unsafe { GetLocaleInfoW(language, kind, text.as_mut_ptr(), text.len() as i32) };
+        // The length counts the zero at the end.
+        let length = usize::try_from(written).ok()?.checked_sub(1)?;
+        String::from_utf16(&text[..length]).ok()
+    };
+    let code = read(LOCALE_SISO3166CTRYNAME).filter(|code| code.len() == 2)?;
+    Some((code, read(LOCALE_SENGLISHCOUNTRYNAME)?))
+}
+
 /// The time on this computer's clock, for the moods.
 pub fn local_time() -> ciel_core::moods::When {
     use windows_sys::Win32::System::SystemInformation::GetLocalTime;

@@ -13,7 +13,11 @@ use ciel_core::{
 };
 use slint::{ComponentHandle, SharedString};
 
-use super::{Screen, Songs, list, pages, song, tell};
+use super::{
+    Screen, Songs, list, pages, song,
+    stations::{self, Station},
+    tell,
+};
 use crate::{
     App, Music, Now as Shows, QueueRow, Toast,
     online::Online,
@@ -194,25 +198,33 @@ fn songs(music: &Music<'_>, screen: &Screen) {
         player.edit(move |queue, _| queue.play_one(track, &source));
     });
 
-    let player = screen.player.clone();
-    music.on_play_video(move |id| {
-        let track = Track {
-            video_id: id.trim_start_matches("/watch?v=").into(),
-            title: "Shared song".into(),
-            ..Track::default()
-        };
-        let source = Source {
-            title: "Shared song".into(),
-            kind: SourceKind::Other,
-            id: None,
-        };
-        player.edit(move |queue, _| queue.play_one(track, &source));
+    let on = screen.clone();
+    music.on_play_video(move |page| {
+        let (id, screen) = (page.trim_start_matches("/watch?v=").to_owned(), on.clone());
+        on.ask(
+            move |youtube| youtube.links(&id),
+            move |app, track| match track {
+                Ok(track) => {
+                    let source = Source {
+                        title: track.title.clone(),
+                        kind: SourceKind::Other,
+                        id: None,
+                    };
+                    screen.songs.know([track.clone()]);
+                    screen
+                        .player
+                        .edit(move |queue, _| queue.play_one(track, &source));
+                }
+                Err(problem) => tell(app, Err(problem)),
+            },
+        );
     });
 
-    let (player, known) = (screen.player.clone(), screen.songs.clone());
+    let on = screen.clone();
     music.on_start_radio(move |id| {
-        if let Some(track) = known.get(&id) {
-            player.start_radio(track);
+        if let Some(track) = on.songs.get(&id) {
+            on.player.start_radio(track.clone());
+            stations::remember(&on, Station::song(track));
         }
     });
 

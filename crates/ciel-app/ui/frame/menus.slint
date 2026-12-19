@@ -2,7 +2,8 @@
 
 import { Motion } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Account, Browse, Lists, MenuRow, Menus, Music, Pages, Toast } from "../state.slint";
+import { Account, Artist, Browse, Lists, MenuRow, Menus, Music, Pages, Toast } from "../state.slint";
+import { Song } from "../song.slint";
 import { MenuPanel } from "../pieces/menu.slint";
 import { Piece } from "../pieces/tokens.slint";
 import { Frame } from "tokens.slint";
@@ -23,18 +24,30 @@ export component MenuLayer inherits Rectangle {
 
     // The last one stays while it fades away.
     changed open => {
+        if root.open == "song" { Song.load-rating(Menus.item.id); }
         if root.open != "" { root.showing = root.open; } else { root.closed(); }
     }
 
+    // What Add to playlist is for: one song, or with no id the whole page.
+    property <string> adding;
+    property <string> came-from;
+
     property <[MenuRow]> song: [
+        { kind: "tile", id: "like", text: Song.rating == "liked" ? "Liked" : "Like", icon: Song.rating == "liked" ? Icons.star-fill : Icons.star, checked: Song.rating == "liked", disabled: Song.rating == "" },
+        { kind: "tile", id: "dislike", text: Song.rating == "disliked" ? "Disliked" : "Dislike", icon: Song.rating == "disliked" ? Icons.dislike-fill : Icons.dislike, checked: Song.rating == "disliked", disabled: Song.rating == "" },
+        { kind: "tile", id: "share", text: "Share", icon: Icons.share },
+        { kind: Account.signed-in ? "line" : "hidden" },
+        { kind: Account.signed-in ? "" : "hidden", id: "playlists", text: "Add to playlist", icon: Icons.playlist-add, leads: true },
+        { kind: Menus.item.removal == "playlist" ? "" : "hidden", id: "remove", text: "Remove from this playlist", icon: Icons.playlist-remove },
+        { kind: "line" },
         { id: "radio", text: "Start radio", icon: Icons.radio },
         { id: "next", text: "Play next", icon: Icons.play-next },
         { id: "last", text: "Add to queue", icon: Icons.play-last },
+        { kind: Menus.item.removal == "history" ? "" : "hidden", id: "remove", text: "Remove from history", icon: Icons.history },
         { kind: "line" },
-        { id: "album", text: "Open album", icon: Icons.disc },
-        { id: "artist", text: "Open artist", icon: Icons.people },
-        { id: "info", text: "Song Info" },
-        { id: "share", text: "Share" },
+        { id: "album", text: "Open album", icon: Icons.album },
+        { id: "artist", text: "Open artist", icon: Icons.artist },
+        { id: "info", text: "Song Info", icon: Icons.info },
     ];
     property <[MenuRow]> album-order: [
         { id: "default", text: "Default order", checked: Lists.order == "default" },
@@ -42,11 +55,13 @@ export component MenuLayer inherits Rectangle {
         { id: "title-desc", text: "Alphabetical (Z to A)", checked: Lists.order == "title-desc" },
         { id: "reverse", text: "Reverse order", checked: Lists.order == "reverse" },
     ];
-    property <[MenuRow]> album-more: [
+    // An album's, and an artist's without the playlists.
+    property <[MenuRow]> page-more: [
         { id: "next", text: "Play next", icon: Icons.play-next },
         { id: "last", text: "Add to queue", icon: Icons.play-last },
+        { kind: Account.signed-in && root.showing != "artist-more" ? "" : "hidden", id: "playlists", text: "Add to playlist", icon: Icons.playlist-add, leads: true },
         { kind: "line" },
-        { id: "share", text: "Share" },
+        { id: "share", text: "Share", icon: Icons.share },
     ];
     property <[MenuRow]> up-next: [
         { id: "now", text: "Play Now" },
@@ -80,16 +95,29 @@ export component MenuLayer inherits Rectangle {
         } else if root.showing == "album-order" {
             Lists.order = id;
             Lists.arrange();
-        } else if root.showing == "album-more" {
-            if id == "share" { root.copy(Lists.info.share); }
+        } else if root.showing == "playlists" {
+            if id == "back" { Menus.open = root.came-from; } else { Song.add-to-playlist(root.adding, id); }
+        } else if id == "playlists" {
+            root.adding = root.showing == "song" ? Menus.item.id : "";
+            root.came-from = root.showing;
+            Song.load-playlists(root.adding);
+            Menus.open = "playlists";
+        } else if root.showing == "album-more" || root.showing == "artist-more" {
+            if id == "share" { root.copy(root.showing == "artist-more" ? Artist.share : Lists.info.share); }
             if id == "next" || id == "last" {
-                Lists.add-all(id == "next");
+                if root.showing == "artist-more" { Artist.add-all(id == "next"); } else { Lists.add-all(id == "next"); }
                 Toast.say(id == "next" ? "Playing next" : "Added to queue");
             }
         } else if root.showing == "up-next" {
             if id == "now" { Music.jump(Menus.place); }
             if id == "next" { Music.play-next-again(Menus.place); }
             if id == "remove" { Music.remove(Menus.place); }
+        } else if id == "like" {
+            Song.rate(Menus.item.id, Song.rating == "liked" ? "none" : "liked");
+        } else if id == "dislike" {
+            Song.rate(Menus.item.id, Song.rating == "disliked" ? "none" : "disliked");
+        } else if id == "remove" {
+            Song.remove(Menus.item.id);
         } else if id == "radio" {
             Music.start-radio(Menus.item.id);
         } else if id == "next" {
@@ -101,13 +129,14 @@ export component MenuLayer inherits Rectangle {
         } else if id == "album" || id == "artist" {
             Music.open-song-page(Menus.item.id, id);
         } else if id == "info" {
+            Song.load-info(Menus.item.id);
             Pages.dialog = "song-info";
         } else if id == "share" {
-            root.copy("https://ciel.party/watch?v=" + Menus.item.id);
+            root.copy(Song.link(Menus.item.id));
         }
     }
 
-    // shortcut: copies through a hidden field; the link has no preview card as today's does.
+    // Copies through a hidden field, Slint's only way to the clipboard.
     copier := TextInput { visible: false; }
 
     if Menus.open != "": TouchArea {
@@ -125,13 +154,17 @@ export component MenuLayer inherits Rectangle {
 
         x: clamp(root.showing == "account" || root.showing == "activity" ? Menus.x : Menus.x + Menus.anchor-width - self.width, Piece.menu-edge, root.width - self.width - Piece.menu-edge);
         y: max(Piece.menu-edge, self.goes-over ? self.over : self.under);
-        width: root.showing == "account" ? Piece.menu-wide : root.showing == "crossfade" ? Frame.crossfade-width : Piece.menu-width;
+        width: root.showing == "account" ? Piece.menu-wide : root.showing == "crossfade" ? Frame.crossfade-width : root.showing == "song" || root.showing == "playlists" ? Piece.menu-song : Piece.menu-width;
+        most: root.height - 2 * Piece.menu-edge;
+        tiles-from: Account.signed-in ? 0 : 2;
+        tiles-to: root.showing == "song" ? 3 : self.tiles-from;
         opacity: root.openness;
         transform-scale: 0.94 + 0.06 * root.openness;
         transform-origin: { x: root.showing == "account" || root.showing == "activity" ? 0px : self.width, y: self.goes-over ? self.height : 0px };
-        rows: root.showing == "account" ? Account.menu : root.showing == "activity" ? Browse.activities : root.showing == "crossfade" ? root.crossfade : root.showing == "up-next" ? root.up-next : root.showing == "album-order" ? root.album-order : root.showing == "album-more" ? root.album-more : root.song;
+        rows: root.showing == "account" ? Account.menu : root.showing == "activity" ? Browse.activities : root.showing == "crossfade" ? root.crossfade : root.showing == "up-next" ? root.up-next : root.showing == "album-order" ? root.album-order : root.showing == "album-more" || root.showing == "artist-more" ? root.page-more : root.showing == "playlists" ? Song.playlists : root.song;
         picked(id) => {
-            Menus.open = "";
+            // A rating shows on its tile, so the menu stays.
+            if id != "like" && id != "dislike" { Menus.open = ""; }
             root.pick(id);
         }
         close => { Menus.open = ""; }

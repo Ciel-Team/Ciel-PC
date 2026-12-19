@@ -1,0 +1,31 @@
+// What the song menu and Song Info show and ask for.
+
+import { MenuRow } from "state.slint";
+
+// A line of Song Info. Without a value it is still on its way, or YouTube doesn't say.
+export struct InfoRow {
+    label: string,
+    value: string,
+    copies: bool,
+}
+
+export global Song {
+    // "liked", "disliked" or "none" for the song in the menu; "" until YouTube says.
+    in property <string> rating;
+    // Your playlists, under a way back to the menu.
+    in property <[MenuRow]> playlists;
+    in property <[InfoRow]> info;
+    in property <bool> info-loading;
+    in property <bool> info-failed;
+
+    // A song's ciel.party link.
+    pure callback link(string) -> string;
+    callback load-rating(string);
+    callback rate(string, string);
+    // With no id, these are for every song of the open album or playlist.
+    callback load-playlists(string);
+    callback add-to-playlist(string, string);
+    // Out of the playlist or the history it is shown in.
+    callback remove(string);
+    callback load-info(string);
+}

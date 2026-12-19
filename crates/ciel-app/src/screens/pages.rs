@@ -16,7 +16,7 @@ use slint::{ComponentHandle, Model, VecModel};
 
 use super::{
     Screen, artist::Artists, browse::Browse, card, list, lists::Lists, picks::Picks, radio::Radio,
-    track,
+    tint, track,
 };
 use crate::{App, Pages as View, Shelf as ShelfRow};
 
@@ -91,6 +91,7 @@ impl Pages {
 
     /// Each kind of page loads itself when its address comes up.
     fn arrive(&self, page: &str) {
+        tint::clear(&self.screen.window.unwrap());
         self.lists.show(page);
         self.artists.show(page);
         self.browse.show(page);

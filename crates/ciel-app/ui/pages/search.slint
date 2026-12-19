@@ -1,7 +1,7 @@
 import { Colors, Fonts, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Completion, Find, Item, Pages } from "../state.slint";
-
+import { Completion, Find } from "../finding.slint";
+import { Item, Pages } from "../state.slint";
 import { IconButton } from "../pieces/buttons.slint";
 import { PageMessage } from "../pieces/messages.slint";
 import { Artwork } from "../pieces/art.slint";
@@ -16,15 +16,18 @@ export component SearchField inherits Rectangle {
     out property <bool> focused: input.has-focus;
     in property <string> placeholder: "Artists, Songs, Lyrics, and More";
     in-out property <string> text;
+    // With a round outline that shows before it is used.
+    in property <bool> outlined;
     callback accepted(string);
     callback edited(string);
 
     forward-focus: input;
 
     height: Page.field-height;
-    border-radius: Page.field-radius;
-    border-width: input.has-focus ? Sizes.focus-width : 0px;
-    border-color: Colors.focus;
+    border-radius: root.outlined ? self.height / 2 : Page.field-radius;
+    background: root.outlined ? Colors.selected : transparent;
+    border-width: input.has-focus ? Sizes.focus-width : root.outlined ? Sizes.hairline : 0px;
+    border-color: input.has-focus ? Colors.focus : Colors.glass-edge;
 
     Image {
         x: Page.field-inset;
@@ -229,9 +232,9 @@ export component Search inherits Rectangle {
                         y: floor(i / Page.tiles-across) * (box.tile * Page.tile-shape + Page.grid-gap);
                         width: box.tile;
                         height: self.width * Page.tile-shape;
-                        title: category.title;
-                        tint: category.tint;
-                        clicked => { Pages.open(category.page); }
+                        category: category;
+                        striped: true;
+                        near: box.y + self.y < body.scrolled + 2 * body.height && box.y + self.y + self.height > body.scrolled - body.height;
                     }
                 }
             }

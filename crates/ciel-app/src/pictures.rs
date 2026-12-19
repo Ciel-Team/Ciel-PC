@@ -12,7 +12,7 @@ use std::{
 
 use anyhow::Result;
 use ciel_core::pictures::{self, Pictures};
-use slint::{ComponentHandle, Image, Rgb8Pixel, SharedPixelBuffer, Weak};
+use slint::{Color, ComponentHandle, Image, Rgb8Pixel, SharedPixelBuffer, Weak};
 
 use crate::App;
 
@@ -51,6 +51,7 @@ pub fn join(app: &App) {
             let pixels = (width * scale).ceil() as u32;
             match pixels {
                 0 => Image::default(),
+                _ if address.is_empty() => Image::default(),
                 _ => find(&wanted, pictures::sized(&address, pixels), now),
             }
         });
@@ -79,9 +80,57 @@ fn fetch(wanted: &Mutex<Receiver<String>>, window: &Weak<App>) {
 }
 
 fn open(source: &Pictures, address: &str) -> Result<Pixels> {
-    let picture = image::load_from_memory(&source.load(address)?)?.into_rgb8();
+    let (wash, address) = Wash::of(address);
+    let mut picture = image::load_from_memory(&source.load(address)?)?.into_rgb8();
+    if let Some((wash, tint)) = wash {
+        picture
+            .pixels_mut()
+            .for_each(|p| p.0 = wash.apply(p.0, tint));
+    }
     let (width, height) = picture.dimensions();
     Ok(Pixels::clone_from_slice(picture.as_raw(), width, height))
+}
+
+/// How a mood or genre tile colours the cover it borrows. Written in front of the cover's
+/// address, so each colouring is kept as a picture of its own.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Wash {
+    /// From a shade of the tile's colour to a light one.
+    Duotone,
+    /// Greys darkening the tile's colour.
+    Multiply,
+}
+
+impl Wash {
+    pub fn address(self, cover: &str, tint: Color) -> String {
+        let (r, g, b) = (tint.red(), tint.green(), tint.blue());
+        format!("{self:?} {r} {g} {b} {cover}")
+    }
+
+    fn of(address: &str) -> (Option<(Self, [u8; 3])>, &str) {
+        let parts: Vec<&str> = address.splitn(5, ' ').collect();
+        let [wash, r, g, b, cover] = parts[..] else {
+            return (None, address);
+        };
+        let wash = match wash {
+            "Duotone" => Self::Duotone,
+            _ => Self::Multiply,
+        };
+        let tint = [r, g, b].map(|part| part.parse().unwrap_or_default());
+        (Some((wash, tint)), cover)
+    }
+
+    fn apply(self, [r, g, b]: [u8; 3], tint: [u8; 3]) -> [u8; 3] {
+        let grey = (0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b)) / 255.0;
+        tint.map(|part| {
+            let part = f32::from(part);
+            let (low, high) = match self {
+                Self::Duotone => (part * 0.32, part * 0.68 + 255.0 * 0.32),
+                Self::Multiply => (part * 0.25, part),
+            };
+            (low + (high - low) * grey).round() as u8
+        })
+    }
 }
 
 fn arrived(app: &App, address: String, pixels: Option<Pixels>) {
@@ -134,6 +183,18 @@ impl Album {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_borrowed_cover_takes_the_tiles_colour() {
+        let cover = "https://lh3.googleusercontent.com/a=w60";
+        let address = Wash::Duotone.address(cover, Color::from_rgb_u8(100, 0, 200));
+        let (wash, bare) = Wash::of(&address);
+        assert_eq!((wash, bare), (Some((Wash::Duotone, [100, 0, 200])), cover));
+        assert!(pictures::sized(&address, 200).ends_with("=w226-h226-l90-rj"));
+        assert_eq!(Wash::of(cover), (None, cover));
+        assert_eq!(Wash::Duotone.apply([0; 3], [100, 0, 200]), [32, 0, 64]);
+        assert_eq!(Wash::Multiply.apply([255; 3], [100, 0, 200]), [100, 0, 200]);
+    }
 
     #[test]
     fn forgets_what_was_out_of_sight_longest() {

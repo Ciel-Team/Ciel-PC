@@ -21,8 +21,42 @@ pub struct Frame {
 
 pub struct Video {
     reader: IMFSourceReader,
+    size: Size,
+}
+
+/// The picture inside what Windows decodes, whose rows may go on past its right edge.
+#[derive(Clone, Copy)]
+struct Size {
     width: u32,
     height: u32,
+    row: u32,
+}
+
+impl Size {
+    fn of(reader: &IMFSourceReader) -> Result<Self> {
+        unsafe {
+            let kind = reader.GetCurrentMediaType(VIDEO)?;
+            let size = kind.GetUINT64(&MF_MT_FRAME_SIZE)?;
+            let (row, height) = ((size >> 32) as u32, size as u32);
+            // Where the picture starts, four bytes each way, then its width and height.
+            let mut seen = [0u8; 16];
+            let part = match kind.GetBlob(&MF_MT_MINIMUM_DISPLAY_APERTURE, &mut seen, None) {
+                Ok(()) => |at: usize| u32::from_le_bytes([0, 1, 2, 3].map(|i| seen[at + i])),
+                Err(_) => {
+                    return Ok(Self {
+                        width: row,
+                        height,
+                        row,
+                    });
+                }
+            };
+            Ok(Self {
+                width: part(8).clamp(1, row),
+                height: part(12).clamp(1, height),
+                row,
+            })
+        }
+    }
 }
 
 impl Video {
@@ -46,14 +80,8 @@ impl Video {
             wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
             wanted.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_RGB32)?;
             reader.SetCurrentMediaType(VIDEO, None, &wanted)?;
-            let size = reader
-                .GetCurrentMediaType(VIDEO)?
-                .GetUINT64(&MF_MT_FRAME_SIZE)?;
-            Ok(Self {
-                reader,
-                width: (size >> 32) as u32,
-                height: size as u32,
-            })
+            let size = Size::of(&reader)?;
+            Ok(Self { reader, size })
         }
     }
 
@@ -72,6 +100,10 @@ impl Video {
             if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
                 return Ok(None);
             }
+            // The decoder only knows its real size once it has seen a picture.
+            if flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED.0 as u32 != 0 {
+                self.size = Size::of(&self.reader)?;
+            }
             let Some(sample) = sample else {
                 // A gap in the stream; the next read goes on.
                 return self.read();
@@ -88,15 +120,15 @@ impl Video {
                 Err(_) => {
                     let mut start = std::ptr::null_mut();
                     buffer.Lock(&mut start, None, None)?;
-                    let pixels = self.copy(start, self.width as isize * 4);
+                    let pixels = self.copy(start, self.size.row as isize * 4);
                     buffer.Unlock()?;
                     pixels
                 }
             };
             Ok(Some(Frame {
                 at: at as f64 / 1e7,
-                width: self.width,
-                height: self.height,
+                width: self.size.width,
+                height: self.size.height,
                 pixels,
             }))
         }
@@ -110,9 +142,9 @@ impl Video {
 
     /// Windows gives BGRX rows `pitch` bytes apart; Slint wants RGBA.
     unsafe fn copy(&self, first: *mut u8, pitch: isize) -> Vec<u8> {
-        let row = self.width as usize * 4;
-        let mut pixels = Vec::with_capacity(row * self.height as usize);
-        for y in 0..self.height as isize {
+        let row = self.size.width as usize * 4;
+        let mut pixels = Vec::with_capacity(row * self.size.height as usize);
+        for y in 0..self.size.height as isize {
             // SAFETY: Windows holds `height` rows of at least `row` bytes, `pitch` apart.
             let line = unsafe { std::slice::from_raw_parts(first.offset(y * pitch), row) };
             pixels.extend(

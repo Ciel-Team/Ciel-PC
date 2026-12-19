@@ -13,8 +13,8 @@ use ciel_core::{
 };
 use slint::{ComponentHandle, Model, VecModel};
 
-use super::{Screen, list, pages::shelf, song};
-use crate::{App, Item, ListInfo, Lists as View, Named as NamedRow, Pages};
+use super::{Screen, list, list_info::info, pages::shelf, song, tint};
+use crate::{App, Item, ListInfo, Lists as View, Pages};
 
 struct Open {
     page: ListPage,
@@ -117,6 +117,8 @@ impl Lists {
     fn fill(&self, view: &View<'_>, kind: SourceKind, part: Part<ListPage>) {
         let page = part.data;
         self.screen.songs.know(page.tracks.clone());
+        let art = page.thumbnail.as_deref().unwrap_or_default();
+        tint::paint(&self.screen, art, false);
         view.set_info(info(&page, kind));
         view.set_songs(list(page.tracks.iter().map(song)));
         view.set_more(list(page.more.iter().map(shelf)));
@@ -279,51 +281,6 @@ fn source(open: &Open) -> Source {
     }
 }
 
-fn info(page: &ListPage, kind: SourceKind) -> ListInfo {
-    let artists = page.artists.iter().map(|artist| NamedRow {
-        name: artist.name.as_str().into(),
-        page: artist
-            .id
-            .as_ref()
-            .map(|id| format!("/artist/{id}"))
-            .unwrap_or_default()
-            .into(),
-    });
-    let names: Vec<&str> = page.artists.iter().map(|a| a.name.as_str()).collect();
-    let names = names.join(", ");
-    let album = kind == SourceKind::Album;
-    // Today's footer: an album's details and artists, a playlist's song count.
-    let footer = match album {
-        true => vec![page.subtitle.as_str(), page.meta.as_str(), names.as_str()],
-        false => vec![page.meta.as_str()],
-    };
-    let line: Vec<&str> = [&page.subtitle, &page.meta]
-        .into_iter()
-        .map(String::as_str)
-        .filter(|s| !s.is_empty())
-        .collect();
-    ListInfo {
-        album,
-        title: page.title.as_str().into(),
-        artists: list(artists),
-        line: line.join(" · ").into(),
-        description: page.description.as_deref().unwrap_or_default().into(),
-        art: page.thumbnail.as_deref().unwrap_or_default().into(),
-        explicit: page.explicit,
-        footer: list(footer.into_iter().filter(|l| !l.is_empty()).map(Into::into)),
-        can_save: page.library.is_some(),
-        saved: page.library.as_ref().is_some_and(|saved| saved.saved),
-        share: match album {
-            true => format!("https://ciel.party/browse/{}", page.id),
-            false => format!(
-                "https://ciel.party/playlist?list={}",
-                page.id.trim_start_matches("VL")
-            ),
-        }
-        .into(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     #[test]
@@ -351,13 +308,13 @@ mod tests {
     fn album_songs_take_the_albums_artist_and_cover() {
         let album = ListPage {
             id: "MPREb_1".into(),
-            title: "Blue Hour".into(),
+            title: "OK Computer".into(),
             subtitle: String::new(),
             meta: String::new(),
             description: None,
             thumbnail: Some("cover".into()),
             artists: vec![Named {
-                name: "Mira Vale".into(),
+                name: "Radiohead".into(),
                 id: None,
             }],
             explicit: false,
@@ -370,9 +327,9 @@ mod tests {
             more: Vec::new(),
         };
         let track = &super::with_album_credits(album).tracks[0];
-        assert_eq!(track.artist_line(), "Mira Vale");
+        assert_eq!(track.artist_line(), "Radiohead");
         assert_eq!(track.thumbnail.as_deref(), Some("cover"));
         let album = track.album.as_ref().map(|a| a.name.as_str());
-        assert_eq!(album, Some("Blue Hour"));
+        assert_eq!(album, Some("OK Computer"));
     }
 }

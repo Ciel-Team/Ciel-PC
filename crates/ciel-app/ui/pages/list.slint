@@ -166,7 +166,6 @@ component Header inherits Rectangle {
         }
 
         HorizontalLayout {
-            alignment: start;
             spacing: Page.actions-gap;
 
             RoundButton {
@@ -187,39 +186,61 @@ component Header inherits Rectangle {
                 clicked => { Lists.save(); }
             }
 
-            if Lists.info.album: RoundButton {
-                label: "Order";
-                icon: Icons.list-music;
-                clicked => { Menus.show("album-order", { x: self.absolute-position.x, y: self.absolute-position.y }, self.width, self.height, false); }
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
             }
 
-            if Lists.info.album: RoundButton {
-                label: "Search in album";
-                icon: Icons.search;
-                on: Lists.searching;
-                clicked => {
-                    Lists.searching = !Lists.searching;
-                    if !Lists.searching && Lists.words != "" {
-                        Lists.words = "";
-                        Lists.arrange();
+            HorizontalLayout {
+                spacing: Page.tools-gap;
+
+                if Lists.info.album && Lists.searching: SearchField {
+                    width: Page.tools-field;
+                    placeholder: "Search in album";
+                    text <=> Lists.words;
+                    init => { self.focus(); }
+                    edited => { Lists.arrange(); }
+                }
+
+                if Lists.info.album && Lists.searching: RoundButton {
+                    label: "Close search";
+                    icon: Icons.close;
+                    clicked => {
+                        Lists.searching = false;
+                        if Lists.words != "" {
+                            Lists.words = "";
+                            Lists.arrange();
+                        }
                     }
                 }
-            }
 
-            if Lists.info.album: RoundButton {
-                label: "More";
-                icon: Icons.more;
-                clicked => { Menus.show("album-more", { x: self.absolute-position.x, y: self.absolute-position.y }, self.width, self.height, false); }
-            }
+                if Lists.info.album && !Lists.searching: RoundButton {
+                    label: "Order";
+                    icon: Icons.sort;
+                    clicked => { Menus.show("album-order", { x: self.absolute-position.x, y: self.absolute-position.y }, self.width, self.height, false); }
+                }
 
-            if !Lists.info.album: RoundButton {
-                label: "Share";
-                icon: Icons.share;
-                clicked => {
-                    copier.text = Lists.info.share;
-                    copier.select-all();
-                    copier.copy();
-                    Toast.say("Link copied");
+                if Lists.info.album && !Lists.searching: RoundButton {
+                    label: "Search in album";
+                    icon: Icons.search;
+                    clicked => { Lists.searching = true; }
+                }
+
+                if Lists.info.album: RoundButton {
+                    label: "More";
+                    icon: Icons.more;
+                    clicked => { Menus.show("album-more", { x: self.absolute-position.x, y: self.absolute-position.y }, self.width, self.height, false); }
+                }
+
+                if !Lists.info.album: RoundButton {
+                    label: "Share";
+                    icon: Icons.share;
+                    clicked => {
+                        copier.text = Lists.info.share;
+                        copier.select-all();
+                        copier.copy();
+                        Toast.say("Link copied");
+                    }
                 }
             }
 
@@ -248,6 +269,8 @@ component HeaderSkeleton inherits Rectangle {
 }
 
 export component ListPageView inherits PageBody {
+    property <string> page: Pages.page;
+    changed page => { self.jump(0px); }
     property <bool> near-end: Lists.has-more && !Lists.loading-more && Lists.more-problem == "" && root.scrolled + 2 * root.height + Page.ahead > root.whole;
 
     changed near-end => {
@@ -279,20 +302,6 @@ export component ListPageView inherits PageBody {
     }
 
     if !Lists.loading && Lists.problem == "": Header { }
-
-    if !Lists.loading && Lists.problem == "" && Lists.searching: HorizontalLayout {
-        padding-left: Sizes.margin;
-        padding-bottom: Page.field-margin;
-        alignment: start;
-
-        SearchField {
-            width: Page.field-width;
-            placeholder: "Search in album";
-            text <=> Lists.words;
-            init => { self.focus(); }
-            edited => { Lists.arrange(); }
-        }
-    }
 
     if !Lists.loading && Lists.problem == "" && Lists.info.album: HorizontalLayout {
         padding-left: Sizes.margin;

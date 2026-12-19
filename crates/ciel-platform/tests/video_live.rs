@@ -33,4 +33,12 @@ fn windows_decodes_a_music_video() {
         first.width, first.height, first.at, later.at
     );
     assert!((later.at - 60.0).abs() < 5.0);
+    // Each row belongs under the one above, not slid to its side.
+    let (row, shift) = (later.width as usize * 4, 10 * 4);
+    let change = |by: usize| -> u64 {
+        let pairs = later.pixels.iter().zip(&later.pixels[row + by..]);
+        pairs.map(|(a, b)| u64::from(a.abs_diff(*b))).sum()
+    };
+    println!("straight {}, slid {}", change(0), change(shift));
+    assert!(change(0) < change(shift));
 }

@@ -1,21 +1,130 @@
-// The full-screen player (F), and Song Info for the song in the menu.
+// The full-screen player (F).
 
 import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Menus, Music, Pages } from "../state.slint";
-import { Label, SongTitle } from "../pieces/basics.slint";
+import { Account, Menus, Music } from "../state.slint";
+import { Label, Pressable, SongTitle } from "../pieces/basics.slint";
 import { IconButton } from "../pieces/buttons.slint";
 import { Slider } from "../pieces/controls.slint";
-import { Dialog } from "../pieces/messages.slint";
 import { Artwork } from "../pieces/art.slint";
-import { Transport } from "player-bar.slint";
+import { PlayButton } from "player-bar.slint";
 import { Frame } from "tokens.slint";
 
-// shortcut: the video plays in the artwork's square; no lyrics column or window full screen until phase 5.
+component CornerButton inherits IconButton {
+    width: Frame.full-button;
+    height: Frame.full-button;
+}
+
+// The short bar at the top: a click or a pull down puts the player away.
+component Grabber inherits Pressable {
+    out property <length> pulled;
+
+    width: Frame.grabber-area;
+    height: Frame.grabber-reach;
+    label: "Minimize player";
+    draggable: true;
+    dragged(by) => { root.pulled = max(0px, by); }
+    dropped => {
+        if root.pulled >= Frame.grabber-pull { root.clicked(); }
+        root.pulled = 0px;
+    }
+
+    Rectangle {
+        y: Frame.grabber-top;
+        width: root.hovered ? Frame.grabber-hover : Frame.grabber;
+        height: Frame.grabber-height;
+        border-radius: self.height / 2;
+        background: root.hovered ? Colors.grabber-hover : Colors.grabber;
+        animate width, background { duration: Motion.quick; }
+    }
+}
+
+component Controls inherits Rectangle {
+    // The space left over is shared out between the five.
+    property <length> gap: (root.width - 2 * Frame.full-side - 2 * Frame.full-skip - Frame.full-play) / 4;
+
+    height: Frame.full-controls-height;
+
+    for button[i] in [
+        { label: "Shuffle", icon: Icons.shuffle, on: Music.now.shuffle, side: true },
+        { label: "Previous", icon: Icons.previous, on: false, side: false },
+        { label: "Next", icon: Icons.next, on: false, side: false },
+        { label: Music.now.repeat == "one" ? "Repeat one" : Music.now.repeat == "all" ? "Repeat all" : "Repeat", icon: Music.now.repeat == "one" ? Icons.repeat-one : Icons.repeat, on: Music.now.repeat != "off", side: true },
+    ]: IconButton {
+        x: i == 0 ? 0px : i == 1 ? Frame.full-side + root.gap : i == 2 ? root.width - Frame.full-side - root.gap - self.width : root.width - self.width;
+        width: button.side ? Frame.full-side : Frame.full-skip;
+        height: self.width;
+        label: button.label;
+        icon: button.icon;
+        icon-size: button.side ? Frame.full-side-icon : Frame.full-skip-icon;
+        tint: button.side ? Colors.secondary : Colors.primary;
+        on: button.on;
+        enabled: button.side || Music.has-song;
+        clicked => {
+            if i == 0 { Music.shuffle(); }
+            if i == 1 { Music.back(); }
+            if i == 2 { Music.next(); }
+            if i == 3 { Music.repeat(); }
+        }
+    }
+
+    PlayButton {
+        width: Frame.full-play;
+        height: Frame.full-play;
+        size: Frame.full-play-icon;
+        enabled: Music.has-song;
+        playing: Music.now.playing;
+        loading: Music.now.loading;
+        clicked => { Music.play-pause(); }
+    }
+}
+
+// The speaker. Its level opens to the left while the pointer is near.
+component VolumeCorner inherits Rectangle {
+    property <bool> open: near.has-hover || speaker.hovered || speaker.focused || level.active;
+
+    width: root.open ? Frame.volume-width + Frame.full-button + Frame.volume-slide : Frame.full-button;
+    height: Frame.full-button;
+
+    near := TouchArea { }
+
+    level := Slider {
+        x: 0px;
+        width: Frame.volume-width;
+        label: "Volume";
+        live: true;
+        value: Music.level;
+        value-text: round(Music.level * 100) + "%";
+        visible: root.open;
+        enabled: root.open;
+        reachable: root.open;
+        set(value) => { Music.set-volume(value); }
+    }
+
+    speaker := CornerButton {
+        x: root.width - self.width;
+        label: Music.now.muted ? "Unmute" : "Mute";
+        icon: Music.level <= 0 ? Icons.volume-off : Music.level < 0.5 ? Icons.volume-low : Icons.volume;
+        clicked => { Music.mute(); }
+        scrolled(event) => {
+            if event.delta-y == 0px { return reject; }
+            Music.nudge(event.delta-y > 0px ? 0.05 : -0.05);
+            accept
+        }
+    }
+}
+
+// shortcut: the video plays in the artwork's square; its wide view and the words beside
+// the artwork come with phase 5.
 export component FullPlayer inherits Rectangle {
+    // The window already fills the screen's work area, or the whole screen.
+    in property <bool> maximized;
+    in property <bool> filled;
+    callback fill;
     callback closed;
     callback panel(string);
-    property <length> art: min(Frame.full-art, root.height * 0.46, root.width - 2 * Sizes.margin);
+    property <length> art: clamp(min(root.width * Frame.full-share, root.height - Frame.full-rest), Frame.full-art-least, Frame.full-art-most);
+    property <length> words-gap: clamp(root.height * Frame.full-gap-share, Frame.full-gap-least, Frame.full-gap-most);
     property <int> second: round(line.shown * Music.now.duration);
 
     background: Colors.page;
@@ -35,23 +144,28 @@ export component FullPlayer inherits Rectangle {
 
     TouchArea { }
 
-    IconButton {
-        x: Frame.full-corner;
-        y: Frame.full-corner;
-        width: Frame.full-corner-button;
-        height: Frame.full-corner-button;
-        label: "Close";
-        icon: Icons.chevron-right;
-        transform-rotation: 90deg;
-        tint: Colors.primary;
+    WindowMoveArea {
+        y: 0px;
+        height: Sizes.drag-height;
+    }
+
+    grabber := Grabber {
+        y: 0px;
         clicked => { root.closed(); }
     }
 
-    IconButton {
-        x: Frame.full-corner + Frame.full-corner-button + Frame.full-line-gap / 2;
-        y: Frame.full-corner;
-        width: Frame.full-corner-button;
-        height: Frame.full-corner-button;
+    CornerButton {
+        x: Frame.full-corner;
+        y: Frame.full-top;
+        label: "Close";
+        icon: Icons.chevron-down;
+        icon-size: Frame.full-close-icon;
+        clicked => { root.closed(); }
+    }
+
+    CornerButton {
+        x: Frame.full-video;
+        y: Frame.full-top;
         label: Music.show-video ? "Show artwork" : "Show music video";
         icon: Icons.video;
         on: Music.show-video;
@@ -59,11 +173,18 @@ export component FullPlayer inherits Rectangle {
         clicked => { Music.toggle-video(); }
     }
 
+    if root.filled || !root.maximized: CornerButton {
+        x: root.width - self.width - Frame.full-corner;
+        y: Frame.full-top;
+        label: root.filled ? "Exit full screen" : "Full screen";
+        icon: root.filled ? Icons.shrink : Icons.expand;
+        clicked => { root.fill(); }
+    }
+
     column := Rectangle {
-        x: (root.width - root.art) / 2;
-        y: max(Frame.full-corner + Frame.full-corner-button, (root.height - self.height) / 2 - Frame.full-corner);
+        y: (root.height - self.height) / 2 + grabber.pulled;
         width: root.art;
-        height: root.art + Frame.full-words-gap + Fonts.player-title.line + Fonts.player-line.line + 2 * Frame.full-line-gap + Frame.full-transport-gap + Frame.transport-wide * Frame.full-transport;
+        height: controls.y + controls.height;
 
         Rectangle {
             y: 0px;
@@ -72,6 +193,8 @@ export component FullPlayer inherits Rectangle {
             background: Colors.placeholder;
             drop-shadow-blur: Frame.full-art-shadow;
             drop-shadow-color: Colors.full-art-shadow;
+            transform-scale: Music.now.playing || Music.now.loading || Music.show-video ? 1 : Frame.full-paused;
+            animate transform-scale { duration: Motion.sidebar-open; easing: Motion.settle; }
 
             Artwork {
                 border-radius: Frame.full-art-radius;
@@ -92,55 +215,56 @@ export component FullPlayer inherits Rectangle {
 
                 if Music.video-state != "": Label {
                     horizontal-alignment: center;
-                    text: Music.video-state == "loading" ? "Loading the video…" : "This song has no video.";
+                    text: Music.video-state == "loading" ? "Loading the video…" : Music.video-state == "failed" ? "The video couldn’t load." : "This song has no video.";
                     color: Colors.on-color;
                 }
             }
         }
 
-        SongTitle {
+        words := VerticalLayout {
             x: 0px;
-            y: root.art + Frame.full-words-gap - Fonts.player-title.line / 2;
-            width: parent.width - 2 * (Frame.full-button + Frame.full-line-gap / 2);
-            height: self.preferred-height;
-            text: Music.now.item.title;
-            explicit: Music.now.item.explicit;
-            style: Fonts.player-title;
-        }
+            y: root.art + root.words-gap;
+            width: parent.width - 2 * Frame.full-button - 2 * Frame.full-line-gap;
+            height: Fonts.player-title.line + Fonts.player-line.line;
 
-        Label {
-            x: 0px;
-            y: root.art + Frame.full-words-gap + Fonts.player-title.line / 2;
-            width: parent.width - 2 * Frame.full-button;
-            text: Music.now.problem != "" ? Music.now.problem : Music.now.item.detail + (Music.now.item.album != "" ? " • " + Music.now.item.album : "");
-            style: Fonts.player-line;
-            color: Music.now.problem != "" ? Colors.key : Colors.secondary;
+            SongTitle {
+                text: Music.now.item.title;
+                explicit: Music.now.item.explicit;
+                style: Fonts.player-title;
+            }
+
+            Label {
+                text: Music.now.problem != "" ? Music.now.problem : Music.now.item.detail + (Music.now.item.album != "" ? " • " + Music.now.item.album : "");
+                style: Fonts.player-line;
+                color: Music.now.problem != "" ? Colors.key : Colors.secondary;
+            }
         }
 
         for action[i] in [
-            { label: Music.liked ? "Liked" : "Like", icon: Music.liked ? Icons.star-fill : Icons.star },
-            { label: "More", icon: Icons.more },
+            { label: Music.liked ? "Unfavorite" : "Favorite", icon: Music.liked ? Icons.star-fill : Icons.star },
+            { label: "More options", icon: Icons.more },
         ]: IconButton {
-            x: parent.width - (2 - i) * Frame.full-button - (1 - i) * Frame.full-line-gap / 2;
-            y: root.art + Frame.full-words-gap - Frame.full-button / 2;
+            x: parent.width - (2 - i) * Frame.full-button - (1 - i) * Frame.full-line-gap;
+            y: words.y + (words.height - self.height) / 2;
             width: Frame.full-button;
             height: Frame.full-button;
             label: action.label;
             icon: action.icon;
             tint: Colors.primary;
-            fill: Colors.quinary;
-            enabled: Music.has-song;
+            fill: Colors.quaternary;
+            visible: i == 1 || Account.signed-in;
+            enabled: Music.has-song && self.visible;
             clicked => {
                 if i == 0 {
                     Music.like();
                 } else {
-                    Menus.show-song("song", Music.now.item, -1, { x: self.absolute-position.x, y: self.absolute-position.y }, self.width);
+                    Menus.show-song("song", Music.now.item, -1, self.absolute-position, self.width);
                 }
             }
         }
 
         line := Slider {
-            y: root.art + Frame.full-words-gap + Fonts.player-title.line / 2 + Fonts.player-line.line + Frame.full-line-gap;
+            y: words.y + words.height + Frame.full-seek - self.height / 2;
             label: "Seek";
             enabled: Music.now.duration > 0;
             brightens: false;
@@ -153,56 +277,37 @@ export component FullPlayer inherits Rectangle {
 
         for side in 2: Label {
             x: side == 0 ? 0px : parent.width - self.width;
-            y: line.y + line.height;
+            y: line.y + line.height / 2 + Frame.full-time;
             width: self.preferred-width;
             text: side == 0 ? Music.clock(root.second) : "−" + Music.clock(max(0, Music.now.duration - root.second));
             style: Fonts.subhead;
             color: Colors.tertiary;
         }
 
-        Transport {
-            x: (parent.width - self.width) / 2;
-            y: line.y + line.height + Frame.full-transport-gap;
-            height: Frame.transport-wide;
-            transform-scale: Frame.full-transport;
+        controls := Controls {
+            y: line.y + line.height / 2 + Frame.full-controls-gap;
+            width: min(parent.width, Frame.full-controls);
         }
     }
 
-    for corner[i] in [
-        { label: "Lyrics", icon: Icons.lyrics, panel: "lyrics" },
-        { label: "Playing Next", icon: Icons.up-next, panel: "up-next" },
-    ]: IconButton {
-        x: i == 0 ? Frame.full-corner : root.width - Frame.full-corner - self.width;
-        y: root.height - Frame.full-corner - self.height;
-        width: Frame.full-corner-button;
-        height: Frame.full-corner-button;
-        label: corner.label;
-        icon: corner.icon;
-        clicked => { root.panel(corner.panel); }
+    CornerButton {
+        x: Frame.full-corner;
+        y: root.height - self.height - Frame.full-corner;
+        label: "Lyrics";
+        icon: Icons.lyrics;
+        clicked => { root.panel("lyrics"); }
     }
-}
 
-// What there is to know about a song, as today's Song Info lists it.
-// shortcut: views, likes, release date and credits need a lookup; only what Ciel holds shows.
-export component SongInfo inherits Dialog {
-    title: Menus.item.title;
-    text: Menus.item.detail;
-    no: "Close";
+    VolumeCorner {
+        x: up-next.x - self.width - Frame.full-action-gap;
+        y: up-next.y;
+    }
 
-    VerticalLayout {
-        width: Frame.info-width;
-
-        for row in [
-            { label: "Album", value: Menus.item.album },
-            { label: "Duration", value: Menus.item.duration },
-            { label: "Explicit", value: Menus.item.explicit ? "Yes" : "" },
-            { label: "Video ID", value: Menus.item.id },
-        ]: HorizontalLayout {
-            height: row.value == "" ? 0px : Frame.info-row;
-            visible: row.value != "";
-
-            Label { width: Frame.info-label; text: row.label; style: Fonts.callout; color: Colors.secondary; vertical-alignment: center; height: Frame.info-row; }
-            Label { text: row.value; horizontal-alignment: right; vertical-alignment: center; height: Frame.info-row; }
-        }
+    up-next := CornerButton {
+        x: root.width - self.width - Frame.full-corner;
+        y: root.height - self.height - Frame.full-corner;
+        label: "Up Next";
+        icon: Icons.up-next;
+        clicked => { root.panel("up-next"); }
     }
 }

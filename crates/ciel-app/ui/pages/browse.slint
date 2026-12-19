@@ -2,7 +2,7 @@
 
 import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Account, Browse, Menus, Pages } from "../state.slint";
+import { Account, Browse, Category, Menus, Pages, Pictures } from "../state.slint";
 import { Label, Pressable } from "../pieces/basics.slint";
 import { CircleCard, PictureCard } from "../pieces/cards.slint";
 import { PageMessage } from "../pieces/messages.slint";
@@ -43,30 +43,50 @@ export component CardGrid inherits Rectangle {
 }
 
 // A mood or genre: its colour, its name at the foot.
+// On Explore with a cover darkening its right side; on Search with one in its colours
+// beside a stripe.
 export component CategoryCard inherits Pressable {
-    in property <string> title;
-    in property <color> tint;
+    in property <Category> category;
+    in property <bool> striped;
+    // Close enough to the screen to look for its cover.
+    in property <bool> near;
+    property <string> cover: root.near ? Pictures.tile(root.category.page, !root.striped, root.category.tint, Pictures.loaded) : "";
 
     radius: Page.category-radius;
-    label: root.title;
+    label: root.category.title;
+    clicked => { Pages.open(root.category.page); }
 
     Rectangle {
         border-radius: root.radius;
         clip: true;
-        background: root.tint;
-        opacity: root.hovered ? 0.9 : 1;
-        animate opacity { duration: Motion.quick; }
+        background: root.category.tint;
+        transform-scale: root.hovered && !root.striped ? 1.015 : 1;
+        animate transform-scale { duration: Motion.quick; }
+
+        if root.cover != "": Image {
+            property <length> side: root.striped ? parent.width - Page.tile-stripe : parent.width * Page.category-art;
+
+            x: parent.width - self.side;
+            // Today shows the top of the cover on Explore, and just under it on Search.
+            y: root.striped ? (parent.height - self.side) / 4 : 0px;
+            width: self.side;
+            height: self.side;
+            source: Pictures.find(root.cover, self.side, Pictures.loaded);
+            image-fit: ImageFit.cover;
+            opacity: self.source.width > 0 ? 1 : 0;
+            animate opacity { duration: Motion.art; }
+        }
 
         Rectangle {
-            background: @linear-gradient(180deg, transparent 45%, Colors.category-shade 100%);
+            background: root.striped ? @linear-gradient(180deg, transparent 40%, Colors.tile-shade 100%) : @linear-gradient(180deg, transparent 45%, Colors.category-shade 100%);
         }
 
         Label {
-            x: Page.category-inset;
+            x: root.striped ? Page.tile-inset : Page.category-inset;
             y: parent.height - self.height - Page.category-bottom;
-            width: parent.width - 2 * Page.category-inset;
-            text: root.title;
-            style: Fonts.title-3-bold;
+            width: parent.width - 2 * self.x;
+            text: root.category.title;
+            style: root.striped ? Fonts.title-2-bold : Fonts.title-3-bold;
             color: Colors.on-color;
         }
     }
@@ -84,7 +104,7 @@ component Categories inherits Rectangle {
         style: Fonts.title-2-bold;
     }
 
-    Flickable {
+    row := Flickable {
         y: Piece.shelf-top + Piece.shelf-head;
         height: Page.category * Page.category-shape;
         content-width: Browse.categories.length * root.step - Piece.shelf-gap + 2 * Sizes.margin;
@@ -92,15 +112,16 @@ component Categories inherits Rectangle {
         for category[i] in Browse.categories: CategoryCard {
             x: Sizes.margin + i * root.step;
             width: Page.category;
-            title: category.title;
-            tint: category.tint;
-            clicked => { Pages.open(category.page); }
+            category: category;
+            near: self.x < 2 * row.width - row.content-x && self.x + self.width > -row.content-x;
         }
     }
 }
 
 // Explore, and whatever a See All, mood or genre leads to.
 export component BrowsePage inherits PageBody {
+    property <string> page: Pages.page;
+    changed page => { self.jump(0px); }
     property <bool> library: Pages.page.starts-with("/library/");
     property <bool> near-end: Browse.has-more && !Browse.loading && root.scrolled + 2 * root.height + Page.ahead > root.whole;
 

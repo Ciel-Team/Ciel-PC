@@ -32,6 +32,7 @@ fn artist(id: &str, name: &str, albums: Vec<Item>) -> ArtistPage {
         name: name.into(),
         description: None,
         hero_image: None,
+        audience: None,
         top_songs: vec![Track {
             video_id: format!("{id}-song"),
             ..Default::default()
