@@ -132,8 +132,10 @@ export struct Named {
     page: string,
 }
 
-// The album open now. Playlists join it next.
+// The album or playlist open now.
 export struct ListInfo {
+    // Numbered rows when true, rows with covers, artist and album when false.
+    album: bool,
     title: string,
     artists: [Named],
     // "Album • 1997 · 12 songs • 53 minutes".
@@ -154,10 +156,15 @@ export global Lists {
     in property <[Shelf]> more;
     in property <bool> loading;
     in property <string> problem;
+    // A long playlist comes in parts.
+    in property <bool> has-more;
+    in property <bool> loading-more;
+    in property <string> more-problem;
     callback play(int);
     callback shuffle;
     callback save;
     callback retry;
+    callback load-more;
 }
 
 export struct MenuRow {

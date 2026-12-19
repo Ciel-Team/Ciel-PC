@@ -17,6 +17,8 @@ component Heading inherits Label {
 component Row inherits Pressable {
     in property <Item> item;
     in property <bool> last;
+    in property <float> artist-at;
+    in property <float> album-at;
     property <bool> current: Music.now.item.id == root.item.id;
     property <bool> pointed: root.hovered || more.hovered || more.focused;
 
@@ -46,21 +48,21 @@ component Row inherits Pressable {
     SongTitle {
         x: Piece.list-inset + Piece.row-art + Piece.row-gap;
         y: (root.height - self.height) / 2;
-        width: root.width * Piece.list-artist - self.x - Piece.list-gap;
+        width: root.width * root.artist-at - self.x - Piece.list-gap;
         height: self.preferred-height;
         text: root.item.title;
         explicit: root.item.explicit;
     }
 
     Label {
-        x: root.width * Piece.list-artist;
-        width: root.width * (Piece.list-album - Piece.list-artist) - Piece.list-gap;
+        x: root.width * root.artist-at;
+        width: root.width * (root.album-at - root.artist-at) - Piece.list-gap;
         text: root.item.detail;
         color: Colors.secondary;
     }
 
     Label {
-        x: root.width * Piece.list-album;
+        x: root.width * root.album-at;
         width: root.width - self.x - Piece.list-time;
         text: root.item.album;
         color: Colors.secondary;
@@ -86,6 +88,9 @@ component Row inherits Pressable {
 
 export component SongList inherits Rectangle {
     in property <[Item]> songs;
+    // Where the Artist and Album columns start, across the list.
+    in property <float> artist-at: Piece.list-artist;
+    in property <float> album-at: Piece.list-album;
     // How far down the list the top of the screen is, and how much fits on it.
     in property <length> scrolled;
     in property <length> room;
@@ -97,8 +102,8 @@ export component SongList inherits Rectangle {
         y: 0px;
         height: Piece.list-head;
         Heading { x: Piece.list-inset; text: "Song"; }
-        Heading { x: root.width * Piece.list-artist; text: "Artist"; }
-        Heading { x: root.width * Piece.list-album; text: "Album"; }
+        Heading { x: root.width * root.artist-at; text: "Artist"; }
+        Heading { x: root.width * root.album-at; text: "Album"; }
         Heading { x: root.width - self.width - Piece.list-inset; text: "Time"; }
     }
 
@@ -110,6 +115,8 @@ export component SongList inherits Rectangle {
         if self.y + self.height > root.scrolled - Piece.ahead && self.y < root.scrolled + root.room + Piece.ahead: Row {
             item: song;
             last: i == root.songs.length - 1;
+            artist-at: root.artist-at;
+            album-at: root.album-at;
             clicked => { root.picked(i); }
         }
     }

@@ -1,23 +1,32 @@
-//! An album page: what it shows and what its buttons play.
+//! Album and playlist pages: what they show and what their buttons play.
 
 use std::sync::{
     Arc, Mutex, PoisonError,
     atomic::{AtomicU32, Ordering::Relaxed},
 };
 
+use anyhow::Result;
 use ciel_core::{
     model::{ListPage, Named, Track},
-    player::{Queue, Source, SourceKind},
+    player::{Move, Queue, Source, SourceKind},
+    youtube::{Part, YouTube},
 };
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model, VecModel};
 
 use super::{Screen, list, pages::shelf, song};
-use crate::{App, ListInfo, Lists as View, Named as NamedRow};
+use crate::{App, Item, ListInfo, Lists as View, Named as NamedRow, Pages};
+
+struct Open {
+    page: ListPage,
+    kind: SourceKind,
+    /// Where the rest of a long playlist starts.
+    next: Option<String>,
+}
 
 #[derive(Clone)]
 pub struct Lists {
     screen: Screen,
-    open: Arc<Mutex<Option<ListPage>>>,
+    open: Arc<Mutex<Option<Open>>>,
     /// Counts pages asked for, so a slow answer never covers a newer page.
     asked: Arc<AtomicU32>,
 }
@@ -39,87 +48,149 @@ impl Lists {
         let on = lists.clone();
         view.on_save(move || on.save());
         let on = lists.clone();
+        view.on_load_more(move || on.load_more());
+        let on = lists.clone();
         view.on_retry(move || {
-            let page = on
-                .screen
-                .window
-                .unwrap()
-                .global::<crate::Pages>()
-                .get_page();
-            on.show(&page);
+            let app = on.screen.window.unwrap();
+            on.show(&app.global::<Pages>().get_page());
         });
         lists
     }
 
-    /// Loads the album a page address names, if it names one.
+    /// Loads the album or playlist a page address names, if it names one.
     pub fn show(&self, page: &str) {
-        let Some(id) = page.strip_prefix("/album/") else {
-            return;
+        let (kind, id) = match (
+            page.strip_prefix("/album/"),
+            page.strip_prefix("/playlist/"),
+        ) {
+            (Some(id), _) => (SourceKind::Album, id.to_owned()),
+            (_, Some(id)) => (SourceKind::Playlist, id.to_owned()),
+            _ => return,
         };
         let app = self.screen.window.unwrap();
         let view = app.global::<View>();
         view.set_loading(true);
         view.set_problem("".into());
+        view.set_more_problem("".into());
+        view.set_has_more(false);
         view.set_info(ListInfo::default());
         view.set_songs(list([]));
         view.set_more(list([]));
-        *self.open.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        *self.lock() = None;
         let number = self.asked.fetch_add(1, Relaxed) + 1;
-        let (lists, id) = (self.clone(), id.to_owned());
+        let lists = self.clone();
+        let read = move |youtube: &YouTube| -> Result<Part<ListPage>> {
+            match kind {
+                SourceKind::Album => Ok(Part {
+                    data: with_album_credits(youtube.album(&id)?),
+                    next: None,
+                }),
+                _ => youtube.playlist(&id),
+            }
+        };
+        self.screen.ask(read, move |app, part| {
+            if lists.asked.load(Relaxed) != number {
+                return;
+            }
+            let view = app.global::<View>();
+            view.set_loading(false);
+            match part {
+                Ok(part) => lists.fill(&view, kind, part),
+                Err(problem) => view.set_problem(format!("{problem:#}").into()),
+            }
+        });
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<Open>> {
+        self.open.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn fill(&self, view: &View<'_>, kind: SourceKind, part: Part<ListPage>) {
+        let page = part.data;
+        self.screen.songs.know(page.tracks.clone());
+        view.set_info(info(&page, kind));
+        view.set_songs(list(page.tracks.iter().map(song)));
+        view.set_more(list(page.more.iter().map(shelf)));
+        view.set_has_more(part.next.is_some());
+        *self.lock() = Some(Open {
+            page,
+            kind,
+            next: part.next,
+        });
+    }
+
+    /// The next part of a long playlist, added under what is there.
+    fn load_more(&self) {
+        let Some(token) = self.lock().as_mut().and_then(|open| open.next.take()) else {
+            return;
+        };
+        let app = self.screen.window.unwrap();
+        let view = app.global::<View>();
+        view.set_loading_more(true);
+        view.set_more_problem("".into());
+        let (number, lists) = (self.asked.load(Relaxed), self.clone());
+        let asked = token.clone();
         self.screen.ask(
-            move |youtube| youtube.album(&id),
-            move |app, album| {
+            move |youtube| youtube.more_tracks(&asked),
+            move |app, part| {
                 if lists.asked.load(Relaxed) != number {
                     return;
                 }
                 let view = app.global::<View>();
-                view.set_loading(false);
-                match album {
-                    Ok(album) => lists.fill(&view, with_album_credits(album)),
-                    Err(problem) => view.set_problem(format!("{problem:#}").into()),
+                view.set_loading_more(false);
+                let mut open = lists.lock();
+                let Some(open) = open.as_mut() else { return };
+                match part {
+                    Ok(part) => {
+                        lists.screen.songs.know(part.data.clone());
+                        let shown = view.get_songs();
+                        if let Some(shown) = shown.as_any().downcast_ref::<VecModel<Item>>() {
+                            shown.extend(part.data.iter().map(song));
+                        }
+                        open.page.tracks.extend(part.data);
+                        view.set_has_more(part.next.is_some());
+                        open.next = part.next;
+                    }
+                    Err(problem) => {
+                        // Kept, so Try Again asks for the same part.
+                        open.next = Some(token);
+                        view.set_more_problem(format!("{problem:#}").into());
+                    }
                 }
             },
         );
     }
 
-    fn fill(&self, view: &View<'_>, album: ListPage) {
-        self.screen.songs.know(album.tracks.clone());
-        view.set_info(info(&album));
-        view.set_songs(list(album.tracks.iter().map(song)));
-        view.set_more(list(album.more.iter().map(shelf)));
-        *self.open.lock().unwrap_or_else(PoisonError::into_inner) = Some(album);
-    }
-
-    fn play(
-        &self,
-        start: impl FnOnce(&mut Queue, Vec<Track>, &Source) -> ciel_core::player::Move + Send + 'static,
-    ) {
-        let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(album) = open.as_ref() else { return };
-        let (tracks, source) = (album.tracks.clone(), source(album));
+    fn play(&self, start: impl FnOnce(&mut Queue, Vec<Track>, &Source) -> Move + Send + 'static) {
+        let open = self.lock();
+        let Some(open) = open.as_ref() else { return };
+        let (tracks, source) = (open.page.tracks.clone(), source(open));
         self.screen
             .player
             .edit(move |queue, _| start(queue, tracks, &source));
     }
 
     fn save(&self) {
-        let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(saved) = open.as_ref().and_then(|album| album.library.clone()) else {
+        let Some(saved) = self
+            .lock()
+            .as_ref()
+            .and_then(|open| open.page.library.clone())
+        else {
             return;
         };
-        drop(open);
         let app = self.screen.window.unwrap();
         let view = app.global::<View>();
         let mut info = view.get_info();
         info.saved = !saved.saved;
-        view.set_info(info.clone());
-        let open = self.open.clone();
+        view.set_info(info);
+        let lists = self.clone();
         self.screen.ask(
             move |youtube| youtube.set_saved(&saved.playlist_id, !saved.saved),
             move |app, done| match done {
                 Ok(()) => {
-                    let mut open = open.lock().unwrap_or_else(PoisonError::into_inner);
-                    if let Some(library) = open.as_mut().and_then(|album| album.library.as_mut()) {
+                    let mut open = lists.lock();
+                    let library = open.as_mut().and_then(|open| open.page.library.as_mut());
+                    if let Some(library) = library {
                         library.saved = !saved.saved;
                     }
                 }
@@ -156,16 +227,16 @@ fn with_album_credits(mut album: ListPage) -> ListPage {
     album
 }
 
-fn source(album: &ListPage) -> Source {
+fn source(open: &Open) -> Source {
     Source {
-        title: album.title.clone(),
-        kind: SourceKind::Album,
-        id: Some(album.id.clone()),
+        title: open.page.title.clone(),
+        kind: open.kind,
+        id: Some(open.page.id.clone()),
     }
 }
 
-fn info(album: &ListPage) -> ListInfo {
-    let artists = album.artists.iter().map(|artist| NamedRow {
+fn info(page: &ListPage, kind: SourceKind) -> ListInfo {
+    let artists = page.artists.iter().map(|artist| NamedRow {
         name: artist.name.as_str().into(),
         page: artist
             .id
@@ -174,28 +245,30 @@ fn info(album: &ListPage) -> ListInfo {
             .unwrap_or_default()
             .into(),
     });
-    let names: Vec<&str> = album.artists.iter().map(|a| a.name.as_str()).collect();
-    let footer = [album.subtitle.clone(), album.meta.clone(), names.join(", ")];
-    let line: Vec<&str> = [&album.subtitle, &album.meta]
+    let names: Vec<&str> = page.artists.iter().map(|a| a.name.as_str()).collect();
+    let names = names.join(", ");
+    let album = kind == SourceKind::Album;
+    // Today's footer: an album's details and artists, a playlist's song count.
+    let footer = match album {
+        true => vec![page.subtitle.as_str(), page.meta.as_str(), names.as_str()],
+        false => vec![page.meta.as_str()],
+    };
+    let line: Vec<&str> = [&page.subtitle, &page.meta]
         .into_iter()
         .map(String::as_str)
         .filter(|s| !s.is_empty())
         .collect();
     ListInfo {
-        title: album.title.as_str().into(),
+        album,
+        title: page.title.as_str().into(),
         artists: list(artists),
         line: line.join(" · ").into(),
-        description: album.description.as_deref().unwrap_or_default().into(),
-        art: album.thumbnail.as_deref().unwrap_or_default().into(),
-        explicit: album.explicit,
-        footer: list(
-            footer
-                .into_iter()
-                .filter(|line| !line.is_empty())
-                .map(Into::into),
-        ),
-        can_save: album.library.is_some(),
-        saved: album.library.as_ref().is_some_and(|saved| saved.saved),
+        description: page.description.as_deref().unwrap_or_default().into(),
+        art: page.thumbnail.as_deref().unwrap_or_default().into(),
+        explicit: page.explicit,
+        footer: list(footer.into_iter().filter(|l| !l.is_empty()).map(Into::into)),
+        can_save: page.library.is_some(),
+        saved: page.library.as_ref().is_some_and(|saved| saved.saved),
     }
 }
 
@@ -228,9 +301,7 @@ mod tests {
         let track = &super::with_album_credits(album).tracks[0];
         assert_eq!(track.artist_line(), "Mira Vale");
         assert_eq!(track.thumbnail.as_deref(), Some("cover"));
-        assert_eq!(
-            track.album.as_ref().map(|a| a.name.as_str()),
-            Some("Blue Hour")
-        );
+        let album = track.album.as_ref().map(|a| a.name.as_str());
+        assert_eq!(album, Some("Blue Hour"));
     }
 }

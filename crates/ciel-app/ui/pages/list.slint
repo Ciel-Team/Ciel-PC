@@ -1,15 +1,16 @@
-// An album: its cover and buttons, its songs, the footer, then more by the artist.
+// An album or a playlist: its cover and buttons, its songs, the footer, then more by the artist.
 
 import { Colors, Fonts, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Lists, Pages } from "../state.slint";
 import { Label, Paragraph, Pressable, SongTitle } from "../pieces/basics.slint";
 import { BackButton, IconButton } from "../pieces/buttons.slint";
-import { Artwork, Skeleton } from "../pieces/art.slint";
+import { Artwork, Loader, Skeleton } from "../pieces/art.slint";
 import { AlbumSongs } from "../pieces/album-songs.slint";
 import { PageMessage } from "../pieces/messages.slint";
 import { ShelfView } from "../pieces/shelf.slint";
-import { SongListSkeleton } from "../pieces/song-list.slint";
+import { SongList, SongListSkeleton } from "../pieces/song-list.slint";
+import { Piece } from "../pieces/tokens.slint";
 import { PageBody } from "page.slint";
 import { Page } from "tokens.slint";
 
@@ -207,7 +208,13 @@ component HeaderSkeleton inherits Rectangle {
     }
 }
 
-export component Album inherits PageBody {
+export component ListPageView inherits PageBody {
+    property <bool> near-end: Lists.has-more && !Lists.loading-more && Lists.more-problem == "" && root.scrolled + 2 * root.height + Page.ahead > root.whole;
+
+    changed near-end => {
+        if root.near-end { Lists.load-more(); }
+    }
+
     HorizontalLayout {
         padding-left: Sizes.margin;
         padding-top: Page.header-top;
@@ -234,13 +241,45 @@ export component Album inherits PageBody {
 
     if !Lists.loading && Lists.problem == "": Header { }
 
-    if !Lists.loading && Lists.problem == "": HorizontalLayout {
+    if !Lists.loading && Lists.problem == "" && Lists.info.album: HorizontalLayout {
         padding-left: Sizes.margin;
         padding-right: Sizes.margin;
         AlbumSongs {
             songs: Lists.songs;
             picked(at) => { Lists.play(at); }
         }
+    }
+
+    if !Lists.loading && Lists.problem == "" && !Lists.info.album: songs := HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-right: Sizes.margin;
+        SongList {
+            songs: Lists.songs;
+            artist-at: Piece.playlist-artist;
+            album-at: Piece.playlist-album;
+            scrolled: root.scrolled - songs.y;
+            room: root.height;
+            picked(at) => { Lists.play(at); }
+        }
+    }
+
+    if Lists.loading-more: HorizontalLayout {
+        alignment: center;
+        padding: Page.more-bottom;
+        spacing: Page.pill-icon-gap;
+        Loader { tint: Colors.secondary; }
+        Label {
+            text: "Getting more songs…";
+            style: Fonts.callout;
+            color: Colors.secondary;
+        }
+    }
+
+    if Lists.more-problem != "": PageMessage {
+        title: "Couldn’t load more.";
+        text: Lists.more-problem;
+        button: "Try Again";
+        pressed => { Lists.load-more(); }
     }
 
     if !Lists.loading && Lists.problem == "": VerticalLayout {
