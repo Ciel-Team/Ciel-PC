@@ -5,7 +5,7 @@ Run on 2026-12-19, on one Windows 11 PC with a fast graphics card (GeForce RTX 4
 | Trial | Result |
 |---|---|
 | YouTube sound | **Works, with a limit.** 17 of 20 songs, but YouTube refuses some visitors |
-| Sign-in windows | **Half done.** The three pages open. Nobody has signed in yet |
+| Sign-in windows | **Works on Windows.** Google, Spotify and Discord all sign in and are remembered |
 | The look | **Works.** Both screens drawn, moving smoothly except for two brief hitches |
 | Updating | **Works with a stand-in.** Not yet tried from the real 2.0.5 |
 | YouTube's anti-bot check | **Not built, on purpose** |
@@ -26,9 +26,13 @@ The Debug page's 20 songs, signed out. Each is fetched and decoded to the end, j
 
 `cargo run --release -p trial-sign-in -- google` (or `spotify`, or `discord`)
 
-- All three sign-in pages open and draw correctly in a Rust window, and none reports success while signed out.
-- **Not tested:** signing in. It needs the account's owner. Google refusing such windows is still the biggest unknown.
-- To test: sign in, and the window's program says whether it worked. Then run it again, to see that the sign-in is remembered.
+The account's owner signed in to each one. Each window was then closed and opened again.
+
+- **Google:** YouTube Music accepted a signed request. This was the biggest unknown.
+- **Spotify:** the session cookie Ciel needs was there. No Spotify request was tried with it.
+- **Discord:** the account check answered 200, which means accepted.
+- All three were still signed in after reopening, and none reports success while signed out.
+- **Not tested:** macOS, Linux, and how long each sign-in lasts.
 
 ## The look
 
@@ -77,6 +81,5 @@ The trial holds two screens and no features, so the finished app will be larger.
 
 ## Before phase 1
 
-1. Sign in once with Google, Spotify and Discord. **If Google refuses, stop and choose another way.**
-2. Try playback while signed in, including an age-restricted song.
-3. Update the real 2.0.5 on a spare or virtual computer.
+1. Try playback while signed in, including an age-restricted song.
+2. Update the real 2.0.5 on a spare or virtual computer.

@@ -245,7 +245,7 @@ Small throwaway trials. **Nothing else starts until these are answered.** The an
 
 | Risk | Plan |
 |---|---|
-| Google refuses sign-in inside the app | Tested first, before anything else is built |
+| Google refuses sign-in inside the app | It works on Windows, tested in Phase 0. macOS and Linux still need the same test |
 | YouTube refuses some visitors | Seen in Phase 0: some signed-out visitors only get the start of every song. Ciel says so plainly and offers sign-in. It does not dodge the check, so some songs may play in today's app and not here |
 | YouTube changes its system mid-project | Keep all YouTube rules in one folder, and copy over fixes made to the web app |
 | The web app gains features meanwhile | Hold new desktop features from phase 4, or list each one to add before 3.0 |
