@@ -8,7 +8,7 @@ The frame and the shared pieces. Each task ends with its own check.
 - [x] **The frame.** Sidebar, player bar, Up Next panel, moving background, window buttons and the welcome screen. *Check:* side by side with the reference screenshots.
 - [x] **Keyboard shortcuts.** Space, Ctrl+F, /, M, L, the arrows, Ctrl+arrows and Esc, with today's rules about typing, menus and dialogs. *Check:* each is pressed in the real window.
 - [x] **The test screen leaves.** *Check:* everything it could do, the frame can do.
-- [ ] **The owner compares and approves.**
+- [x] **The owner compares and approves.** Approved on 19 December 2026.
 
 ## Different from today, on purpose
 
