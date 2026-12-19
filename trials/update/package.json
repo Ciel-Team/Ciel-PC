@@ -1,0 +1,10 @@
+{
+  "name": "trial-update",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Phase 0 trial: can a Rust Ciel install itself over an Electron one?",
+  "author": "haze",
+  "type": "module",
+  "scripts": { "start": "node run.mjs" },
+  "devDependencies": { "electron-builder": "^26.18.0" }
+}

@@ -3,7 +3,7 @@
 The new Ciel desktop app: same look, same features, same data, without a browser inside.
 Today's app lives in [Ciel-Desktop](https://github.com/diimhaze/Ciel-Desktop) and stays there untouched.
 
-**Where it stands:** Phase 0, small trials that prove each risky part before the app is built.
+**Where it stands:** Phase 0, small trials that prove each risky part before the app is built. Still open: signing in, and updating from the real 2.0.5.
 
 | Folder | What it holds |
 | --- | --- |
