@@ -1,0 +1,39 @@
+import { Tokens } from "tokens.slint";
+import { WindowControls } from "window-controls.slint";
+
+export component App inherits Window {
+    // The page on screen, as today's addresses name it, such as /album/MPREb_123.
+    in property <string> page: "/";
+
+    title: "Ciel";
+    icon: @image-url("../assets/icon.png");
+    background: Tokens.page;
+    no-frame: true;
+    resize-border-width: Tokens.window-edge;
+    preferred-width: Tokens.window-width;
+    preferred-height: Tokens.window-height;
+    min-width: Tokens.window-min-width;
+    min-height: Tokens.window-min-height;
+
+    // Phase 3 draws the pages. Until then this shows that links arrive.
+    Text {
+        text: root.page;
+        color: Tokens.secondary;
+    }
+
+    WindowMoveArea {
+        y: 0px;
+        height: Tokens.drag-height;
+    }
+
+    WindowControls {
+        x: parent.width - self.width;
+        y: 0px;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        maximized: root.maximized;
+        minimize => { root.minimized = true; }
+        maximize => { root.maximized = !root.maximized; }
+        close => { root.close(); }
+    }
+}

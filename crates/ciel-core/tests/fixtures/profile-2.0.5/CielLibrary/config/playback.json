@@ -1,0 +1,37 @@
+{
+  "accountId": "0:own",
+  "track": {
+    "videoId": "abcdefghijk",
+    "title": "Blue Hour",
+    "artists": [
+      {
+        "name": "Mira Vale",
+        "id": "UCsample"
+      }
+    ],
+    "album": {
+      "name": "Blue Hour",
+      "id": "MPREb_sample"
+    },
+    "durationSec": 210,
+    "explicit": false,
+    "thumbnail": "https://lh3.googleusercontent.com/sample",
+    "index": 1,
+    "plays": "1.2M plays"
+  },
+  "aliasVideoIds": [
+    "lmnopqrstuv"
+  ],
+  "recentVideoIds": [
+    "abcdefghijk"
+  ],
+  "positionSec": 61.234567,
+  "durationSec": 210,
+  "source": {
+    "title": "Blue Hour",
+    "type": "album",
+    "id": "MPREb_sample"
+  },
+  "lastYtVideoId": null,
+  "savedAt": 1791234567890
+}

@@ -1,0 +1,52 @@
+//! Small things only Windows asks for.
+
+use std::path::Path;
+
+use anyhow::{Result, ensure};
+use windows_registry::CURRENT_USER;
+use windows_sys::Win32::UI::{
+    Shell::SetCurrentProcessExplicitAppUserModelID,
+    WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow, MB_ICONERROR, MB_OK, MessageBoxW},
+};
+
+/// Groups Ciel's windows and shortcuts under its own ID on the taskbar.
+pub fn set_app_id(app_id: &str) -> Result<()> {
+    let id = wide(app_id);
+    // SAFETY: `id` ends in a zero and outlives the call.
+    let done = unsafe { SetCurrentProcessExplicitAppUserModelID(id.as_ptr()) };
+    ensure!(done >= 0, "Windows refused the app ID ({done:#x})");
+    Ok(())
+}
+
+/// Lets the copy already open bring its window to the front.
+pub(crate) fn let_others_come_forward() {
+    // SAFETY: takes a plain number and touches no memory.
+    unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+}
+
+/// Makes `ciel://` links open this copy of Ciel, with the same entries 2.x writes.
+pub fn open_ciel_links(exe: &Path) -> Result<()> {
+    let key = CURRENT_USER.create(r"Software\Classes\ciel")?;
+    key.set_string("", "URL:ciel")?;
+    key.set_string("URL Protocol", "")?;
+    key.create(r"shell\open\command")?
+        .set_string("", format!("\"{}\" \"%1\"", exe.display()))?;
+    Ok(())
+}
+
+pub(crate) fn show_problem(text: &str) {
+    let (text, title) = (wide(text), wide("Ciel"));
+    // SAFETY: both texts end in a zero and outlive the call.
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONERROR,
+        )
+    };
+}
+
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain([0]).collect()
+}

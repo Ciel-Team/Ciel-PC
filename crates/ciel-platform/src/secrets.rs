@@ -1,0 +1,151 @@
+//! Secrets that only this person's Windows account can read, sealed the way 2.x seals
+//! them. Either app can therefore open what the other saved.
+//!
+//! shortcut: Windows only, macOS and Linux need theirs before phase 5 saves a secret there.
+
+use std::{path::Path, ptr};
+
+use aes_gcm::{
+    Aes256Gcm, KeyInit,
+    aead::{Aead, Generate, Key, Nonce},
+};
+use anyhow::{Context, Result, anyhow, ensure};
+use base64::{Engine, prelude::BASE64_STANDARD};
+use ciel_core::store::{JsonFile, Layout};
+use serde_json::json;
+use windows_sys::Win32::{
+    Foundation::LocalFree,
+    Security::Cryptography::{
+        CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
+    },
+};
+
+const KEY_MARK: &[u8] = b"DPAPI";
+const VALUE_MARK: &[u8] = b"v10";
+const NONCE: usize = 12;
+
+pub struct Secrets(Aes256Gcm);
+
+impl Secrets {
+    /// The key lives in the profile's `Local State`, itself sealed by Windows.
+    pub fn open(profile: &Path) -> Result<Self> {
+        let mut state = JsonFile::open(profile.join("Local State"), Layout::Compact)?;
+        let mut section = state.get("os_crypt").cloned().unwrap_or_else(|| json!({}));
+        let key = match section["encrypted_key"].as_str() {
+            Some(sealed) => {
+                let sealed = BASE64_STANDARD.decode(sealed)?;
+                let sealed = sealed.strip_prefix(KEY_MARK).context("not a Windows key")?;
+                windows(sealed, false).context("this Windows account did not make the key")?
+            }
+            None => {
+                let key = Key::<Aes256Gcm>::generate().to_vec();
+                let sealed = [KEY_MARK, &windows(&key, true)?].concat();
+                section["encrypted_key"] = json!(BASE64_STANDARD.encode(sealed));
+                state.set("os_crypt", section);
+                state.save()?;
+                key
+            }
+        };
+        let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| anyhow!("the key is damaged"))?;
+        Ok(Self(cipher))
+    }
+
+    pub fn seal(&self, text: &str) -> Result<String> {
+        let nonce = Nonce::<Aes256Gcm>::generate();
+        let sealed = self
+            .0
+            .encrypt(&nonce, text.as_bytes())
+            .map_err(|_| anyhow!("could not seal a secret"))?;
+        Ok(BASE64_STANDARD.encode([VALUE_MARK, &nonce, &sealed].concat()))
+    }
+
+    pub fn unseal(&self, sealed: &str) -> Result<String> {
+        let bytes = BASE64_STANDARD.decode(sealed)?;
+        let bytes = bytes
+            .strip_prefix(VALUE_MARK)
+            .context("not a secret of Ciel's")?;
+        let (nonce, sealed) = bytes
+            .split_at_checked(NONCE)
+            .context("a secret is cut short")?;
+        let nonce = Nonce::<Aes256Gcm>::try_from(nonce)?;
+        let text = self
+            .0
+            .decrypt(&nonce, sealed)
+            .map_err(|_| anyhow!("a secret is damaged, or was sealed with another key"))?;
+        Ok(String::from_utf8(text)?)
+    }
+}
+
+/// Asks Windows to seal or unseal bytes for the signed-in account.
+fn windows(bytes: &[u8], seal: bool) -> Result<Vec<u8>> {
+    let given = CRYPT_INTEGER_BLOB {
+        cbData: bytes.len().try_into()?,
+        pbData: bytes.as_ptr().cast_mut(),
+    };
+    let mut made = CRYPT_INTEGER_BLOB {
+        cbData: 0,
+        pbData: ptr::null_mut(),
+    };
+    let (none, flags) = (ptr::null(), CRYPTPROTECT_UI_FORBIDDEN);
+    // SAFETY: `given` borrows `bytes` for the call, which only reads it. On success Windows
+    // fills `made` with memory it allocated, which is copied and then freed exactly once.
+    unsafe {
+        let done = if seal {
+            CryptProtectData(
+                &given,
+                none,
+                none.cast(),
+                none.cast(),
+                none.cast(),
+                flags,
+                &mut made,
+            )
+        } else {
+            CryptUnprotectData(
+                &given,
+                ptr::null_mut(),
+                none.cast(),
+                none.cast(),
+                none.cast(),
+                flags,
+                &mut made,
+            )
+        };
+        ensure!(
+            done != 0,
+            "Windows refused: {}",
+            std::io::Error::last_os_error()
+        );
+        let bytes = std::slice::from_raw_parts(made.pbData, made.cbData as usize).to_vec();
+        LocalFree(made.pbData.cast());
+        Ok(bytes)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{env, fs, path::PathBuf};
+
+    use super::*;
+
+    fn folder(name: &str) -> PathBuf {
+        let folder = env::temp_dir().join(format!("ciel-{name}-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    #[test]
+    fn secrets_survive_a_restart_and_nothing_else_opens_them() {
+        let (mine, other) = (folder("mine"), folder("other"));
+        let sealed = Secrets::open(&mine).unwrap().seal("secret 🎧").unwrap();
+        let reopened = Secrets::open(&mine).unwrap();
+        assert_eq!(reopened.unseal(&sealed).unwrap(), "secret 🎧");
+        assert_ne!(reopened.seal("secret 🎧").unwrap(), sealed);
+        assert!(Secrets::open(&other).unwrap().unseal(&sealed).is_err());
+        for bad in ["", "djEw", "bm90IG91cnM=", "!"] {
+            assert!(reopened.unseal(bad).is_err(), "{bad}");
+        }
+        fs::remove_dir_all(mine).unwrap();
+        fs::remove_dir_all(other).unwrap();
+    }
+}

@@ -1,11 +1,20 @@
 [workspace]
 resolver = "3"
-members = ["trials/look", "trials/sign-in", "trials/sound"]
+members = ["crates/*", "trials/look", "trials/sign-in", "trials/sound", "xtask"]
+default-members = ["crates/*", "xtask"]
 
 [workspace.package]
+version = "3.0.0-dev"
 edition = "2024"
 license = "GPL-3.0-only"
 publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+serde_json = { version = "1.0.157", features = ["arbitrary_precision", "preserve_order"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
 
 # Decoding runs on these even while developing, and is far too slow unoptimised.
 [profile.dev.package."*"]

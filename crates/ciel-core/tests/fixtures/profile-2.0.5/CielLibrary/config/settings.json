@@ -1,0 +1,29 @@
+{
+  "theme": "dark",
+  "volume": 0.8500000000000001,
+  "crossfadeSec": 6,
+  "tiny": 1e-7,
+  "huge": 1e+21,
+  "savedAt": 1791234567890.25,
+  "equalizer": {
+    "bands": [
+      0,
+      -1.5,
+      3,
+      0.1
+    ],
+    "preset": null
+  },
+  "language": "العربية",
+  "emoji": "🎧 “Blue Hour”   \u0007 </x> \\ /",
+  "empty": {},
+  "none": [],
+  "a-setting-from-the-future": {
+    "nested": [
+      1,
+      {
+        "deep": true
+      }
+    ]
+  }
+}

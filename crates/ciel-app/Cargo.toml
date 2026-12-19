@@ -1,0 +1,35 @@
+[package]
+name = "ciel-app"
+description = "Shows things: Ciel's screens and the code joining them up"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "ciel"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+ciel-core = { path = "../ciel-core" }
+ciel-platform = { path = "../ciel-platform" }
+slint = { version = "1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-skia",
+    "accessibility",
+    "image-default-formats",
+    "unstable-winit-030",
+] }
+
+[build-dependencies]
+slint-build = "1.19.1"
+
+[target.'cfg(windows)'.build-dependencies]
+image = { version = "0.25", default-features = false, features = ["ico", "png"] }
+winresource = "0.1.34"

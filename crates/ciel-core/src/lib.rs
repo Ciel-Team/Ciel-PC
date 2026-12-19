@@ -1,0 +1,5 @@
+//! What Ciel knows, without any screen, sound or operating system in it.
+
+pub mod identity;
+pub mod links;
+pub mod store;
