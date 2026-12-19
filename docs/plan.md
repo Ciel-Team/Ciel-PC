@@ -17,9 +17,10 @@ Based on `diimhaze/Ciel-Desktop` at commit `dfdb167` (version 2.0.5, build 6), r
 3. Work goes in 10 phases. Each ends with something you can open and check yourself.
 4. Users move over through the normal in-app update. Their old data is copied, never deleted.
 
-**Two honest limits:**
+**Three honest limits:**
 
 - **It will not be 100% free of web technology.** Google, Spotify and Discord sign-in are web pages. The new app borrows the one built into the computer, opens it only when needed, then closes it. Everything you normally see is Slint.
+- **Some songs will not play.** Age-restricted songs and Premium sound quality need a way past YouTube's protection, which this app does not include. Ciel shows such a song as unavailable, with a button to open it in YouTube Music. [The trial](trials.md) explains why.
 - **"Same look" means side-by-side matched, not pixel-identical.** Slint draws text slightly differently from Chrome. Sizes, colours, spacing, wording and animation timing will match.
 
 ## 2. What must stay exactly the same
@@ -46,7 +47,7 @@ This is the contract. Each line gets an automatic check.
 
 | Connector | What stays the same |
 |---|---|
-| YouTube Music | Same addresses, request headers, account and channel picker, and order of players tried (signed out: VISIONOS, YTMUSIC, WEB, MWEB; signed in: YTMUSIC, WEB, VISIONOS) |
+| YouTube Music | Same addresses, request headers, account and channel picker, and playback history. **Different:** songs always come from the signed-out VISIONOS player. Today's other players (YTMUSIC, WEB, MWEB) need the anti-bot token |
 | Spotify | Same sign-in, library, playlists, search and Canvas clips |
 | Discord | Application ID `1582195030787887228`, same activity card and buttons |
 | Ciel Connect (phone) | Service `_ciel._tcp`, port `47231`, path `/connect`, version 1, identical encryption |
@@ -159,9 +160,8 @@ Small throwaway trials. **Nothing else starts until these are answered.** The an
 ### Phase 2: YouTube Music and the player core
 
 - Catalogue: home, explore, search, album, artist, playlist, radio and library.
-- First, signed-in playback. Phase 0 could not test it, and age-restricted songs need it.
 - Accounts: sign-in, channel switching, likes and history reporting.
-- Streams: finding, retries, fallback, age-restricted songs and the Premium option.
+- Streams: finding, retries, and a clear message with an "open in YouTube Music" button for songs that cannot play.
 - Queue: shuffle, repeat, autoplay, crossfade and resume where you left off.
 
 **Done when:** a plain test window plays, seeks and skips through a real queue. All saved sample replies in `fixtures/innertube` read the same as in the web code.
@@ -246,7 +246,7 @@ Small throwaway trials. **Nothing else starts until these are answered.** The an
 | Risk | Plan |
 |---|---|
 | Google refuses sign-in inside the app | It works on Windows, tested in Phase 0. macOS and Linux still need the same test |
-| YouTube refuses some visitors | Seen in Phase 0: some signed-out visitors only get the start of every song. Ciel says so plainly and offers sign-in. It does not dodge the check, so some songs may play in today's app and not here |
+| YouTube refuses some visitors | Seen in Phase 0: some signed-out visitors only get the start of every song. Signing in does not help. Ciel says so plainly and offers to open the song in YouTube Music. It does not dodge the check |
 | YouTube changes its system mid-project | Keep all YouTube rules in one folder, and copy over fixes made to the web app |
 | The web app gains features meanwhile | Hold new desktop features from phase 4, or list each one to add before 3.0 |
 | AutoMix sounds different | Use the models and analyser Android already uses, and compare with recordings. If needed, ship 3.0 beta without it, but not 3.0 itself |

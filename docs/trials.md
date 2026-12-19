@@ -4,7 +4,7 @@ Run on 2026-12-19, on one Windows 11 PC with a fast graphics card (GeForce RTX 4
 
 | Trial | Result |
 |---|---|
-| YouTube sound | **Works, with a limit.** 17 of 20 songs, but YouTube refuses some visitors |
+| YouTube sound | **Works signed out, not signed in.** 17 of 20 songs, and YouTube refuses some visitors |
 | Sign-in windows | **Works on Windows.** Google, Spotify and Discord all sign in and are remembered |
 | The look | **Works.** Both screens drawn, moving smoothly except for two brief hitches |
 | Updating | **Works with a stand-in.** Not yet tried from the real 2.0.5 |
@@ -16,11 +16,13 @@ Run on 2026-12-19, on one Windows 11 PC with a fast graphics card (GeForce RTX 4
 
 The Debug page's 20 songs, signed out. Each is fetched and decoded to the end, jumped to 60%, and started again.
 
-- 17 of 20 pass. The other three are age-restricted and need a signed-in account.
+- 17 of 20 pass. The other three are age-restricted.
 - First sound after 80 to 160 ms. A jump takes 15 to 301 ms.
 - It is all Rust. Neither FFmpeg nor a JavaScript engine was needed.
 - **The limit:** YouTube decides per anonymous visitor. For some, every song stops after its first part, and a whole run then scores 0 of 20. In one test that was about 2 visitors in 10.
-- **Not tested:** signed-in playback, and whether today's app meets the same limit. The speakers were only tried muted.
+- **Signed in, 0 of 20 play.** The player that gives open links rejects any request carrying an account. The web player accepts the account, even for an age-restricted song, but all its links are scrambled, and today's app sends it an anti-bot token.
+- Unscrambling links and making that token both undo YouTube's protection, so neither was built. The code for this test was removed again. Songs therefore play signed out, even when the listener is signed in.
+- **Not tested:** whether today's app meets the same visitor limit. The speakers were only tried muted.
 
 ## Sign-in windows
 
@@ -67,7 +69,7 @@ Two installers are made with the tool and settings Ciel uses today. The old one 
 
 The plan had a trial for getting past this check. It was dropped, because it means defeating a protection that YouTube put there on purpose. Switching to a new anonymous visitor to avoid the limit above is out for the same reason.
 
-What that means: some songs that play in today's app may not play here. Signing in may help, and that still has to be tested.
+What that means: age-restricted songs and the Premium sound quality of today's app will not work here, and other songs fail when YouTube refuses the visitor. Signing in does not help.
 
 ## Size and memory
 
@@ -81,5 +83,5 @@ The trial holds two screens and no features, so the finished app will be larger.
 
 ## Before phase 1
 
-1. Try playback while signed in, including an age-restricted song.
+1. Decide whether the app is worth building without age-restricted songs and Premium sound.
 2. Update the real 2.0.5 on a spare or virtual computer.
