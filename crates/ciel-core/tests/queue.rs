@@ -207,3 +207,18 @@ fn reads_and_writes_the_place_2x_saved() {
     assert_eq!(after.recent_video_ids[0], before.track.video_id);
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn shuffle_button_turns_shuffle_on_and_keeps_every_song() {
+    let mut queue = Queue::new(false, Repeat::Off, true);
+    assert_eq!(queue.shuffle_list(tracks("a b c d"), &album()), Move::Load);
+    assert!(queue.is_shuffled());
+    let mut ids: Vec<&str> = queue
+        .entries()
+        .iter()
+        .map(|e| e.track.video_id.as_str())
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["a", "b", "c", "d"]);
+    assert_eq!(queue.at(), 0);
+}

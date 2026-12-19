@@ -18,11 +18,12 @@ use ciel_core::{
 };
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
-use super::{Screen, card, list, song, track};
+use super::{Screen, card, list, lists::Lists, song, track};
 use crate::{App, Music, Pages as View, Shelf as ShelfRow};
 
 struct Pages {
     screen: Screen,
+    lists: Lists,
     /// The pages before this one.
     before: RefCell<Vec<String>>,
     feed: Arc<Mutex<Option<Feed>>>,
@@ -34,6 +35,7 @@ struct Pages {
 pub fn join(app: &App, screen: &Screen) {
     let pages = Rc::new(Pages {
         screen: screen.clone(),
+        lists: Lists::join(app, screen),
         before: RefCell::default(),
         feed: Arc::default(),
         found: Arc::default(),
@@ -65,6 +67,7 @@ impl Pages {
             self.before.borrow_mut().push(current.into());
             view.set_page(page.into());
             view.set_can_go_back(true);
+            self.lists.show(page);
         }
     }
 
@@ -72,8 +75,10 @@ impl Pages {
         let app = self.screen.window.unwrap();
         let view = app.global::<View>();
         let mut before = self.before.borrow_mut();
-        view.set_page(before.pop().unwrap_or("/".into()).into());
+        let page = before.pop().unwrap_or("/".into());
         view.set_can_go_back(!before.is_empty());
+        view.set_page(page.as_str().into());
+        self.lists.show(&page);
     }
 
     /// From the start, or the part after what is there.
@@ -169,7 +174,7 @@ fn show_shelves(view: &View<'_>, shelves: &[Shelf], again: bool) {
     }
 }
 
-fn shelf(shelf: &Shelf) -> ShelfRow {
+pub(super) fn shelf(shelf: &Shelf) -> ShelfRow {
     let layout = match shelf.layout {
         Layout::Tracks => "tracks",
         Layout::Square => "square",

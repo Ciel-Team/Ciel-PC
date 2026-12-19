@@ -57,6 +57,11 @@ export global Colors {
     out property <color> card-edge: root.clear(#00000026, #ffffff1a, #000000c2, #ffffffb3);
     out property <color> group: root.page.with-alpha(0.82);
     out property <color> art-edge: root.pick(#0000001a, #ffffff40);
+    // The glow under an album's cover, and the strip "More by" shelves sit on.
+    out property <color> radiosity: root.pick(#0000001a, #0000004d);
+    out property <color> shelf: root.pick(#0000000d, #ffffff0d);
+    out property <color> pill: root.pick(#000, #fff);
+    out property <color> on-pill: root.pick(#fff, #000);
 
     // Frosted glass. High contrast makes it solid.
     out property <color> glass: Look.contrast ? root.pick(#f2f2f2, #0e0e0e) : root.tinted(#f5f5f78c, #26262899, #121b3099, #0e0e0e99);
@@ -126,12 +131,15 @@ export global Fonts {
 
     // Windows draws today's medium text as semibold; Slint would pick regular.
     out property <TextStyle> header: { size: 32px, line: 37px, weight: 700, tracking: -0.035 };
+    out property <TextStyle> large-title: { size: 26px, line: 32px, weight: 400 };
+    out property <TextStyle> large-title-bold: { size: 26px, line: 32px, weight: 700 };
     out property <TextStyle> title-2: { size: 17px, line: 22px, weight: 400 };
     out property <TextStyle> title-2-bold: { size: 17px, line: 22px, weight: 700 };
     out property <TextStyle> title-3: { size: 15px, line: 20px, weight: 400 };
     out property <TextStyle> title-3-bold: { size: 15px, line: 20px, weight: 600 };
     out property <TextStyle> body: { size: 13px, line: 16px, weight: 400 };
     out property <TextStyle> body-bold: { size: 13px, line: 16px, weight: 600 };
+    out property <TextStyle> body-tall: { size: 13px, line: 18px, weight: 400 };
     out property <TextStyle> card-title: { size: 14px, line: 19px, weight: 600, tracking: -0.012 };
     out property <TextStyle> nav: { size: 14px, line: 20px, weight: 600 };
     out property <TextStyle> account: { size: 14px, line: 20px, weight: 400 };

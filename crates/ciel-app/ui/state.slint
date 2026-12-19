@@ -126,6 +126,40 @@ export global Pages {
     }
 }
 
+// A name that may lead to its page.
+export struct Named {
+    name: string,
+    page: string,
+}
+
+// The album open now. Playlists join it next.
+export struct ListInfo {
+    title: string,
+    artists: [Named],
+    // "Album • 1997 · 12 songs • 53 minutes".
+    line: string,
+    description: string,
+    art: string,
+    explicit: bool,
+    // Under the songs, one line each.
+    footer: [string],
+    // Whether Add to Library shows, and whether it is in there.
+    can-save: bool,
+    saved: bool,
+}
+
+export global Lists {
+    in property <ListInfo> info;
+    in property <[Item]> songs;
+    in property <[Shelf]> more;
+    in property <bool> loading;
+    in property <string> problem;
+    callback play(int);
+    callback shuffle;
+    callback save;
+    callback retry;
+}
+
 export struct MenuRow {
     id: string,
     text: string,

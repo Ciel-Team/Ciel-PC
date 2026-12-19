@@ -1,6 +1,6 @@
 import { Colors, Fonts, Look, Motion, Sizes } from "tokens.slint";
 import { Icons } from "icons.slint";
-import { Account, Menus, Music, Pages, Pictures, Toast } from "state.slint";
+import { Account, Lists, Menus, Music, Pages, Pictures, Toast } from "state.slint";
 import { Button } from "pieces/buttons.slint";
 import { Dialog, PageMessage, ToastView } from "pieces/messages.slint";
 import { Piece } from "pieces/tokens.slint";
@@ -12,13 +12,14 @@ import { Sidebar } from "frame/sidebar.slint";
 import { Frame } from "frame/tokens.slint";
 import { WelcomeScreen } from "frame/welcome.slint";
 import { WindowControls } from "frame/window-controls.slint";
+import { Album } from "pages/album.slint";
 import { Appearance } from "pages/appearance.slint";
 import { Home } from "pages/home.slint";
 import { PageBody, PageTitle } from "pages/page.slint";
 import { Search } from "pages/search.slint";
 import { SignIn } from "sign-in.slint";
 
-export { Account, Icons, Look, Menus, Music, Pages, Pictures, SignIn, Toast }
+export { Account, Icons, Lists, Look, Menus, Music, Pages, Pictures, SignIn, Toast }
 
 component SupportDialog inherits Dialog {
     title: "Support Ciel";
@@ -43,7 +44,8 @@ component SupportDialog inherits Dialog {
 }
 
 export component App inherits Window {
-    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance";
+    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || root.album;
+    property <bool> album: Pages.page.starts-with("/album/");
     property <bool> busy: !Look.welcomed || Pages.dialog != "";
     property <float> asking: Pages.dialog != "" ? 1 : 0;
     // Go up to ask the open page for something.
@@ -156,6 +158,8 @@ export component App inherits Window {
                 }
 
                 if Pages.page == "/settings/appearance": Appearance { }
+
+                if root.album: Album { }
 
                 if !root.known-page: PageBody {
                     PageTitle {

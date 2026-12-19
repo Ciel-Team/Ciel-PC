@@ -34,10 +34,13 @@ export component Artwork inherits Rectangle {
 
 // Three bars that move while the song does.
 export component PlayingBars inherits Rectangle {
+    // Off where the bars sit on the page rather than on a cover.
+    in property <bool> plate: true;
+
     width: Piece.bars;
     height: Piece.bars;
     border-radius: Piece.row-radius;
-    background: Colors.playing-plate;
+    background: root.plate ? Colors.playing-plate : transparent;
 
     HorizontalLayout {
         width: self.preferred-width;
@@ -52,7 +55,7 @@ export component PlayingBars inherits Rectangle {
                 y: parent.height - self.height;
                 height: parent.height * (low + (1 - low) * parent.swing);
                 border-radius: self.width / 2;
-                background: Colors.on-color;
+                background: root.plate ? Colors.on-color : Colors.primary;
             }
         }
     }

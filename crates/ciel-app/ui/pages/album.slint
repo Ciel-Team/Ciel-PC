@@ -1,0 +1,267 @@
+// An album: its cover and buttons, its songs, the footer, then more by the artist.
+
+import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Lists, Pages } from "../state.slint";
+import { Label, Paragraph, Pressable, SongTitle } from "../pieces/basics.slint";
+import { BackButton, IconButton } from "../pieces/buttons.slint";
+import { Artwork, Skeleton } from "../pieces/art.slint";
+import { AlbumSongs } from "../pieces/album-songs.slint";
+import { PageMessage } from "../pieces/messages.slint";
+import { ShelfView } from "../pieces/shelf.slint";
+import { SongListSkeleton } from "../pieces/song-list.slint";
+import { PageBody } from "page.slint";
+import { Page } from "tokens.slint";
+
+// Shuffle and Add to Library.
+component RoundButton inherits IconButton {
+    width: Page.header-button;
+    height: Page.header-button;
+    icon-size: Page.header-icon;
+    tint: Colors.primary;
+    fill: Colors.quinary;
+    hover-fill: Colors.quaternary;
+
+    Rectangle {
+        border-radius: root.radius;
+        border-width: Sizes.hairline;
+        border-color: Colors.quaternary;
+    }
+}
+
+component PlayPill inherits Pressable {
+    width: Page.pill-width;
+    height: Page.header-button;
+    radius: self.height / 2;
+    label: "Play";
+    opacity: !root.enabled ? 0.4 : root.hovered ? 0.9 : 1;
+
+    Rectangle {
+        border-radius: root.radius;
+        background: Colors.pill;
+    }
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: Page.pill-icon-gap;
+        Image {
+            y: (parent.height - self.height) / 2;
+            width: Page.header-icon;
+            height: Page.header-icon;
+            source: Icons.play;
+            colorize: Colors.on-pill;
+        }
+
+        Label {
+            height: root.height;
+            text: "Play";
+            style: Fonts.title-3-bold;
+            color: Colors.on-pill;
+        }
+    }
+}
+
+// The artists, each leading to their page when YouTube links them.
+component ArtistLinks inherits HorizontalLayout {
+    for artist[i] in Lists.info.artists: HorizontalLayout {
+        if i > 0: Label {
+            text: ", ";
+            style: Fonts.large-title;
+        }
+
+        Pressable {
+            width: name.preferred-width;
+            height: name.height;
+            label: artist.name;
+            enabled: artist.page != "";
+            clicked => { Pages.open(artist.page); }
+
+            name := Label {
+                text: artist.name;
+                style: Fonts.large-title;
+            }
+        }
+    }
+
+    Rectangle { horizontal-stretch: 1; }
+}
+
+component Header inherits Rectangle {
+    property <length> cover: Sizes.window-now < Page.small-cover-window ? Page.cover-small : Page.cover;
+    property <length> side: Sizes.margin + root.cover + Page.header-gap;
+    property <bool> expanded;
+
+    height: Page.header-top + root.cover + Page.header-bottom;
+
+    Rectangle {
+        x: Sizes.margin;
+        y: Page.header-top;
+        width: root.cover;
+        height: root.cover;
+        border-radius: Page.cover-radius;
+        background: Colors.placeholder;
+        drop-shadow-blur: Page.cover-shadow;
+        drop-shadow-offset-y: Page.cover-shadow-drop;
+        drop-shadow-color: Colors.radiosity;
+
+        Artwork {
+            border-radius: Page.cover-radius;
+            source: Lists.info.art;
+        }
+    }
+
+    VerticalLayout {
+        x: root.side;
+        y: Page.header-top + Page.heads-top;
+        width: root.width - self.x - Sizes.margin;
+        height: self.preferred-height;
+
+        SongTitle {
+            text: Lists.info.title;
+            explicit: Lists.info.explicit;
+            style: Fonts.large-title-bold;
+        }
+
+        ArtistLinks { }
+
+        Rectangle { height: Page.heads-line-gap; }
+
+        Label {
+            text: Lists.info.line;
+            style: Fonts.callout-medium;
+            color: Colors.secondary;
+        }
+    }
+
+    VerticalLayout {
+        x: root.side;
+        y: Page.header-top + root.cover - self.height;
+        width: root.width - self.x - Sizes.margin;
+        height: self.preferred-height;
+        spacing: Page.about-gap;
+
+        if Lists.info.description != "": HorizontalLayout {
+            alignment: start;
+            Paragraph {
+                width: min(self.preferred-width, Page.about-width);
+                height: min(self.preferred-height, root.expanded ? Page.cover : Page.about-lines * Fonts.body-tall.line);
+                text: Lists.info.description;
+                style: Fonts.body-tall;
+                overflow: elide;
+            }
+
+            if !root.expanded && Lists.info.description.character-count > 180: Pressable {
+                width: more.preferred-width;
+                height: Fonts.body-tall.line * Page.about-lines;
+                label: "More";
+                clicked => { root.expanded = true; }
+                more := Label {
+                    y: parent.height - self.height;
+                    text: " MORE";
+                    style: Fonts.subhead;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: Page.actions-gap;
+
+            RoundButton {
+                label: "Shuffle";
+                icon: Icons.shuffle;
+                enabled: Lists.songs.length > 0;
+                clicked => { Lists.shuffle(); }
+            }
+
+            PlayPill {
+                enabled: Lists.songs.length > 0;
+                clicked => { Lists.play(0); }
+            }
+
+            if Lists.info.can-save: RoundButton {
+                label: Lists.info.saved ? "Remove from Library" : "Add to Library";
+                icon: Lists.info.saved ? Icons.check : Icons.plus;
+                clicked => { Lists.save(); }
+            }
+        }
+    }
+}
+
+component HeaderSkeleton inherits Rectangle {
+    height: Page.header-top + Page.cover + Page.header-bottom;
+
+    Skeleton {
+        x: Sizes.margin;
+        y: Page.header-top;
+        width: Page.cover;
+        height: Page.cover;
+        border-radius: Page.cover-radius;
+    }
+
+    Skeleton {
+        x: Sizes.margin + Page.cover + Page.header-gap;
+        y: Page.header-top + Page.heads-top;
+        width: Page.pill-width * 1.4;
+        height: Fonts.large-title.size;
+    }
+}
+
+export component Album inherits PageBody {
+    HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-top: Page.header-top;
+        alignment: start;
+        BackButton {
+            clicked => { Pages.back(); }
+        }
+    }
+
+    if Lists.loading: HeaderSkeleton { }
+
+    if Lists.loading: HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-right: Sizes.margin;
+        SongListSkeleton { rows: 8; }
+    }
+
+    if Lists.problem != "": PageMessage {
+        title: "Couldn’t load this page";
+        text: Lists.problem;
+        button: "Try Again";
+        pressed => { Lists.retry(); }
+    }
+
+    if !Lists.loading && Lists.problem == "": Header { }
+
+    if !Lists.loading && Lists.problem == "": HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-right: Sizes.margin;
+        AlbumSongs {
+            songs: Lists.songs;
+            picked(at) => { Lists.play(at); }
+        }
+    }
+
+    if !Lists.loading && Lists.problem == "": VerticalLayout {
+        padding-left: Sizes.margin + Page.footer-inset;
+        padding-top: Page.footer-top;
+        padding-bottom: Page.footer-bottom;
+        for line in Lists.info.footer: Label {
+            text: line;
+            style: Fonts.body-tall;
+            color: Colors.secondary;
+        }
+    }
+
+    if !Lists.loading && Lists.more.length > 0: Rectangle {
+        background: Colors.shelf;
+        VerticalLayout {
+            padding-bottom: Page.more-bottom;
+            for shelf in Lists.more: ShelfView {
+                shelf: shelf;
+                near: true;
+            }
+        }
+    }
+}

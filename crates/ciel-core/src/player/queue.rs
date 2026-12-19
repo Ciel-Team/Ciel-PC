@@ -119,6 +119,13 @@ impl Queue {
         Move::Load
     }
 
+    /// A header's Shuffle button: shuffle on, starting from a song picked at random.
+    pub fn shuffle_list(&mut self, tracks: Vec<Track>, source: &Source) -> Move {
+        self.shuffle = true;
+        let at = fastrand::usize(..tracks.len().max(1));
+        self.play_list(tracks, at, source)
+    }
+
     /// Plays one song on its own.
     pub fn play_one(&mut self, track: Track, source: &Source) -> Move {
         self.leave_radio();
