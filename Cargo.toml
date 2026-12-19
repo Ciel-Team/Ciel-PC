@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+members = ["trials/*"]
+
+[workspace.package]
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+# Decoding runs on these even while developing, and is far too slow unoptimised.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+strip = true
