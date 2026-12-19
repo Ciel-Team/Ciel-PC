@@ -1,0 +1,205 @@
+// An artist: their picture with name and Play, the newest release beside the top
+// songs, their shelves, then what they are about.
+
+import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Artist, Pages } from "../state.slint";
+import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
+import { BackButton } from "../pieces/buttons.slint";
+import { Artwork, Skeleton } from "../pieces/art.slint";
+import { PageMessage } from "../pieces/messages.slint";
+import { ShelfSkeleton, ShelfView } from "../pieces/shelf.slint";
+import { Piece } from "../pieces/tokens.slint";
+import { PageBody } from "page.slint";
+import { Page } from "tokens.slint";
+
+component Hero inherits Rectangle {
+    in property <length> room;
+
+    height: clamp(root.width * Page.hero-shape, Page.hero-least, min(Page.hero-most, root.room * Page.hero-share));
+    clip: true;
+
+    if Artist.picture != "": Artwork {
+        border-radius: 0;
+        background: transparent;
+        source: Artist.picture;
+    }
+
+    // The picture fades into the page at its foot and its left edge.
+    Rectangle {
+        background: @linear-gradient(180deg, transparent 45%, Colors.page.with-alpha(0.7) 80%, Colors.page 100%);
+    }
+
+    Rectangle {
+        background: @linear-gradient(90deg, Colors.page 0%, Colors.page.with-alpha(0.48) 8%, transparent 18%);
+    }
+
+    VerticalLayout {
+        y: root.height - self.height - Page.hero-bottom;
+        height: self.preferred-height;
+        alignment: end;
+        spacing: Page.hero-gap;
+
+        Text {
+            horizontal-alignment: center;
+            text: Artist.name;
+            color: Colors.primary;
+            font-size: clamp(Sizes.window-now * Page.name-share, Page.name-least, Page.name-most);
+            font-weight: Fonts.header.weight;
+            letter-spacing: self.font-size * Fonts.header.tracking;
+            overflow: elide;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            padding-top: Page.big-play-top;
+            Pressable {
+                width: Page.big-play;
+                height: Page.big-play;
+                radius: self.width / 2;
+                label: "Play " + Artist.name;
+                enabled: Artist.top-songs.length > 0;
+                opacity: self.enabled ? 1 : 0.4;
+                clicked => { Artist.play(0); }
+
+                Rectangle {
+                    border-radius: parent.radius;
+                    background: Colors.key-fill;
+                }
+
+                Image {
+                    width: Page.big-play-icon;
+                    height: Page.big-play-icon;
+                    source: Icons.play;
+                    colorize: Colors.on-color;
+                }
+            }
+        }
+    }
+}
+
+// The newest album or single: its cover, then what it is beside it.
+component Latest inherits VerticalLayout {
+    spacing: Page.section-head - Fonts.title-2.line;
+
+    Label {
+        text: "Latest Release";
+        style: Fonts.title-2-bold;
+    }
+
+    Pressable {
+        width: Page.latest-art + Page.latest-gap + Page.latest-text;
+        height: Page.latest-art;
+        radius: Page.cover-radius;
+        label: Artist.latest.title;
+        clicked => { Pages.pick(Artist.latest); }
+
+        Artwork {
+            x: 0px;
+            width: Page.latest-art;
+            border-radius: Page.cover-radius;
+            source: Artist.latest.art;
+        }
+
+        VerticalLayout {
+            x: Page.latest-art + Page.latest-gap;
+            width: Page.latest-text;
+            alignment: center;
+            Label {
+                text: Artist.latest.detail;
+                style: Fonts.callout;
+                color: Colors.secondary;
+            }
+
+            Paragraph {
+                text: Artist.latest.title;
+                style: Fonts.body-bold;
+                color: Colors.primary;
+            }
+        }
+    }
+}
+
+export component ArtistPage inherits PageBody {
+    // Today tints the whole page, so the moving background stays out of it.
+    background: Colors.page;
+
+    if Artist.loading: Skeleton {
+        height: Page.hero-least;
+        border-radius: 0;
+    }
+
+    if Artist.loading: ShelfSkeleton { layout: "tracks"; }
+
+    if Artist.problem != "": VerticalLayout {
+        HorizontalLayout {
+            padding-left: Sizes.margin;
+            padding-top: Page.header-top;
+            alignment: start;
+            BackButton {
+                clicked => { Pages.back(); }
+            }
+        }
+
+        PageMessage {
+            title: "Couldn’t load this page";
+            text: Artist.problem;
+            button: "Try Again";
+            pressed => { Artist.retry(); }
+        }
+    }
+
+    if !Artist.loading && Artist.problem == "": Hero {
+        room: root.height;
+
+        BackButton {
+            x: Sizes.margin;
+            y: Page.hero-back;
+            clicked => { Pages.back(); }
+        }
+    }
+
+    if !Artist.loading && Artist.problem == "" && (Artist.latest.id != "" || Artist.top-songs.length > 0): HorizontalLayout {
+        padding-top: Page.section-top - Piece.shelf-top;
+
+        if Artist.latest.id != "": HorizontalLayout {
+            padding-left: Sizes.margin;
+            padding-top: Piece.shelf-top;
+            padding-right: Page.latest-beside - Sizes.margin;
+            Latest { }
+        }
+
+        if Artist.top-songs.length > 0: ShelfView {
+            shelf: { title: "Top Songs", layout: "tracks", items: Artist.top-songs, link: Artist.top-link };
+            near: true;
+            as-list: true;
+            picked(at) => { Artist.play(at); }
+        }
+    }
+
+    if !Artist.loading && Artist.problem == "": VerticalLayout {
+        for shelf in Artist.shelves: ShelfView {
+            shelf: shelf;
+            near: true;
+        }
+    }
+
+    if !Artist.loading && Artist.about != "": VerticalLayout {
+        padding-left: Sizes.margin;
+        padding-right: Sizes.margin;
+        padding-top: Page.section-top + Page.about-top;
+        padding-bottom: Page.footer-bottom;
+        spacing: Page.about-text-gap;
+
+        Label {
+            text: "About " + Artist.name;
+            style: Fonts.title-2-bold;
+        }
+
+        Paragraph {
+            max-width: Page.about-most;
+            text: Artist.about;
+            style: Fonts.body-tall;
+        }
+    }
+}

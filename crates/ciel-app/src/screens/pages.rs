@@ -18,12 +18,13 @@ use ciel_core::{
 };
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
-use super::{Screen, card, list, lists::Lists, song, track};
+use super::{Screen, artist::Artists, card, list, lists::Lists, song, track};
 use crate::{App, Music, Pages as View, Shelf as ShelfRow};
 
 struct Pages {
     screen: Screen,
     lists: Lists,
+    artists: Artists,
     /// The pages before this one.
     before: RefCell<Vec<String>>,
     feed: Arc<Mutex<Option<Feed>>>,
@@ -36,6 +37,7 @@ pub fn join(app: &App, screen: &Screen) {
     let pages = Rc::new(Pages {
         screen: screen.clone(),
         lists: Lists::join(app, screen),
+        artists: Artists::join(app, screen),
         before: RefCell::default(),
         feed: Arc::default(),
         found: Arc::default(),
@@ -67,7 +69,7 @@ impl Pages {
             self.before.borrow_mut().push(current.into());
             view.set_page(page.into());
             view.set_can_go_back(true);
-            self.lists.show(page);
+            self.arrive(page);
         }
     }
 
@@ -78,7 +80,13 @@ impl Pages {
         let page = before.pop().unwrap_or("/".into());
         view.set_can_go_back(!before.is_empty());
         view.set_page(page.as_str().into());
-        self.lists.show(&page);
+        self.arrive(&page);
+    }
+
+    /// Each kind of page loads itself when its address comes up.
+    fn arrive(&self, page: &str) {
+        self.lists.show(page);
+        self.artists.show(page);
     }
 
     /// From the start, or the part after what is there.
@@ -191,7 +199,7 @@ pub(super) fn shelf(shelf: &Shelf) -> ShelfRow {
 }
 
 /// The address today's app gives a "See All".
-fn page(link: &Link) -> String {
+pub(super) fn page(link: &Link) -> String {
     let id = &link.browse_id;
     let kind = match id {
         _ if id.starts_with("VL") => "playlist",

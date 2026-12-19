@@ -1,6 +1,7 @@
 //! Joins the window to the player and to YouTube Music.
 
 mod account;
+mod artist;
 mod lists;
 mod music;
 mod pages;

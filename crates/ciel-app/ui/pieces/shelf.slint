@@ -45,6 +45,9 @@ component ArrowButton inherits IconButton {
 
 export component ShelfView inherits Rectangle {
     in property <Shelf> shelf;
+    // Its songs play as one list, from the one picked, rather than each alone.
+    in property <bool> as-list;
+    callback picked(int);
     // Close enough to the screen for its cards to be built.
     in property <bool> near;
     property <length> card: Grid.card(root.shelf.layout, root.width - 2 * Sizes.margin);
@@ -105,7 +108,11 @@ export component ShelfView inherits Rectangle {
                 width: root.card;
                 height: root.card-height;
 
-                if self.near && root.shelf.layout == "tracks": SongRow { item: item; near: true; }
+                if self.near && root.shelf.layout == "tracks": SongRow {
+                    item: item;
+                    near: true;
+                    clicked => { if root.as-list { root.picked(i); } else { Pages.pick(item); } }
+                }
 
                 if self.near && (root.shelf.layout == "square" || root.shelf.layout == "video"): PictureCard {
                     item: item;

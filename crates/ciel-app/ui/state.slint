@@ -167,6 +167,23 @@ export global Lists {
     callback load-more;
 }
 
+// The artist open now.
+export global Artist {
+    in property <string> name;
+    in property <string> picture;
+    in property <string> about;
+    in property <[Item]> top-songs;
+    // Where "Top Songs" leads, if anywhere.
+    in property <string> top-link;
+    // The newest album or single, if there is one.
+    in property <Item> latest;
+    in property <[Shelf]> shelves;
+    in property <bool> loading;
+    in property <string> problem;
+    callback play(int);
+    callback retry;
+}
+
 export struct MenuRow {
     id: string,
     text: string,
