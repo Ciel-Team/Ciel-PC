@@ -1,0 +1,315 @@
+//! Ciel's moods, as today: which seven to suggest now, and the playlists one plays from.
+
+use std::collections::HashSet;
+
+use anyhow::{Result, ensure};
+
+use crate::{
+    model::{Item, Kind, Layout, Link, Shelf, Track},
+    youtube::YouTube,
+};
+
+pub struct Mood {
+    pub id: &'static str,
+    pub title: &'static str,
+    /// The YouTube Music mood page its songs come from.
+    pub params: &'static str,
+    /// Words in a shelf's title that suit it best.
+    pub words: &'static [&'static str],
+    pub background: u32,
+    pub stroke: u32,
+}
+
+macro_rules! moods {
+    ($($id:literal $title:literal $params:literal [$($word:literal),*] $background:literal $stroke:literal;)*) => {
+        pub const MOODS: &[Mood] = &[$(Mood {
+            id: $id, title: $title, params: $params, words: &[$($word),*], background: $background, stroke: $stroke,
+        }),*];
+    };
+}
+
+// From today's liveMoods.ts, which took them from Ciel's Android mood shelf.
+moods! {
+    "ENERGY" "Energy" "ggMPOg1uX2lRZUZiMnNrQnJW" [] 0x1EBD38 0xE2F6A2;
+    "RELAX" "Relax" "ggMPOg1uX1JOQWZFeDByc2Jm" ["unwind", "peaceful", "relaxing", "laidback"] 0x31AFF3 0xB4E9FF;
+    "FEELING_BLUE" "Blue" "ggMPOg1uX0JLQ0gySWZKZVY1" ["sad", "melanchol", "lonely"] 0x253AB2 0x6CC4FF;
+    "FEEL_GOOD" "Feel good" "ggMPOg1uXzZQbDB5eThLRTQ3" [] 0xF2A900 0xFFE8A0;
+    "FOCUS" "Focus" "ggMPOg1uX0NvNGNhWThMYWRh" [] 0xF28400 0xFFD6A4;
+    "HEARTBREAK" "Heartbreak" "ggMPOg1uX0JLQ0gySWZKZVY1" ["heartbreak", "breakup", "break-up", "broken", "heartache"] 0xEA3520 0xFFA690;
+    "LOVE" "Love" "ggMPOg1uX0FzQ2FhZWtUY211" [] 0xF34CA0 0xFFB8DC;
+    "AFTER_HOURS" "After hours" "ggMPOg1uX1JOQWZFeDByc2Jm" ["deep grooves", "electronic", "jazz", "r&b"] 0x3A1F78 0xC9B6FF;
+    "ALONE_TIME" "Me time" "ggMPOg1uX1JOQWZFeDByc2Jm" ["mellow", "acoustic", "laidback"] 0x2C6E8C 0xA9E2F5;
+    "CHILL" "Chill" "ggMPOg1uX1JOQWZFeDByc2Jm" ["chill", "chilled"] 0x138A86 0xA6F0E6;
+    "COMMUTING" "On the way" "ggMPOg1uX044Z2o5WERLckpU" [] 0x17855F 0xA8EFD0;
+    "EATING_COOKING" "Cooking and dinner" "ggMPOg1uX1JOQWZFeDByc2Jm" ["coffee", "soul", "jazz", "r&b"] 0xD9621A 0xFFD3A8;
+    "EVENING" "Evening" "ggMPOg1uX1JOQWZFeDByc2Jm" ["unwind", "acoustic", "laidback", "jazz"] 0x2A3A8C 0xB8C6FF;
+    "FITNESS" "Workout" "ggMPOg1uX09LWkhnTjRGRUJh" ["gym", "cardio", "essentials"] 0x8DB014 0xEFFFA8;
+    "GAMING" "Gaming" "ggMPOg1uX3NmUVV4Vzl3WGQ0" [] 0x239A2A 0xB8FFB0;
+    "HOME" "At home" "ggMPOg1uX1JOQWZFeDByc2Jm" ["coffee shop", "chill pop", "laidback"] 0x0E8A6C 0xA8F2DB;
+    "MORNING" "Morning" "ggMPOg1uXzZQbDB5eThLRTQ3" ["happy", "confident", "pop"] 0xF08C1A 0xFFE2A6;
+    "MOTIVATION" "Motivation" "ggMPOg1uX2lRZUZiMnNrQnJW" ["motivation", "power", "beast"] 0xC01E4A 0xFFB3C6;
+    "OUTDOORS" "Outdoors" "ggMPOg1uX09LWkhnTjRGRUJh" ["outdoor", "running"] 0x4C8A1E 0xD4F5A8;
+    "PARTY" "Party" "ggMPOg1uX0pmQ0s2V0JRclZs" [] 0xC2287A 0xFFC0E0;
+    "SLEEP" "Sleep" "ggMPOg1uX1MxaFQ3Z0JMZkN4" [] 0x26266E 0xC2C6FF;
+    "SOCIAL" "Get-together" "ggMPOg1uX0pmQ0s2V0JRclZs" ["party today", "chill party", "throwback"] 0xE0507A 0xFFD0DE;
+    "SPORTS" "Sports" "ggMPOg1uX2lRZUZiMnNrQnJW" ["beast", "power", "hip-hop"] 0x1C6CD0 0xB8D8FF;
+    "SUMMERTIME" "Summer" "ggMPOg1uXzZQbDB5eThLRTQ3" ["dance", "kicking back", "feel-good pop"] 0xFF8C00 0xFFE6A8;
+    "HOLIDAY" "Holidays" "ggMPOg1uXzZQbDB5eThLRTQ3" ["throwback", "happy"] 0xC62828 0xFFC8C8;
+    "WEEKEND" "Weekend" "ggMPOg1uX0pmQ0s2V0JRclZs" ["party today", "dance"] 0x7A3CC2 0xE2CCFF;
+    "WELLBEING" "Wellbeing" "ggMPOg1uX1JOQWZFeDByc2Jm" ["mindfulness", "meditation", "yoga"] 0x36A98A 0xC6F7E6;
+    "WORK" "Work" "ggMPOg1uX0NvNGNhWThMYWRh" ["flow", "instrumental", "reading"] 0x3E63C9 0xC4D2FF;
+}
+
+/// The activities a person can say they're doing, as today.
+pub const ACTIVITIES: &[&str] = &[
+    "Automatic",
+    "Working",
+    "Studying",
+    "Working out",
+    "Commuting",
+    "Cooking",
+    "Gaming",
+    "Walking",
+    "Relaxing",
+    "Sleeping",
+    "With friends",
+];
+
+/// The local time, as much of it as the moods need.
+#[derive(Clone, Copy, Debug)]
+pub struct When {
+    pub year: i32,
+    /// 1 to 12.
+    pub month: u32,
+    pub day: u32,
+    /// 0 is Sunday.
+    pub weekday: u32,
+    pub hour: u32,
+}
+
+impl When {
+    /// Days since 1 January 1970, as `Date.UTC` counts them.
+    pub fn day_number(self) -> i64 {
+        let (y, m) = (i64::from(self.year), i64::from(self.month));
+        let y = if m <= 2 { y - 1 } else { y };
+        let era = y.div_euclid(400);
+        let year_of_era = y - era * 400;
+        let day_of_year = (153 * ((m + 9) % 12) + 2) / 5 + i64::from(self.day) - 1;
+        let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+        era * 146_097 + day_of_era - 719_468
+    }
+}
+
+pub fn mood(id: &str) -> Option<&'static Mood> {
+    MOODS.iter().find(|mood| mood.id == id)
+}
+
+fn for_the_hour(hour: u32) -> &'static [&'static str] {
+    match hour {
+        5..=8 => &["MORNING", "ENERGY", "COMMUTING", "FITNESS", "WELLBEING"],
+        9..=11 => &["FOCUS", "WORK", "MOTIVATION", "OUTDOORS", "FEEL_GOOD"],
+        12..=16 => &[
+            "FEEL_GOOD",
+            "EATING_COOKING",
+            "SPORTS",
+            "SUMMERTIME",
+            "HOLIDAY",
+        ],
+        17..=19 => &["EVENING", "COMMUTING", "HOME", "CHILL", "SOCIAL", "GAMING"],
+        20..=22 => &["LOVE", "RELAX", "PARTY", "WEEKEND", "HEARTBREAK"],
+        _ => &[
+            "SLEEP",
+            "AFTER_HOURS",
+            "ALONE_TIME",
+            "FEELING_BLUE",
+            "RELAX",
+        ],
+    }
+}
+
+/// Words in an activity, and the moods they ask for first.
+const FOR_THE_ACTIVITY: &[(&[&str], [&str; 3])] = &[
+    (
+        &[
+            "workout",
+            "working out",
+            "fitness",
+            "gym",
+            "exercise",
+            "running",
+            "training",
+            "cardio",
+        ],
+        ["FITNESS", "MOTIVATION", "ENERGY"],
+    ),
+    (
+        &[
+            "study", "studying", "focus", "reading", "work", "working", "coding", "office",
+        ],
+        ["FOCUS", "WORK", "WELLBEING"],
+    ),
+    (
+        &[
+            "commute",
+            "commuting",
+            "driving",
+            "drive",
+            "road trip",
+            "on the way",
+        ],
+        ["COMMUTING", "ENERGY", "CHILL"],
+    ),
+    (
+        &["cooking", "dinner", "breakfast", "lunch", "kitchen", "meal"],
+        ["EATING_COOKING", "CHILL", "FEEL_GOOD"],
+    ),
+    (
+        &["gaming", "games", "gameplay", "esports"],
+        ["GAMING", "ENERGY", "FOCUS"],
+    ),
+    (
+        &["sleep", "sleeping", "bedtime", "fall asleep"],
+        ["SLEEP", "RELAX", "ALONE_TIME"],
+    ),
+    (
+        &["walk", "walking", "hiking", "outdoors", "outside"],
+        ["OUTDOORS", "WELLBEING", "CHILL"],
+    ),
+    (
+        &["party", "friends", "social", "together", "dance"],
+        ["SOCIAL", "PARTY", "ENERGY"],
+    ),
+    (
+        &["relax", "relaxing", "yoga", "meditation", "unwind"],
+        ["RELAX", "WELLBEING", "CHILL"],
+    ),
+];
+
+/// Whether `word` stands on its own in `text`, as a regex's `\b` would find it.
+fn has_word(text: &str, word: &str) -> bool {
+    let text = text.to_lowercase();
+    text.match_indices(word).any(|(at, _)| {
+        let alone = |c: Option<char>| !c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+        alone(text[..at].chars().next_back()) && alone(text[at + word.len()..].chars().next())
+    })
+}
+
+/// Seven suggestions for now, in today's order: what the activity asks for, then the season,
+/// then the hour's own moods, turning a little each hour.
+///
+/// shortcut: summer never comes up, since today decides it by the feed's countries and the
+/// device's, which Ciel-Slint doesn't keep yet; add it with the country setting.
+pub fn suggested(now: When, activity: &str) -> Vec<&'static Mood> {
+    let hour = now.hour;
+    let turn = (now.day_number() + i64::from(hour)) as usize;
+    let suited = for_the_hour(hour);
+    let start = turn % suited.len();
+    let asked = FOR_THE_ACTIVITY
+        .iter()
+        .find(|(words, _)| words.iter().any(|word| has_word(activity, word)))
+        .map_or(&[][..], |(_, moods)| &moods[..]);
+    let weekend = now.weekday == 0 || now.weekday == 6;
+    let holiday = (now.month == 12 && now.day >= 20) || (now.month == 1 && now.day <= 3);
+    let extra = [
+        "CHILL",
+        "FEEL_GOOD",
+        "RELAX",
+        "ENERGY",
+        "WELLBEING",
+        "FOCUS",
+        "HOME",
+        "ALONE_TIME",
+    ];
+    let at = turn % extra.len();
+    let exact = mood(activity).map(|mood| mood.id);
+    let candidates = exact
+        .into_iter()
+        .chain(asked.iter().copied())
+        .chain((weekend && hour >= 12).then_some("WEEKEND"))
+        .chain(holiday.then_some("HOLIDAY"))
+        .chain(suited[start..].iter().chain(&suited[..start]).copied())
+        .chain(extra[at..].iter().chain(&extra[..at]).copied());
+    let mut chosen: Vec<&str> = Vec::new();
+    for id in candidates {
+        let out_of_season = match id {
+            "SUMMERTIME" => true,
+            "HOLIDAY" => !holiday,
+            "WEEKEND" => !weekend,
+            _ => false,
+        };
+        if !out_of_season && !chosen.contains(&id) {
+            chosen.push(id);
+        }
+        if chosen.len() == 7 {
+            break;
+        }
+    }
+    chosen.into_iter().filter_map(mood).collect()
+}
+
+/// Where a mood's playlists are listed.
+pub fn link(mood: &Mood) -> Link {
+    Link {
+        browse_id: "FEmusic_moods_and_genres_category".into(),
+        params: Some(mood.params.into()),
+    }
+}
+
+/// The playlists from the shelf whose title suits the mood best.
+pub fn playlists<'a>(shelves: &'a [Shelf], mood: &Mood) -> Vec<&'a Item> {
+    let fits = |shelf: &Shelf| {
+        let title = shelf.title.to_lowercase();
+        mood.words
+            .iter()
+            .filter(|word| title.contains(*word))
+            .count()
+    };
+    let is_list = |item: &&Item| {
+        let id = item.id.as_str();
+        id.starts_with("VL")
+            || (item.kind == Kind::Playlist
+                && ["RD", "PL", "OLAK"].iter().any(|p| id.starts_with(p)))
+    };
+    let shelves: Vec<(usize, Vec<&Item>)> = shelves
+        .iter()
+        .map(|shelf| (fits(shelf), shelf.items.iter().filter(is_list).collect()))
+        .filter(|(_, items): &(usize, Vec<&Item>)| !items.is_empty())
+        .collect();
+    let best = shelves.iter().map(|(fit, _)| *fit).max();
+    shelves
+        .into_iter()
+        .find(|(fit, _)| Some(*fit) == best)
+        .map(|(_, items)| items)
+        .unwrap_or_default()
+}
+
+/// Up to 60 songs, shuffled, from three of the playlists that suit the mood, as today.
+///
+/// shortcut: from the one country YouTube picks, where today mixes every feed country's.
+pub fn mix(youtube: &YouTube, mood: &Mood) -> Result<Vec<Track>> {
+    let mut page = youtube.browse(&link(mood))?.data;
+    if !page.grid.is_empty() {
+        page.shelves.push(Shelf {
+            title: page.title.clone(),
+            strapline: None,
+            layout: Layout::Square,
+            items: page.grid,
+            see_all: None,
+        });
+    }
+    let mut chosen: Vec<&Item> = playlists(&page.shelves, mood);
+    chosen.truncate(6);
+    fastrand::shuffle(&mut chosen);
+    let mut seen = HashSet::new();
+    let mut tracks: Vec<Track> = chosen
+        .iter()
+        .take(3)
+        .filter_map(|item| youtube.playlist(item.id.trim_start_matches("VL")).ok())
+        .flat_map(|part| part.data.tracks)
+        .filter(|track| !track.video_id.is_empty() && seen.insert(track.video_id.clone()))
+        .collect();
+    ensure!(!tracks.is_empty(), "Couldn’t load {}", mood.title);
+    fastrand::shuffle(&mut tracks);
+    tracks.truncate(60);
+    Ok(tracks)
+}

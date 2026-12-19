@@ -82,3 +82,21 @@ pub(crate) fn show_problem(text: &str) {
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
+
+/// The time on this computer's clock, for the moods.
+pub fn local_time() -> ciel_core::moods::When {
+    use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+    // SAFETY: fills in a plain struct it is given and keeps nothing.
+    let now = unsafe {
+        let mut now = std::mem::zeroed();
+        GetLocalTime(&mut now);
+        now
+    };
+    ciel_core::moods::When {
+        year: now.wYear.into(),
+        month: now.wMonth.into(),
+        day: now.wDay.into(),
+        weekday: now.wDayOfWeek.into(),
+        hour: now.wHour.into(),
+    }
+}

@@ -26,7 +26,7 @@ global Grid {
     }
 
     public pure function card(layout: string, room: length) -> length {
-        return Sizes.is-wide ? (room - (root.across(layout) - 1) * root.gap) / root.across(layout) : layout == "tracks" ? Piece.tracks-narrow : layout == "video" ? Piece.video-narrow : layout == "circle" ? Piece.circle-narrow : Piece.square-narrow;
+        return layout == "hero" ? min(room * Piece.hero-share, Piece.hero-card) : Sizes.is-wide ? (room - (root.across(layout) - 1) * root.gap) / root.across(layout) : layout == "tracks" ? Piece.tracks-narrow : layout == "video" ? Piece.video-narrow : layout == "circle" ? Piece.circle-narrow : Piece.square-narrow;
     }
 
     public pure function card-height(layout: string, width: length) -> length {
@@ -114,7 +114,7 @@ export component ShelfView inherits Rectangle {
                     clicked => { if root.as-list { root.picked(i); } else { Pages.pick(item); } }
                 }
 
-                if self.near && (root.shelf.layout == "square" || root.shelf.layout == "video"): PictureCard {
+                if self.near && (root.shelf.layout == "square" || root.shelf.layout == "video" || root.shelf.layout == "hero"): PictureCard {
                     item: item;
                     near: true;
                     wide: root.shelf.layout == "video";

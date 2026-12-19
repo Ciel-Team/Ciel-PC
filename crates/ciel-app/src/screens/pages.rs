@@ -18,13 +18,14 @@ use ciel_core::{
 };
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
-use super::{Screen, artist::Artists, card, list, lists::Lists, song, track};
+use super::{Screen, artist::Artists, browse::Browse, card, list, lists::Lists, song, track};
 use crate::{App, Music, Pages as View, Shelf as ShelfRow};
 
 struct Pages {
     screen: Screen,
     lists: Lists,
     artists: Artists,
+    browse: Browse,
     /// The pages before this one.
     before: RefCell<Vec<String>>,
     feed: Arc<Mutex<Option<Feed>>>,
@@ -38,6 +39,7 @@ pub fn join(app: &App, screen: &Screen) {
         screen: screen.clone(),
         lists: Lists::join(app, screen),
         artists: Artists::join(app, screen),
+        browse: Browse::join(app, screen),
         before: RefCell::default(),
         feed: Arc::default(),
         found: Arc::default(),
@@ -87,6 +89,7 @@ impl Pages {
     fn arrive(&self, page: &str) {
         self.lists.show(page);
         self.artists.show(page);
+        self.browse.show(page);
     }
 
     /// From the start, or the part after what is there.
@@ -207,5 +210,8 @@ pub(super) fn page(link: &Link) -> String {
         _ if id.starts_with("UC") => "artist",
         _ => "browse",
     };
-    format!("/{kind}/{id}")
+    match &link.params {
+        Some(params) if kind == "browse" => format!("/{kind}/{id}?params={params}"),
+        _ => format!("/{kind}/{id}"),
+    }
 }

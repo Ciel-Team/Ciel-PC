@@ -2,7 +2,9 @@
 
 mod account;
 mod artist;
+mod browse;
 mod lists;
+mod mood_art;
 mod music;
 mod pages;
 

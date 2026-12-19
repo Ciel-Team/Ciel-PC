@@ -3,6 +3,7 @@
 pub mod identity;
 pub mod links;
 pub mod model;
+pub mod moods;
 pub mod pictures;
 pub mod player;
 pub mod store;

@@ -2,7 +2,7 @@
 
 import { Motion } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Account, MenuRow, Menus, Music, Toast } from "../state.slint";
+import { Account, Browse, MenuRow, Menus, Music, Toast } from "../state.slint";
 import { MenuPanel } from "../pieces/menu.slint";
 import { Piece } from "../pieces/tokens.slint";
 import { Frame } from "tokens.slint";
@@ -46,6 +46,8 @@ export component MenuLayer inherits Rectangle {
     function pick(id: string) {
         if root.showing == "account" {
             Account.picked(id);
+        } else if root.showing == "activity" {
+            Browse.set-activity(id);
         } else if root.showing == "crossfade" {
             Music.set-crossfade(id.to-float());
         } else if root.showing == "up-next" {
@@ -76,13 +78,13 @@ export component MenuLayer inherits Rectangle {
         property <length> over: Menus.y - self.height - Piece.menu-gap;
         property <bool> goes-over: Menus.above || self.under + self.height > root.height - Piece.menu-edge;
 
-        x: clamp(root.showing == "account" ? Menus.x : Menus.x + Menus.anchor-width - self.width, Piece.menu-edge, root.width - self.width - Piece.menu-edge);
+        x: clamp(root.showing == "account" || root.showing == "activity" ? Menus.x : Menus.x + Menus.anchor-width - self.width, Piece.menu-edge, root.width - self.width - Piece.menu-edge);
         y: max(Piece.menu-edge, self.goes-over ? self.over : self.under);
         width: root.showing == "account" ? Piece.menu-wide : root.showing == "crossfade" ? Frame.crossfade-width : Piece.menu-width;
         opacity: root.openness;
         transform-scale: 0.94 + 0.06 * root.openness;
-        transform-origin: { x: root.showing == "account" ? 0px : self.width, y: self.goes-over ? self.height : 0px };
-        rows: root.showing == "account" ? Account.menu : root.showing == "crossfade" ? root.crossfade : root.showing == "up-next" ? root.up-next : root.song;
+        transform-origin: { x: root.showing == "account" || root.showing == "activity" ? 0px : self.width, y: self.goes-over ? self.height : 0px };
+        rows: root.showing == "account" ? Account.menu : root.showing == "activity" ? Browse.activities : root.showing == "crossfade" ? root.crossfade : root.showing == "up-next" ? root.up-next : root.song;
         picked(id) => {
             Menus.open = "";
             root.pick(id);
