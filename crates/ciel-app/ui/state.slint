@@ -86,6 +86,8 @@ export global Music {
     // Songs on a page, by their id.
     callback play(string);
     callback play-next(string);
+    // A song's album or artist page: "album" or "artist".
+    callback open-song-page(string, string);
     callback add(string);
     callback start-radio(string);
 

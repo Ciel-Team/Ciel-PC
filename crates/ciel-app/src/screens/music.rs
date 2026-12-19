@@ -7,13 +7,13 @@ use std::{
 
 use anyhow::Result;
 use ciel_core::{
-    model::Track,
+    model::{Link, Track},
     player::{Entry, Move, Queue, Repeat, Source, SourceKind, Tier},
     youtube,
 };
 use slint::{ComponentHandle, SharedString};
 
-use super::{Screen, Songs, list, song, tell};
+use super::{Screen, Songs, list, pages, song, tell};
 use crate::{
     App, Music, Now as Shows, QueueRow, Toast,
     online::Online,
@@ -210,6 +210,42 @@ fn songs(music: &Music<'_>, screen: &Screen) {
     };
     music.on_play_next(add(true));
     music.on_add(add(false));
+
+    let (on, known) = (screen.clone(), screen.songs.clone());
+    music.on_open_song_page(move |id, kind| {
+        let Some(track) = known.get(&id) else { return };
+        on.ask(
+            move |youtube| {
+                // A song from a list may not name its album or artist page; a search for it does.
+                let pages = |track: &Track| {
+                    let album = track.album.as_ref().and_then(|album| album.id.clone());
+                    let artist = track.artists.iter().find_map(|artist| artist.id.clone());
+                    if kind == "album" { album } else { artist }
+                };
+                if let Some(page) = pages(&track) {
+                    return anyhow::Ok(page);
+                }
+                let words = format!("{} {}", track.title, track.artist_line());
+                let found = youtube.search_songs(&words)?;
+                found
+                    .iter()
+                    .find(|other| other.video_id == track.video_id)
+                    .or(found.first())
+                    .and_then(pages)
+                    .ok_or_else(|| anyhow::anyhow!("Couldn’t open that page"))
+            },
+            |app, page| match page {
+                Ok(page) => app.global::<crate::Pages>().invoke_open(
+                    pages::page(&Link {
+                        browse_id: page,
+                        params: None,
+                    })
+                    .into(),
+                ),
+                Err(problem) => tell(app, Err(problem)),
+            },
+        );
+    });
 }
 
 fn like(music: &Music<'_>, screen: &Screen) {

@@ -27,6 +27,10 @@ export component MenuLayer inherits Rectangle {
         { id: "radio", text: "Start radio", icon: Icons.radio },
         { id: "next", text: "Play next", icon: Icons.play-next },
         { id: "last", text: "Add to queue", icon: Icons.play-last },
+        { kind: "line" },
+        { id: "album", text: "Open album", icon: Icons.disc },
+        { id: "artist", text: "Open artist", icon: Icons.people },
+        { id: "share", text: "Share" },
     ];
     property <[MenuRow]> up-next: [
         { id: "now", text: "Play Now" },
@@ -62,8 +66,18 @@ export component MenuLayer inherits Rectangle {
         } else if id == "last" {
             Music.add(Menus.item.id);
             Toast.say("Added to queue");
+        } else if id == "album" || id == "artist" {
+            Music.open-song-page(Menus.item.id, id);
+        } else if id == "share" {
+            copier.text = "https://ciel.party/watch?v=" + Menus.item.id;
+            copier.select-all();
+            copier.copy();
+            Toast.say("Link copied");
         }
     }
+
+    // shortcut: copies through a hidden field; the link has no preview card as today's does.
+    copier := TextInput { visible: false; }
 
     if Menus.open != "": TouchArea {
         clicked => { Menus.open = ""; }
