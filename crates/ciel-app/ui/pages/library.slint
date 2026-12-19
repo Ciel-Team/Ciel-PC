@@ -1,0 +1,146 @@
+// The Library page, and the page for an address Ciel doesn't know.
+
+import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Account, Browse, Pages } from "../state.slint";
+import { Label, Pressable } from "../pieces/basics.slint";
+import { PageMessage } from "../pieces/messages.slint";
+import { PageBody, PageTitle } from "page.slint";
+import { CardGrid } from "browse.slint";
+import { Page } from "tokens.slint";
+
+struct Section {
+    title: string,
+    icon: image,
+    page: string,
+}
+
+component SectionRow inherits Pressable {
+    in property <Section> section;
+    in property <bool> first;
+
+    height: Page.library-row;
+    label: root.section.title;
+    clicked => { Pages.open(root.section.page); }
+
+    Rectangle {
+        background: root.hovered ? Colors.row-hover : transparent;
+    }
+
+    if !root.first: Rectangle {
+        y: 0px;
+        height: Sizes.hairline;
+        background: Colors.divider;
+    }
+
+    HorizontalLayout {
+        padding-left: Page.library-inset;
+        padding-right: Page.library-inset;
+        spacing: Page.library-gap;
+
+        Image {
+            width: Page.library-icon;
+            source: root.section.icon;
+            colorize: Colors.secondary;
+        }
+
+        Label {
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            text: root.section.title;
+        }
+
+        Image {
+            width: Page.library-chevron;
+            source: Icons.chevron-right;
+            colorize: Colors.secondary;
+        }
+    }
+}
+
+// The sections, then the newest playlists and albums when signed in.
+// shortcut: Downloads and Local Music join the list with phase 6, Replay with phase 8.
+export component LibraryPage inherits PageBody {
+    property <[Section]> sections: [
+        { title: "Playlists", icon: Icons.list-music, page: "/library/playlists" },
+        { title: "Albums", icon: Icons.disc, page: "/library/albums" },
+        { title: "Artists", icon: Icons.people, page: "/library/artists" },
+        { title: "Songs", icon: Icons.note, page: "/library/songs" },
+        { title: "Recently Played", icon: Icons.clock, page: "/library/recent" },
+    ];
+
+    PageTitle { title: "Library"; }
+
+    HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-right: Sizes.margin;
+        padding-top: Page.library-top;
+        alignment: start;
+
+        Rectangle {
+            width: min(Page.library-width, root.width - 2 * Sizes.margin);
+            height: root.sections.length * Page.library-row;
+            border-radius: Page.library-radius;
+            border-width: Sizes.hairline;
+            border-color: Colors.divider;
+            background: Colors.quinary;
+            clip: true;
+
+            for section[i] in root.sections: SectionRow {
+                y: i * Page.library-row;
+                section: section;
+                first: i == 0;
+            }
+        }
+    }
+
+    if Account.signed-in && Browse.grid.length > 0: VerticalLayout {
+        padding-left: Sizes.margin;
+        padding-top: Page.added-top;
+
+        Label {
+            text: "Recently Added";
+            style: Fonts.header;
+        }
+    }
+
+    if Account.signed-in && Browse.grid.length > 0: CardGrid {
+        scrolled: root.scrolled - self.y;
+        room: root.height;
+    }
+
+    if !Account.signed-in: PageMessage {
+        title: "Sign in to see your library";
+        text: "Ciel shows the library of the YouTube Music account you sign in with.";
+        button: "Sign In";
+        pressed => { Account.picked("sign-in"); }
+    }
+}
+
+export component NotFoundPage inherits PageBody {
+    PageTitle { title: "Page not found"; }
+
+    HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-top: Page.missing-top;
+        alignment: start;
+
+        Label {
+            text: "This page doesn’t exist. ";
+            style: Fonts.title-3;
+            color: Colors.secondary;
+        }
+
+        Pressable {
+            width: home.preferred-width;
+            label: "Go to Home";
+            clicked => { Pages.open("/"); }
+
+            home := Label {
+                text: "Go to Home";
+                style: Fonts.title-3;
+                color: Colors.key;
+            }
+        }
+    }
+}

@@ -16,6 +16,7 @@ import { ListPageView } from "pages/list.slint";
 import { Appearance } from "pages/appearance.slint";
 import { ArtistPage } from "pages/artist.slint";
 import { BrowsePage, MoodsPage } from "pages/browse.slint";
+import { LibraryPage, NotFoundPage } from "pages/library.slint";
 import { Home } from "pages/home.slint";
 import { PageBody, PageTitle } from "pages/page.slint";
 import { Search } from "pages/search.slint";
@@ -46,9 +47,9 @@ component SupportDialog inherits Dialog {
 }
 
 export component App inherits Window {
-    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || root.list || root.artist || root.browse || Pages.page == "/moods";
+    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library";
     property <bool> artist: Pages.page.starts-with("/artist/");
-    property <bool> browse: Pages.page == "/explore" || Pages.page.starts-with("/browse/");
+    property <bool> browse: Pages.page == "/explore" || Pages.page.starts-with("/browse/") || Pages.page.starts-with("/library/");
     property <bool> list: Pages.page.starts-with("/album/") || Pages.page.starts-with("/playlist/");
     property <bool> busy: !Look.welcomed || Pages.dialog != "";
     property <float> asking: Pages.dialog != "" ? 1 : 0;
@@ -171,11 +172,12 @@ export component App inherits Window {
 
                 if Pages.page == "/moods": MoodsPage { }
 
-                if !root.known-page: PageBody {
-                    PageTitle {
-                        title: Pages.page == "/explore" ? "Explore" : Pages.page == "/radio" ? "Radio" : Pages.page == "/library" ? "Library" : "";
-                        back: Pages.can-go-back;
-                    }
+                if Pages.page == "/library": LibraryPage { }
+
+                if !root.known-page && Pages.page != "/radio": NotFoundPage { }
+
+                if Pages.page == "/radio": PageBody {
+                    PageTitle { title: "Radio"; }
 
                     PageMessage {
                         title: "This page comes next";

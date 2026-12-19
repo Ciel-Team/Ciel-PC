@@ -2,7 +2,7 @@
 
 import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Browse, Menus, Pages } from "../state.slint";
+import { Account, Browse, Menus, Pages } from "../state.slint";
 import { Label, Pressable } from "../pieces/basics.slint";
 import { CircleCard, PictureCard } from "../pieces/cards.slint";
 import { PageMessage } from "../pieces/messages.slint";
@@ -13,7 +13,7 @@ import { PageBody, PageTitle } from "page.slint";
 import { Page } from "tokens.slint";
 
 // A See All page's cards, as many across as fit.
-component CardGrid inherits Rectangle {
+export component CardGrid inherits Rectangle {
     in property <length> scrolled;
     in property <length> room;
     property <length> space: root.width - 2 * Sizes.margin;
@@ -101,9 +101,23 @@ component Categories inherits Rectangle {
 
 // Explore, and whatever a See All, mood or genre leads to.
 export component BrowsePage inherits PageBody {
+    property <bool> library: Pages.page.starts-with("/library/");
+    property <bool> near-end: Browse.has-more && !Browse.loading && root.scrolled + 2 * root.height + Page.ahead > root.whole;
+
+    changed near-end => {
+        if root.near-end { Browse.load-more(); }
+    }
+
     PageTitle {
         title: Browse.title;
         back: Pages.page != "/explore";
+    }
+
+    if root.library && !Account.signed-in: PageMessage {
+        title: "Sign in to see your library";
+        text: "Ciel shows the library of the YouTube Music account you sign in with.";
+        button: "Sign In";
+        pressed => { Account.picked("sign-in"); }
     }
 
     if Browse.loading: ShelfSkeleton { }
@@ -117,7 +131,7 @@ export component BrowsePage inherits PageBody {
         pressed => { Browse.retry(); }
     }
 
-    if !Browse.loading && Browse.problem == "" && Browse.shelves.length + Browse.grid.length + Browse.tracks.length + Browse.categories.length == 0: PageMessage {
+    if !(root.library && !Account.signed-in) && !Browse.loading && Browse.problem == "" && Browse.shelves.length + Browse.grid.length + Browse.tracks.length + Browse.categories.length == 0: PageMessage {
         title: "Nothing here yet";
     }
 

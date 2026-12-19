@@ -8,23 +8,36 @@ use std::{
     },
 };
 
+use anyhow::Result;
 use ciel_core::{
-    model::{BrowsePage, CategoryGroup, Link, Shelf, Track},
-    moods::{self, ACTIVITIES, When},
+    model::{BrowsePage, CategoryGroup, Item, Link, Shelf, Track},
+    moods::ACTIVITIES,
     player::{Source, SourceKind},
+    youtube::{Library, YouTube},
 };
-use slint::{Color, ComponentHandle, Image};
+use slint::{Color, ComponentHandle, Model, VecModel};
 
-use super::{Screen, list, mood_art, pages, song, tell};
-use crate::{App, Browse as View, Category, MenuRow, MoodTile, Pages};
+use super::{Screen, list, pages, song, tell};
+use crate::{Account, App, Browse as View, Category, Pages};
+
+/// What a page asks YouTube for.
+enum Wanted {
+    Explore,
+    Link(Link),
+    Library(Library),
+    /// The Library page: its newest playlists and albums.
+    Shelf,
+}
 
 #[derive(Clone)]
 pub struct Browse {
-    screen: Screen,
+    pub(super) screen: Screen,
     /// The See All page's songs and title, for playing them as a list.
     tracks: Arc<Mutex<(String, Vec<Track>)>>,
     /// Counts pages asked for, so a slow answer never covers a newer page.
     asked: Arc<AtomicU32>,
+    /// What asks for the rest of a library section.
+    next: Arc<Mutex<Option<String>>>,
 }
 
 impl Browse {
@@ -33,6 +46,7 @@ impl Browse {
             screen: screen.clone(),
             tracks: Arc::default(),
             asked: Arc::default(),
+            next: Arc::default(),
         };
         let view = app.global::<View>();
         view.set_activity(ACTIVITIES[0].into());
@@ -47,6 +61,8 @@ impl Browse {
             on.show_moods(&app);
         });
         let on = browse.clone();
+        view.on_load_more(move || on.load_more());
+        let on = browse.clone();
         view.on_retry(move || {
             let app = on.screen.window.unwrap();
             on.show(&app.global::<Pages>().get_page());
@@ -59,15 +75,34 @@ impl Browse {
         if page == "/moods" {
             return self.show_moods(&app);
         }
-        let link = match page.strip_prefix("/browse/") {
-            Some(rest) => Some(link(rest)),
-            None if page == "/explore" => None,
-            None => return,
+        let wanted = match page.strip_prefix("/browse/") {
+            Some(rest) => Wanted::Link(link(rest)),
+            None if page == "/explore" => Wanted::Explore,
+            None if page == "/library" => Wanted::Shelf,
+            None => match page.strip_prefix("/library/").and_then(section) {
+                Some(section) => Wanted::Library(section),
+                None => return,
+            },
         };
+        let signed_in = app.global::<Account>().get_signed_in();
         let view = app.global::<View>();
         view.set_loading(true);
         view.set_problem("".into());
-        view.set_title(if link.is_some() { "" } else { "Explore" }.into());
+        view.set_title(
+            match &wanted {
+                Wanted::Explore => "Explore",
+                Wanted::Shelf => "Library",
+                Wanted::Library(section) => section.title(),
+                Wanted::Link(_) => "",
+            }
+            .into(),
+        );
+        view.set_has_more(false);
+        *self.next.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        if !signed_in && matches!(wanted, Wanted::Library(_) | Wanted::Shelf) {
+            view.set_loading(false);
+            return;
+        }
         view.set_shelves(list([]));
         view.set_grid(list([]));
         view.set_tracks(list([]));
@@ -75,9 +110,14 @@ impl Browse {
         let number = self.asked.fetch_add(1, Relaxed) + 1;
         let browse = self.clone();
         self.screen.ask(
-            move |youtube| match &link {
-                Some(link) => Ok((youtube.browse(link)?.data, Vec::new())),
-                None => {
+            move |youtube| match wanted {
+                Wanted::Link(link) => Ok((youtube.browse(&link)?.data, Vec::new(), None)),
+                Wanted::Library(section) => {
+                    let part = youtube.library(section)?;
+                    Ok((part.data, Vec::new(), part.next))
+                }
+                Wanted::Shelf => Ok((newest(youtube)?, Vec::new(), None)),
+                Wanted::Explore => {
                     let releases = youtube.new_releases(&[])?.shelves;
                     let page = BrowsePage {
                         title: "Explore".into(),
@@ -85,7 +125,7 @@ impl Browse {
                         grid: Vec::new(),
                         tracks: Vec::new(),
                     };
-                    Ok((page, youtube.categories()?))
+                    Ok((page, youtube.categories()?, None))
                 }
             },
             move |app, answer| {
@@ -95,7 +135,11 @@ impl Browse {
                 let view = app.global::<View>();
                 view.set_loading(false);
                 match answer {
-                    Ok((page, groups)) => browse.fill(&view, page, &groups),
+                    Ok((page, groups, next)) => {
+                        view.set_has_more(next.is_some());
+                        *browse.next.lock().unwrap_or_else(PoisonError::into_inner) = next;
+                        browse.fill(&view, page, &groups);
+                    }
                     Err(problem) => view.set_problem(format!("{problem:#}").into()),
                 }
             },
@@ -132,6 +176,42 @@ impl Browse {
         *self.tracks.lock().unwrap_or_else(PoisonError::into_inner) = (title.into(), page.tracks);
     }
 
+    /// The rest of a library section, added to what is on screen.
+    fn load_more(&self) {
+        let Some(token) = self
+            .next
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+        else {
+            return;
+        };
+        let app = self.screen.window.unwrap();
+        app.global::<View>().set_has_more(false);
+        let (browse, number) = (self.clone(), self.asked.load(Relaxed));
+        self.screen.ask(
+            move |youtube| youtube.more_browse(&token).map(|part| (part, token)),
+            move |app, part| {
+                if browse.asked.load(Relaxed) != number {
+                    return;
+                }
+                let view = app.global::<View>();
+                let (part, token) = match part {
+                    Ok(part) => part,
+                    Err(problem) => return tell(app, Err(problem)),
+                };
+                let next = part.next.filter(|next| *next != token);
+                view.set_has_more(next.is_some());
+                *browse.next.lock().unwrap_or_else(PoisonError::into_inner) = next;
+                add(&view.get_grid(), part.data.grid.iter().map(super::card));
+                add(&view.get_tracks(), part.data.tracks.iter().map(song));
+                browse.screen.songs.know(part.data.tracks.clone());
+                let mut shown = browse.tracks.lock().unwrap_or_else(PoisonError::into_inner);
+                shown.1.extend(part.data.tracks);
+            },
+        );
+    }
+
     fn play(&self, at: usize) {
         let (title, tracks) = self
             .tracks
@@ -149,54 +229,43 @@ impl Browse {
             .player
             .edit(move |queue, _| queue.play_list(tracks, at, &source));
     }
+}
 
-    fn show_moods(&self, app: &App) {
-        let view = app.global::<View>();
-        let activity = view.get_activity();
-        let tiles = moods::suggested(now(), &activity)
-            .into_iter()
-            .map(|mood| MoodTile {
-                id: mood.id.into(),
-                title: mood.title.into(),
-                art: Image::load_from_svg_data(mood_art::svg(mood).as_bytes()).unwrap_or_default(),
-            });
-        view.set_moods(list(tiles));
-        let rows = ACTIVITIES.iter().map(|choice| MenuRow {
-            id: (*choice).into(),
-            text: (*choice).into(),
-            checked: activity == *choice,
-            ..MenuRow::default()
-        });
-        view.set_activities(list(rows));
+/// Adds rows to a list on screen.
+fn add<T: Clone + 'static>(shown: &slint::ModelRc<T>, rows: impl Iterator<Item = T>) {
+    if let Some(shown) = shown.as_any().downcast_ref::<VecModel<T>>() {
+        shown.extend(rows);
     }
+}
 
-    fn play_mood(&self, id: &str) {
-        let Some(mood) = moods::mood(id) else { return };
-        let app = self.screen.window.unwrap();
-        let view = app.global::<View>();
-        if !view.get_starting().is_empty() {
-            return;
-        }
-        view.set_starting(id.into());
-        let (player, songs) = (self.screen.player.clone(), self.screen.songs.clone());
-        self.screen.ask(
-            move |youtube| moods::mix(youtube, mood),
-            move |app, tracks| {
-                app.global::<View>().set_starting("".into());
-                let tracks = match tracks {
-                    Ok(tracks) => tracks,
-                    Err(problem) => return tell(app, Err(problem)),
-                };
-                songs.know(tracks.clone());
-                let source = Source {
-                    title: mood.title.into(),
-                    kind: SourceKind::Radio,
-                    id: Some(mood.id.into()),
-                };
-                player.edit(move |queue, _| queue.play_list(tracks, 0, &source));
-            },
-        );
+/// A library section by the name in its address, as today.
+fn section(name: &str) -> Option<Library> {
+    Some(match name {
+        "recent" => Library::Recent,
+        "artists" => Library::Artists,
+        "albums" => Library::Albums,
+        "songs" => Library::Songs,
+        "made-for-you" => Library::MadeForYou,
+        "playlists" => Library::Playlists,
+        _ => return None,
+    })
+}
+
+/// The Library page's Recently Added: playlists and albums in turn, twelve at most.
+fn newest(youtube: &YouTube) -> Result<BrowsePage> {
+    let playlists = youtube.library(Library::Playlists)?.data.grid;
+    let albums = youtube.library(Library::Albums)?.data.grid;
+    let mut grid: Vec<Item> = Vec::new();
+    for i in 0..playlists.len().max(albums.len()) {
+        grid.extend(playlists.get(i).into_iter().chain(albums.get(i)).cloned());
     }
+    grid.truncate(12);
+    Ok(BrowsePage {
+        title: "Library".into(),
+        shelves: Vec::new(),
+        grid,
+        tracks: Vec::new(),
+    })
 }
 
 /// `ID` or `ID?params=P`, as `pages::page` writes them.
@@ -259,20 +328,6 @@ fn stripe(color: &str) -> Color {
     let mut next = || parts.next().unwrap_or(68.0) * 0.92;
     let (r, g, b) = (next(), next(), next());
     Color::from_rgb_u8(r.round() as u8, g.round() as u8, b.round() as u8)
-}
-
-fn now() -> When {
-    #[cfg(windows)]
-    return ciel_platform::windows::local_time();
-    // shortcut: noon on a weekday away from Windows, until Ciel runs elsewhere.
-    #[cfg(not(windows))]
-    When {
-        year: 2026,
-        month: 3,
-        day: 3,
-        weekday: 2,
-        hour: 12,
-    }
 }
 
 #[cfg(test)]

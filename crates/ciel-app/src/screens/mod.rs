@@ -5,6 +5,7 @@ mod artist;
 mod browse;
 mod lists;
 mod mood_art;
+mod moods;
 mod music;
 mod pages;
 

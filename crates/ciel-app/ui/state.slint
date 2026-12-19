@@ -298,5 +298,8 @@ export global Browse {
     callback play(int);
     callback play-mood(string);
     callback set-activity(string);
+    // A library section has more to show as the page nears its end.
+    in property <bool> has-more;
+    callback load-more;
     callback retry;
 }
