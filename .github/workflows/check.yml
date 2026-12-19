@@ -25,7 +25,8 @@ jobs:
       matrix:
         system: ${{ fromJSON(inputs.mac && '["windows-latest","ubuntu-latest","macos-latest"]' || '["windows-latest","ubuntu-latest"]') }}
     runs-on: ${{ matrix.system }}
-    timeout-minutes: 45
+    # Building everything from nothing takes Windows about 50 minutes; later runs reuse it.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - if: runner.os == 'Linux'
