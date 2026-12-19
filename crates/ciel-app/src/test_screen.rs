@@ -244,15 +244,15 @@ fn sign_in(
 ) {
     use std::{cell::RefCell, rc::Rc};
 
-    use crate::sign_in::SignInWindow;
+    use crate::sign_in::{SignInWindow, empty_folder};
 
     let open: Rc<RefCell<Option<SignInWindow>>> = Rc::default();
     let (window, online, player) = (app.as_weak(), online.clone(), player.clone());
+    let folder = empty_folder(online.profile());
     app.on_sign_in(move || {
         let (app, ask, plays) = (window.unwrap(), online.clone(), player.clone());
         let (here, shows, app_window) = (open.clone(), refresh.clone(), window.clone());
-        let folder = ask.profile().join("sign-in");
-        let opened = SignInWindow::open(folder, move |cookies| {
+        let opened = SignInWindow::open(folder.clone(), move |cookies| {
             // Later, since this window's own timer is running right now.
             let Some(sign_in) = here.take() else { return };
             let _ = slint::spawn_local(async move { sign_in.close() });

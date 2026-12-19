@@ -1,11 +1,19 @@
 //! A window with Google's own sign-in page. Ciel never sees what is typed there, only
 //! the cookies YouTube Music leaves once it worked.
 
-use std::{cell::RefCell, path::PathBuf, rc::Rc, time::Duration};
+use std::{
+    cell::RefCell,
+    fs,
+    path::{Path, PathBuf},
+    rc::Rc,
+    time::Duration,
+};
 
 use anyhow::Result;
 use ciel_core::youtube::{Cookies, MUSIC};
-use slint::{ComponentHandle, Timer, TimerMode, winit_030::WinitWindowAccessor};
+use slint::{
+    CloseRequestResponse, ComponentHandle, Timer, TimerMode, winit_030::WinitWindowAccessor,
+};
 use wry::{
     NewWindowResponse, Rect, WebContext, WebView, WebViewBuilder,
     dpi::{LogicalPosition, LogicalSize},
@@ -23,11 +31,15 @@ pub struct SignInWindow {
 }
 
 impl SignInWindow {
-    /// `folder` holds the page's own files. They are private to this window and leave with it.
     pub fn open(folder: PathBuf, done: impl Fn(Cookies) + 'static) -> Result<Self> {
         let window = SignIn::new()?;
         window.show()?;
         let page: Rc<RefCell<Option<WebView>>> = Rc::default();
+        let closing = page.clone();
+        window.window().on_close_requested(move || {
+            closing.take();
+            CloseRequestResponse::HideWindow
+        });
         let popup: Rc<RefCell<Option<String>>> = Rc::default();
 
         let (handle, showing, popups) = (window.clone_strong(), page.clone(), popup.clone());
@@ -78,6 +90,14 @@ impl SignInWindow {
     pub fn close(self) {
         let _ = self.window.hide();
     }
+}
+
+/// Where the page keeps its own files. Windows holds on to them until Ciel closes, so
+/// what is left from last time goes when Ciel starts.
+pub fn empty_folder(profile: &Path) -> PathBuf {
+    let folder = profile.join("sign-in");
+    let _ = fs::remove_dir_all(&folder);
+    folder
 }
 
 /// `None` while the person is still signing in.

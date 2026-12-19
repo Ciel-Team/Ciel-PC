@@ -57,3 +57,45 @@ fn every_page_answers() {
     );
     assert!(youtube.set_like(&song.video_id, Some(true)).is_err());
 }
+
+/// The 20 songs of 2.x's Debug page.
+const SONGS: [&str; 20] = [
+    "ZEcqHA7dbwM",
+    "xUNqsfFUwhY",
+    "h4R4aSIAG0A",
+    "BSTsnWoslP4",
+    "7CTJcHjkq0E",
+    "ZVgHPSyEIqk",
+    "J7p4bzqLvCw",
+    "3YgtjHZyCIQ",
+    "kIft-LUHHVA",
+    "NJAv_7lHUIU",
+    "FM2ykrYbzqg",
+    "HaEYUJ2aRHs",
+    "juRFjpB5Ppg",
+    "RHR0tKRxiyY",
+    "gI7hyn18Xn8",
+    "4wOLVrGHiIU",
+    "H4RELGc9su8",
+    "Y3SKjM_2M5k",
+    "Tq92D6wQ1mg",
+    "HtVdAasjOgU",
+];
+
+#[test]
+#[ignore = "needs the internet"]
+fn every_song_plays_or_says_why_not() {
+    let youtube = YouTube::connect().unwrap();
+    let mut plays = 0;
+    for id in SONGS {
+        match youtube.stream(id) {
+            Ok(_) => plays += 1,
+            Err(refusal) => {
+                println!("{id}: {refusal}");
+                assert!(refusal.reason.contains("age-restricted"), "{refusal}");
+            }
+        }
+    }
+    println!("{plays} of {} play", SONGS.len());
+    assert!(plays >= 15);
+}

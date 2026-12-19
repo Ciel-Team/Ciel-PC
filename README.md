@@ -3,7 +3,7 @@
 The new Ciel desktop app: same look, same features, same data, without a browser inside.
 Today's app lives in [Ciel-Desktop](https://github.com/diimhaze/Ciel-Desktop) and stays there untouched.
 
-**Where it stands:** Phase 1 of 9, the foundation. An empty Ciel window opens, and 2.0.5's files open and save unchanged. There is nothing to listen to yet: that is phase 2. Songs will play signed out only, so age-restricted ones will not. Still open: updating from the real 2.0.5.
+**Where it stands:** Phase 2 of 9, YouTube Music and the player core. A bare test screen searches, plays, seeks, skips, fades and remembers your place. Ciel's own screens start in phase 3. Songs play signed out only, so age-restricted ones do not. Still to try: signing in to a real account. Still open: updating from the real 2.0.5.
 
 | Folder | What it holds |
 | --- | --- |

@@ -1,11 +1,11 @@
 //! The connection to YouTube Music, signed in as the channel chosen last time.
 
 use std::{
-    path::{Path, PathBuf},
+    path::Path,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use ciel_core::{
     player::ANONYMOUS,
     store::Store,
@@ -24,7 +24,8 @@ pub struct Online {
     youtube: Arc<Mutex<Option<YouTube>>>,
     store: Arc<Mutex<Store>>,
     seal: Arc<Seal>,
-    profile: PathBuf,
+    #[cfg(windows)]
+    profile: std::path::PathBuf,
 }
 
 impl Online {
@@ -33,10 +34,12 @@ impl Online {
             youtube: Arc::default(),
             store: Arc::new(Mutex::new(store)),
             seal: Arc::new(Seal::open(profile)),
+            #[cfg(windows)]
             profile: profile.to_owned(),
         }
     }
 
+    #[cfg(windows)]
     pub fn profile(&self) -> &Path {
         &self.profile
     }
@@ -86,7 +89,10 @@ impl Online {
     }
 
     /// Right after signing in: as the channel YouTube Music itself would use.
+    #[cfg(windows)]
     pub fn sign_in_first(&self, cookies: Cookies) -> Result<()> {
+        use anyhow::Context;
+
         let accounts = self.accounts(&cookies)?;
         let before = self.account();
         let channel = accounts.choose(Some(&before));

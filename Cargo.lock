@@ -6527,18 +6527,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "trial-sound"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "cpal",
- "ropus",
- "serde_json",
- "symphonia",
- "ureq",
-]
-
-[[package]]
 name = "ttf-parser"
 version = "0.25.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

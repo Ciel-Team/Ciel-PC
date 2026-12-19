@@ -12,7 +12,7 @@ Run on 2026-12-19, on one Windows 11 PC with a fast graphics card (GeForce RTX 4
 
 ## YouTube sound
 
-`cargo run --release -p trial-sound`
+The trial has become the app's own code. `docs/phase-2.md` says how to run its checks.
 
 The Debug page's 20 songs, signed out. Each is fetched and decoded to the end, jumped to 60%, and started again.
 

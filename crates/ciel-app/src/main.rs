@@ -17,7 +17,7 @@ use ciel_core::{
 };
 use ciel_platform::one_copy::{self, Copy};
 use online::Online;
-use slint::{ComponentHandle, winit_030::WinitWindowAccessor};
+use slint::{CloseRequestResponse, ComponentHandle, winit_030::WinitWindowAccessor};
 
 slint::include_modules!();
 
@@ -60,6 +60,11 @@ fn run() -> Result<()> {
             open_link(&app, &args);
             come_forward(&app);
         });
+    });
+    // Even if the sign-in window is still open.
+    app.window().on_close_requested(|| {
+        let _ = slint::quit_event_loop();
+        CloseRequestResponse::HideWindow
     });
     app.run()?;
     // Saves the place in the song, which the files below then hold.
