@@ -3,12 +3,16 @@
 The new Ciel desktop app: same look, same features, same data, without a browser inside.
 Today's app lives in [Ciel-Desktop](https://github.com/diimhaze/Ciel-Desktop) and stays there untouched.
 
-**Where it stands:** Phase 0, small trials that prove each risky part before the app is built. Songs play signed out only, so age-restricted ones do not. Still open: updating from the real 2.0.5.
+**Where it stands:** Phase 1 of 9, the foundation. An empty Ciel window opens, and 2.0.5's files open and save unchanged. There is nothing to listen to yet: that is phase 2. Songs will play signed out only, so age-restricted ones will not. Still open: updating from the real 2.0.5.
 
 | Folder | What it holds |
 | --- | --- |
 | `docs/plan.md` | The whole plan, phase by phase |
 | `docs/trials.md` | What each trial proved |
+| `crates/` | The app: what it knows, how it talks to the computer, and its screens |
+| `tests/reference-screenshots/` | How every screen looks today, to compare with |
 | `trials/` | The trials themselves, one folder each |
+
+`cargo run -p ciel-app` opens the app with its own separate test data. `cargo xtask check` runs every check.
 
 Licence: GPL-3.0, like Ciel-Desktop.

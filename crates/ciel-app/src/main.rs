@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! Ciel for desktop: start-up, and the window.
 
-use std::{env, path::Path};
+use std::env;
 
 use anyhow::{Context, Result};
 use ciel_core::{
@@ -71,7 +71,7 @@ fn come_forward(app: &App) {
 }
 
 #[cfg(windows)]
-fn prepare_windows(identity: &Identity, exe: &Path) -> Result<()> {
+fn prepare_windows(identity: &Identity, exe: &std::path::Path) -> Result<()> {
     ciel_platform::windows::set_app_id(&identity.app_id)?;
     if !identity.is_preview() {
         ciel_platform::windows::open_ciel_links(exe)?;

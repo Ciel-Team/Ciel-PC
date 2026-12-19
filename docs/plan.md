@@ -150,12 +150,18 @@ Small throwaway trials. **Nothing else starts until these are answered.** The an
 
 ### Phase 1: foundation
 
-- Create the four parts, the tidiness checks and the automated builds.
+- Create the parts, the tidiness checks and the automated builds.
 - Read and write all six existing data files without losing unknown entries.
-- Add protected storage for secrets, the database, `ciel://` links, single-copy launch and preview profiles.
-- Take reference screenshots of every current screen: light, dark, each colour palette, narrow and wide.
+- Add protected storage for secrets, `ciel://` links, single-copy launch and preview profiles.
+- Take [reference screenshots](../tests/reference-screenshots/README.md) of every current screen: light, dark, each colour palette, narrow and wide.
 
-**Done when:** an empty Ciel window opens with the right ID, and a copy of a real 2.0.5 profile opens and saves unchanged.
+**Moved, so that nothing sits empty:** `ciel-audio` starts in phase 2 and the database in the first phase that stores something in it.
+
+**Windows only so far:** protected storage, and opening `ciel://` links. macOS and Linux need theirs before phase 5.
+
+**Builds:** every change is checked on Windows and Linux. macOS is checked on request, because its build minutes cost ten times as much.
+
+**Done when:** an empty Ciel window opens with the right ID, and a copy of a 2.0.5 profile opens and saves unchanged.
 
 ### Phase 2: YouTube Music and the player core
 
@@ -221,7 +227,7 @@ Small throwaway trials. **Nothing else starts until these are answered.** The an
 
 ### Phase 9: moving users over
 
-1. **Release 2.1.0, still Electron.** It adds one thing: copying data only the old app can read (preferences, Replay history, local music list, downloads list) into `migration.json`, with accounts and secrets in protected form.
+1. **Release 2.1.0, still Electron.** It adds one thing: copying data only the old app can read (preferences, Replay history, local music list, downloads list) into `migration.json`, with accounts and secrets in protected form. On Windows the Rust app already opens secrets protected by 2.x, so those may not need copying.
 2. **Release the Rust app as 3.0.0 beta.** Marked as a pre-release, so 2.x users are not updated automatically.
 3. **Wait at least four weeks**, fixing what testers find.
 4. **Release 3.0.0.** On first start it copies the old data in and leaves the originals alone.
