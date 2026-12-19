@@ -117,6 +117,7 @@ export component ShelfView inherits Rectangle {
                 if self.near && (root.shelf.layout == "square" || root.shelf.layout == "video" || root.shelf.layout == "hero"): PictureCard {
                     item: item;
                     near: true;
+                    clicked => { if root.as-list { root.picked(i); } else { Pages.pick(item); } }
                     wide: root.shelf.layout == "video";
                 }
 

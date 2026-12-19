@@ -8,7 +8,12 @@ import { SongList, SongListSkeleton } from "../pieces/song-list.slint";
 import { PageBody } from "page.slint";
 import { Page } from "tokens.slint";
 
-component SearchField inherits Rectangle {
+export component SearchField inherits Rectangle {
+    in property <string> placeholder: "Artists, Songs, Lyrics, and More";
+    in-out property <string> text;
+    callback accepted(string);
+    callback edited(string);
+
     forward-focus: input;
 
     height: Page.field-height;
@@ -30,12 +35,12 @@ component SearchField inherits Rectangle {
 
         if input.text == "": Label {
             x: 0px;
-            text: "Artists, Songs, Lyrics, and More";
+            text: root.placeholder;
             color: Colors.tertiary;
         }
 
         input := TextInput {
-            text <=> Pages.query;
+            text <=> root.text;
             font-size: Fonts.body.size;
             color: Colors.primary;
             selection-background-color: Colors.key-fill;
@@ -44,10 +49,11 @@ component SearchField inherits Rectangle {
             vertical-alignment: center;
             single-line: true;
             accessible-role: text-input;
-            accessible-label: "Search";
+            accessible-label: root.placeholder;
             accessible-value: self.text;
             accessible-action-set-value(text) => { self.text = text; }
-            accepted => { Pages.search(self.text); }
+            accepted => { root.accepted(self.text); }
+            edited => { root.edited(self.text); }
             changed has-focus => { Pages.typing = self.has-focus; }
         }
     }
@@ -61,6 +67,7 @@ component SearchField inherits Rectangle {
         icon-size: Page.clear-icon;
         clicked => {
             input.text = "";
+            root.edited("");
             input.focus();
         }
     }
@@ -75,6 +82,8 @@ export component Search inherits PageBody {
     Rectangle {
         height: Page.field-top + Page.field-height + 2 * Page.field-margin;
         field := SearchField {
+            text <=> Pages.query;
+            accepted(words) => { Pages.search(words); }
             y: Page.field-top + Page.field-margin;
             width: min(Page.field-width, root.width - 2 * Sizes.margin);
         }

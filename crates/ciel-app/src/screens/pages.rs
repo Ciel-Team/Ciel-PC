@@ -18,7 +18,9 @@ use ciel_core::{
 };
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
-use super::{Screen, artist::Artists, browse::Browse, card, list, lists::Lists, song, track};
+use super::{
+    Screen, artist::Artists, browse::Browse, card, list, lists::Lists, radio::Radio, song, track,
+};
 use crate::{App, Music, Pages as View, Shelf as ShelfRow};
 
 struct Pages {
@@ -26,6 +28,7 @@ struct Pages {
     lists: Lists,
     artists: Artists,
     browse: Browse,
+    radio: Radio,
     /// The pages before this one.
     before: RefCell<Vec<String>>,
     feed: Arc<Mutex<Option<Feed>>>,
@@ -40,6 +43,7 @@ pub fn join(app: &App, screen: &Screen) {
         lists: Lists::join(app, screen),
         artists: Artists::join(app, screen),
         browse: Browse::join(app, screen),
+        radio: Radio::join(app, screen),
         before: RefCell::default(),
         feed: Arc::default(),
         found: Arc::default(),
@@ -90,6 +94,7 @@ impl Pages {
         self.lists.show(page);
         self.artists.show(page);
         self.browse.show(page);
+        self.radio.show(page);
     }
 
     /// From the start, or the part after what is there.

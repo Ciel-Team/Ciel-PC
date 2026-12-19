@@ -303,3 +303,18 @@ export global Browse {
     callback load-more;
     callback retry;
 }
+
+// The Radio page.
+export global Radio {
+    in-out property <string> query;
+    in property <string> searched;
+    in property <bool> searching;
+    in property <[Item]> results;
+    // One song from each artist listened to lately.
+    in property <[Item]> seeds;
+    in property <[Item]> stations;
+    in property <[Shelf]> shelves;
+    in property <bool> loading;
+    callback search(string);
+    callback play-mix(string, string);
+}
