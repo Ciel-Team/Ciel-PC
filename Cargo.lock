@@ -975,12 +975,26 @@ name = "ciel-app"
 version = "3.0.0-dev"
 dependencies = [
  "anyhow",
+ "ciel-audio",
  "ciel-core",
  "ciel-platform",
  "image",
+ "serde",
+ "serde_json",
  "slint",
  "slint-build",
  "winresource",
+ "wry",
+]
+
+[[package]]
+name = "ciel-audio"
+version = "3.0.0-dev"
+dependencies = [
+ "anyhow",
+ "cpal",
+ "ropus",
+ "symphonia",
 ]
 
 [[package]]
@@ -989,7 +1003,14 @@ version = "3.0.0-dev"
 dependencies = [
  "anyhow",
  "dirs",
+ "fastrand",
+ "flate2",
+ "regex",
+ "serde",
  "serde_json",
+ "sha1",
+ "thiserror 2.0.21",
+ "ureq",
  "url",
 ]
 
@@ -6503,18 +6524,6 @@ dependencies = [
  "tao",
  "ureq",
  "wry",
-]
-
-[[package]]
-name = "trial-sound"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "cpal",
- "ropus",
- "serde_json",
- "symphonia",
- "ureq",
 ]
 
 [[package]]

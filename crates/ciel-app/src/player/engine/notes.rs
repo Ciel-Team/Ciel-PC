@@ -1,0 +1,63 @@
+//! What the player writes down and what it tells the window.
+
+use std::time::Instant;
+
+use ciel_core::player::Resume;
+
+use super::{
+    super::{Now, Shown},
+    Engine,
+};
+
+impl Engine {
+    pub(super) fn save(&mut self) {
+        self.saved = Instant::now();
+        let current = self.queue.current().filter(|_| self.front.is_some());
+        let resume = current.map(|entry| Resume {
+            account_id: Some(self.online.account()),
+            track: entry.track.clone(),
+            position_sec: self.position(),
+            duration_sec: self.duration(),
+            source: entry.source.clone(),
+            ..Default::default()
+        });
+        let mut store = self.online.store();
+        if let Some(resume) = resume {
+            resume.write(&mut store.playback);
+        }
+        if let Err(problem) = store.playback.save().and_then(|()| store.settings.save()) {
+            eprintln!("saving: {problem:#}");
+        }
+    }
+
+    /// Tells the window, only when something changed.
+    pub(super) fn tell(&mut self) {
+        let now = Now {
+            track: self.queue.current().map(|entry| entry.track.clone()),
+            playing: self.playing,
+            loading: self.waiting_for.is_some()
+                || (self.playing && self.front.as_ref().is_some_and(|f| f.song.waiting())),
+            position: self.position() as u32,
+            duration: self.duration() as u32,
+            volume: self.settings.volume,
+            muted: self.settings.muted,
+            shuffle: self.queue.is_shuffled(),
+            repeat: self.queue.repeat(),
+            autoplay: self.queue.has_autoplay(),
+            crossfade: self.settings.crossfade_sec,
+            radio: self.queue.is_radio(),
+            problem: self.problem.clone(),
+        };
+        if now != self.shown {
+            (self.show)(Shown::Now(Box::new(now.clone())));
+            self.shown = now;
+        }
+        let ids = self.queue.entries().iter().map(|entry| entry.id).collect();
+        let queue = (ids, self.queue.at());
+        if queue != self.shown_queue {
+            let entries = self.queue.entries().to_vec();
+            (self.show)(Shown::Queue(entries, self.queue.at()));
+            self.shown_queue = queue;
+        }
+    }
+}

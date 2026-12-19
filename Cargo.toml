@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "trials/look", "trials/sign-in", "trials/sound", "xtask"]
+members = ["crates/*", "trials/look", "trials/sign-in", "xtask"]
 default-members = ["crates/*", "xtask"]
 
 [workspace.package]
@@ -11,7 +11,10 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["arbitrary_precision", "preserve_order"] }
+ureq = { version = "3.6", features = ["json"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

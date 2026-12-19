@@ -1,0 +1,175 @@
+//! The connection to YouTube Music, signed in as the channel chosen last time.
+
+use std::{
+    path::Path,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+};
+
+use anyhow::Result;
+use ciel_core::{
+    player::ANONYMOUS,
+    store::Store,
+    youtube::{Accounts, Channel, Cookies, Login, YouTube},
+};
+use serde_json::json;
+
+/// 2.x's own entry: whether YouTube is connected, and the chosen channel.
+const CHOICE: &str = "yt.prefs";
+/// The sign-in, sealed.
+const SESSION: &str = "yt.session";
+
+/// What every part of the app shares.
+#[derive(Clone)]
+pub struct Online {
+    youtube: Arc<Mutex<Option<YouTube>>>,
+    store: Arc<Mutex<Store>>,
+    seal: Arc<Seal>,
+    #[cfg(windows)]
+    profile: std::path::PathBuf,
+}
+
+impl Online {
+    pub fn new(profile: &Path, store: Store) -> Self {
+        Self {
+            youtube: Arc::default(),
+            store: Arc::new(Mutex::new(store)),
+            seal: Arc::new(Seal::open(profile)),
+            #[cfg(windows)]
+            profile: profile.to_owned(),
+        }
+    }
+
+    #[cfg(windows)]
+    pub fn profile(&self) -> &Path {
+        &self.profile
+    }
+
+    pub fn store(&self) -> MutexGuard<'_, Store> {
+        self.store.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Connects the first time, so call this away from the window.
+    pub fn youtube(&self) -> Result<YouTube> {
+        let mut youtube = self.youtube.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(youtube) = &*youtube {
+            return Ok(youtube.clone());
+        }
+        let visitor = YouTube::connect()?;
+        let connected = match self.saved_session() {
+            Some(cookies) => visitor.signed_in(cookies, Login::of_channel(&self.account())),
+            None => visitor,
+        };
+        Ok(youtube.insert(connected).clone())
+    }
+
+    /// The chosen channel's id, or what 2.x calls nobody.
+    pub fn account(&self) -> String {
+        let store = self.store();
+        let chosen = store.extension.get(CHOICE);
+        let chosen = chosen.filter(|choice| choice["connected"] == true);
+        let id = chosen.and_then(|choice| choice["selectedChannelId"].as_str());
+        id.unwrap_or(ANONYMOUS).to_owned()
+    }
+
+    /// Every channel this sign-in has. Asks YouTube.
+    pub fn accounts(&self, cookies: &Cookies) -> Result<Accounts> {
+        Accounts::read(&self.youtube()?, cookies)
+    }
+
+    pub fn cookies(&self) -> Option<Cookies> {
+        self.youtube().ok()?.cookies()
+    }
+
+    pub fn sign_in(&self, cookies: Cookies, channel: &Channel) -> Result<()> {
+        let signed_in = self.youtube()?.signed_in(cookies, channel.login.clone());
+        self.replace(Some(signed_in));
+        let choice = json!({ "connected": true, "selectedChannelId": channel.id });
+        self.store().extension.set(CHOICE, choice);
+        self.save_session()
+    }
+
+    /// Right after signing in: as the channel YouTube Music itself would use.
+    #[cfg(windows)]
+    pub fn sign_in_first(&self, cookies: Cookies) -> Result<()> {
+        use anyhow::Context;
+
+        let accounts = self.accounts(&cookies)?;
+        let before = self.account();
+        let channel = accounts.choose(Some(&before));
+        self.sign_in(
+            cookies,
+            channel.context("YouTube Music sees nobody signed in")?,
+        )
+    }
+
+    pub fn sign_out(&self) -> Result<()> {
+        let visitor = self.youtube().ok().map(|youtube| youtube.signed_out());
+        self.replace(visitor);
+        let mut store = self.store();
+        let choice = json!({ "connected": false, "selectedChannelId": null });
+        store.extension.set(CHOICE, choice);
+        store.extension.remove(SESSION);
+        store.extension.save()
+    }
+
+    fn replace(&self, youtube: Option<YouTube>) {
+        *self.youtube.lock().unwrap_or_else(PoisonError::into_inner) = youtube;
+    }
+
+    /// Google renews the sign-in as it goes, so this is also called on the way out.
+    pub fn save_session(&self) -> Result<()> {
+        let youtube = self.youtube.lock().unwrap_or_else(PoisonError::into_inner);
+        let cookies = youtube.as_ref().and_then(YouTube::cookies);
+        drop(youtube);
+        if let Some(cookies) = cookies {
+            let sealed = self.seal.seal(&serde_json::to_string(&cookies)?)?;
+            self.store().extension.set(SESSION, json!(sealed));
+        }
+        self.store().extension.save()
+    }
+
+    fn saved_session(&self) -> Option<Cookies> {
+        let sealed = self.store().extension.get(SESSION)?.as_str()?.to_owned();
+        serde_json::from_str(&self.seal.unseal(&sealed)?).ok()
+    }
+}
+
+#[cfg(windows)]
+struct Seal(Result<ciel_platform::secrets::Secrets>);
+
+#[cfg(windows)]
+impl Seal {
+    fn open(profile: &Path) -> Self {
+        Self(ciel_platform::secrets::Secrets::open(profile))
+    }
+
+    fn seal(&self, text: &str) -> Result<String> {
+        match &self.0 {
+            Ok(secrets) => secrets.seal(text),
+            Err(problem) => anyhow::bail!("the sign-in can’t be saved: {problem:#}"),
+        }
+    }
+
+    fn unseal(&self, sealed: &str) -> Option<String> {
+        self.0.as_ref().ok()?.unseal(sealed).ok()
+    }
+}
+
+/// shortcut: no sign-in on macOS and Linux yet, they get theirs in phase 5.
+#[cfg(not(windows))]
+struct Seal;
+
+#[cfg(not(windows))]
+impl Seal {
+    fn open(_: &Path) -> Self {
+        Self
+    }
+
+    fn seal(&self, _: &str) -> Result<String> {
+        anyhow::bail!("signing in only works on Windows so far")
+    }
+
+    fn unseal(&self, _: &str) -> Option<String> {
+        None
+    }
+}
