@@ -18,6 +18,10 @@ use super::{
 
 /// Best first: Opus at about 128 kbps, then AAC for the few songs without Opus.
 const WANTED: [u64; 2] = [251, 140];
+/// The picture of a music video, H.264 so Windows decodes it itself: 480p, then 720p or 360p.
+const PICTURE: [u64; 3] = [135, 136, 134];
+/// YouTube slows down a single request much bigger than this.
+const PART: u64 = 4 << 20;
 /// A refusal that is about the song itself isn't asked about again for this long.
 const REMEMBERED: Duration = Duration::from_secs(10 * 60);
 
@@ -63,11 +67,47 @@ impl YouTube {
             reason: format!("YouTube can’t be reached: {error}"),
             settled: false,
         })?;
-        read_stream(&answer).inspect_err(|refusal| {
+        read_stream(&answer, &WANTED).inspect_err(|refusal| {
             if refusal.settled {
                 self.refusals.remember(id, refusal);
             }
         })
+    }
+
+    /// Where a video's picture is, without its sound.
+    pub fn video(&self, id: &str) -> Result<Stream, Refusal> {
+        let answer = self.ask_player(id).map_err(|error| Refusal {
+            reason: format!("YouTube can’t be reached: {error}"),
+            settled: false,
+        })?;
+        read_stream(&answer, &PICTURE).map_err(|_| Refusal {
+            reason: "This song has no video.".into(),
+            settled: true,
+        })
+    }
+
+    /// Saves a video's picture to a file, part by part, as Ciel fetches sound.
+    pub fn save_video(&self, id: &str, file: &std::path::Path) -> anyhow::Result<()> {
+        use std::io::Write;
+        let stream = self.video(id)?;
+        let mut out = std::io::BufWriter::new(std::fs::File::create(file)?);
+        let mut from = 0;
+        while from < stream.bytes {
+            let to = (from + PART).min(stream.bytes);
+            let range = format!("bytes={from}-{}", to - 1);
+            let part = persist(|| {
+                let request = self.agent.get(&stream.url).header("Range", &range);
+                request
+                    .call()?
+                    .body_mut()
+                    .with_config()
+                    .limit(PART)
+                    .read_to_vec()
+            })?;
+            out.write_all(&part)?;
+            from = to;
+        }
+        Ok(out.flush()?)
     }
 
     fn ask_player(&self, id: &str) -> Result<Value, ureq::Error> {
@@ -147,14 +187,14 @@ impl Download {
     }
 }
 
-fn read_stream(answer: &Value) -> Result<Stream, Refusal> {
+fn read_stream(answer: &Value, wanted: &[u64]) -> Result<Stream, Refusal> {
     let verdict = &answer["playabilityStatus"];
     if verdict["status"] != "OK" {
         let said = verdict["reason"].as_str().unwrap_or_default();
         return Err(refusal(said, verdict["status"] == "ERROR"));
     }
     let formats = list(&answer["streamingData"]["adaptiveFormats"]);
-    let stream = WANTED
+    let stream = wanted
         .iter()
         .filter_map(|itag| formats.iter().find(|format| format["itag"] == *itag))
         .find_map(|format| {
@@ -213,7 +253,7 @@ mod tests {
 
     fn refused(status: &str, reason: &str) -> Refusal {
         let answer = json!({ "playabilityStatus": { "status": status, "reason": reason } });
-        read_stream(&answer).unwrap_err()
+        read_stream(&answer, &WANTED).unwrap_err()
     }
 
     #[test]
@@ -238,10 +278,10 @@ mod tests {
                 "streamingData": { "adaptiveFormats": formats } })
         };
         let both = answer(json!([format(140, "url"), format(251, "url")]));
-        let found = read_stream(&both).unwrap();
+        let found = read_stream(&both, &WANTED).unwrap();
         assert_eq!((found.bytes, found.seconds), (9, 1.5));
         let scrambled = answer(json!([format(251, "signatureCipher")]));
-        assert!(read_stream(&scrambled).is_err());
+        assert!(read_stream(&scrambled, &WANTED).is_err());
     }
 
     #[test]

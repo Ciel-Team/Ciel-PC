@@ -11,6 +11,8 @@ mod pages;
 mod picks;
 mod radio;
 mod search;
+#[cfg(windows)]
+mod video;
 
 use std::{
     collections::HashMap,
@@ -49,6 +51,8 @@ pub fn join(app: &App, online: &Online) -> Result<Arc<Player>> {
     music::join(app, &screen);
     pages::join(app, &screen);
     account::join(app, &screen);
+    #[cfg(windows)]
+    video::join(&screen);
     Ok(player)
 }
 

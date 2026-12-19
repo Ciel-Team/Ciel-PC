@@ -65,6 +65,12 @@ export global Music {
     in property <bool> liked;
     // The full-screen player is open.
     in-out property <bool> full;
+    // The music video instead of the artwork there, and its pictures as they come.
+    in property <bool> show-video;
+    in property <image> video;
+    // "loading", "missing" or "" once pictures arrive.
+    in property <string> video-state;
+    callback toggle-video;
     out property <bool> has-song: root.now.item.id != "";
     out property <float> level: root.now.muted ? 0 : root.now.volume;
 

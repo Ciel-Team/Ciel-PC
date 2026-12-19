@@ -11,7 +11,7 @@ import { Artwork } from "../pieces/art.slint";
 import { Transport } from "player-bar.slint";
 import { Frame } from "tokens.slint";
 
-// shortcut: no video, lyrics column or window full screen yet; the Watch page and phase 5 bring them.
+// shortcut: the video plays in the artwork's square; no lyrics column or window full screen until phase 5.
 export component FullPlayer inherits Rectangle {
     callback closed;
     callback panel(string);
@@ -47,6 +47,18 @@ export component FullPlayer inherits Rectangle {
         clicked => { root.closed(); }
     }
 
+    IconButton {
+        x: Frame.full-corner + Frame.full-corner-button + Frame.full-line-gap / 2;
+        y: Frame.full-corner;
+        width: Frame.full-corner-button;
+        height: Frame.full-corner-button;
+        label: Music.show-video ? "Show artwork" : "Show music video";
+        icon: Icons.video;
+        on: Music.show-video;
+        enabled: Music.has-song;
+        clicked => { Music.toggle-video(); }
+    }
+
     column := Rectangle {
         x: (root.width - root.art) / 2;
         y: max(Frame.full-corner + Frame.full-corner-button, (root.height - self.height) / 2 - Frame.full-corner);
@@ -64,6 +76,25 @@ export component FullPlayer inherits Rectangle {
             Artwork {
                 border-radius: Frame.full-art-radius;
                 source: Music.now.item.art;
+            }
+
+            if Music.show-video: Rectangle {
+                border-radius: Frame.full-art-radius;
+                background: Colors.video-fill;
+                clip: true;
+
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    source: Music.video;
+                    image-fit: contain;
+                }
+
+                if Music.video-state != "": Label {
+                    horizontal-alignment: center;
+                    text: Music.video-state == "loading" ? "Loading the video…" : "This song has no video.";
+                    color: Colors.on-color;
+                }
             }
         }
 

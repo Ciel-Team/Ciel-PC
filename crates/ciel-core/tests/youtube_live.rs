@@ -99,3 +99,12 @@ fn every_song_plays_or_says_why_not() {
     println!("{plays} of {} play", SONGS.len());
     assert!(plays >= 15);
 }
+
+#[test]
+#[ignore = "needs the internet"]
+fn a_music_video_has_a_picture() {
+    let youtube = YouTube::connect().unwrap();
+    // Radiohead, "Creep", the music video.
+    let video = youtube.video("XFkzRNyygfk").unwrap();
+    assert!(video.bytes > 1_000_000 && video.seconds > 60.0);
+}

@@ -1024,6 +1024,7 @@ dependencies = [
  "ciel-core",
  "interprocess",
  "serde_json",
+ "windows",
  "windows-registry",
  "windows-sys 0.101.0",
 ]

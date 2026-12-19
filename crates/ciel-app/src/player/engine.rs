@@ -4,7 +4,7 @@ mod notes;
 mod orders;
 
 use std::{
-    sync::mpsc::Sender,
+    sync::{Arc, mpsc::Sender},
     time::{Duration, Instant},
 };
 
@@ -16,7 +16,7 @@ use ciel_core::{
 };
 
 use super::{
-    Now, Order, Shown,
+    Clock, Now, Order, Shown,
     loading::{Loaded, Loader},
     report::Reporter,
     settings::Settings,
@@ -75,10 +75,16 @@ pub struct Engine {
     failures: u32,
     saved: Instant,
     asked: Instant,
+    clock: Arc<Clock>,
 }
 
 impl Engine {
-    pub fn new(online: Online, orders: Sender<Order>, show: Box<dyn Fn(Shown) + Send>) -> Self {
+    pub fn new(
+        online: Online,
+        orders: Sender<Order>,
+        show: Box<dyn Fn(Shown) + Send>,
+        clock: Arc<Clock>,
+    ) -> Self {
         let settings = Settings::read(&online.store().settings);
         Self {
             loader: Loader::new(online.clone(), orders.clone()),
@@ -103,6 +109,7 @@ impl Engine {
             failures: 0,
             saved: Instant::now(),
             asked: Instant::now(),
+            clock,
         }
     }
 
@@ -267,6 +274,11 @@ impl Engine {
         }
         self.open_speaker();
         self.follow_song();
+        if let Some(entry) = self.queue.current() {
+            let moving = self.playing && self.front.is_some() && self.waiting_for.is_none();
+            self.clock
+                .set(&entry.track.video_id, self.position(), moving);
+        }
         self.prepare_next();
         if self.playing && self.saved.elapsed() >= SAVE_EVERY {
             self.save();
