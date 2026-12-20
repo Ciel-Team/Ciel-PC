@@ -4,6 +4,7 @@ mod decode;
 pub use decode::decode_all;
 pub mod analysis;
 pub mod automix;
+pub mod karaoke;
 pub mod lab;
 mod mix;
 mod remote;

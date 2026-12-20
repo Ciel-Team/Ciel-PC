@@ -21,7 +21,7 @@ pub const VOCAL_BINS: usize = VOCAL_FFT / 2 + 1;
 pub const VOCAL_HOP: usize = 1024;
 
 #[derive(Clone, Copy, Default)]
-pub(super) struct Complex {
+pub(crate) struct Complex {
     pub re: f64,
     pub im: f64,
 }
@@ -40,7 +40,7 @@ impl Complex {
 }
 
 /// Radix-2 and in place, as the native code, so the numbers round the same way.
-pub(super) fn fft(values: &mut [Complex]) {
+pub(crate) fn fft(values: &mut [Complex]) {
     let size = values.len();
     let mut swapped = 0;
     for index in 1..size {

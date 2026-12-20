@@ -8,7 +8,7 @@
 mod models;
 pub mod resample;
 mod song;
-mod spectra;
+pub(crate) mod spectra;
 mod tempo;
 
 pub use models::{

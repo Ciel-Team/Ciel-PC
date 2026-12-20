@@ -32,6 +32,7 @@ fn voice(frames: &[Frame]) -> Voice {
     Voice {
         frames: receive,
         heard: Arc::new(Heard::default()),
+        start: 0,
     }
 }
 

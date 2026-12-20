@@ -47,6 +47,10 @@ enum Order {
     Mute,
     Crossfade(f64),
     AutoMix(bool),
+    Karaoke(bool),
+    KaraokeLevel(f64),
+    /// The song whose lyrics are timed word by word, for Karaoke.
+    Singable(Option<String>),
     /// An AutoMix analysis finished.
     Analysed,
     LoopPrepared((String, String), Option<Box<engine::automix::Prepared>>),
@@ -90,6 +94,10 @@ pub struct Now {
     pub mix_window: Option<(f64, f64)>,
     /// How the coming mix goes: blend, filter, crossfade or loop.
     pub mix_style: Option<String>,
+    pub karaoke: bool,
+    pub karaoke_level: f64,
+    /// "", "preparing", "singing" or "failed".
+    pub karaoke_status: &'static str,
     pub radio: bool,
     /// Why the song won't play.
     pub problem: Option<String>,
@@ -177,6 +185,18 @@ impl Player {
 
     pub fn mute(&self) {
         self.order(Order::Mute);
+    }
+
+    pub fn set_karaoke(&self, on: bool) {
+        self.order(Order::Karaoke(on));
+    }
+
+    pub fn set_karaoke_level(&self, level: f64) {
+        self.order(Order::KaraokeLevel(level));
+    }
+
+    pub fn set_singable(&self, id: Option<String>) {
+        self.order(Order::Singable(id));
     }
 
     pub fn set_automix(&self, on: bool) {

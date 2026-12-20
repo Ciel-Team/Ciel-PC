@@ -6,6 +6,7 @@ import { Menus, Music, Pages } from "../state.slint";
 import { Label, Pressable } from "../pieces/basics.slint";
 import { Loader } from "../pieces/art.slint";
 import { IconButton } from "../pieces/buttons.slint";
+import { Slider } from "../pieces/controls.slint";
 import { PageMessage } from "../pieces/messages.slint";
 import { Lyric } from "state.slint";
 import { VerseLine } from "line.slint";
@@ -253,6 +254,27 @@ export component LyricsView inherits Rectangle {
                 icon: Icons.translate;
                 on: Lyric.translate;
                 clicked => { Lyric.toggle-translate(); }
+            }
+
+            // Karaoke, after Apple Music's Sing: how much of the vocal stays, while it's on.
+            if Lyric.singable && Music.now.karaoke: Slider {
+                width: Lines.sing-slider;
+                y: (parent.height - self.height) / 2;
+                label: "Vocal level";
+                value: Music.now.karaoke-level;
+                value-text: round(Music.now.karaoke-level * 100) + "%";
+                step: 0.05;
+                live: true;
+                set(level) => { Music.set-karaoke-level(level); }
+            }
+
+            if Lyric.singable: Tool {
+                width: Lines.tool;
+                height: Lines.tool;
+                label: !Music.now.karaoke ? "Sing along: turn the vocals down" : Music.now.karaoke-status == "failed" ? "Karaoke couldn’t read this song" : Music.now.karaoke-status == "preparing" ? "Getting the vocals ready" : "Stop singing along";
+                icon: Icons.microphone;
+                on: Music.now.karaoke;
+                clicked => { Music.set-karaoke(!Music.now.karaoke); }
             }
         }
     }

@@ -102,7 +102,10 @@ impl Engine {
         if self.automix.running.is_some() {
             return self.follow_mix();
         }
-        let wanted = self.settings.automix && self.playing && self.queue.repeat() != Repeat::One;
+        let wanted = self.settings.automix
+            && !self.karaoke.on
+            && self.playing
+            && self.queue.repeat() != Repeat::One;
         let (Some(front), Some(id)) = (
             &self.front,
             self.queue.current().map(|e| e.track.video_id.clone()),
@@ -332,7 +335,8 @@ impl Engine {
     }
 
     pub(super) fn heard_offset(&self) -> f64 {
-        self.automix.offset
+        // shortcut: Karaoke's delay counts from the moment it's turned on, not when the speaker takes it
+        self.karaoke.latency() + self.automix.offset
     }
 
     /// The listener took over (a seek, another song): the mix is dropped, and what they

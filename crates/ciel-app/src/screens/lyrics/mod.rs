@@ -163,15 +163,21 @@ fn show(app: &App, on: &Desk, found: Option<Found>) {
         view.set_state(if picked { "not-here" } else { "missing" }.into());
         (lyrics.lines, lyrics.spans) = Default::default();
         view.set_verses(list([]));
+        view.set_singable(false);
+        on.screen.player.set_singable(None);
         return;
     };
-    let timed = found.timed();
+    let (timed, words) = (found.timed(), found.by_words());
     (lyrics.lines, lyrics.spans) = timing::arrange(found.lines).into_iter().unzip();
     let lines = lyrics.lines.iter().zip(&lyrics.spans);
     view.set_verses(list(lines.map(|(line, span)| verse(line, *span))));
     view.set_lit(list(lyrics.lines.iter().map(|_| false)));
     view.set_focus(-1);
     view.set_timed(timed);
+    view.set_singable(words);
+    on.screen
+        .player
+        .set_singable(words.then(|| lyrics.song.clone()));
     view.set_source(name(found.source));
     view.set_state("found".into());
     lyrics.answers.insert(found.source, State::Found);

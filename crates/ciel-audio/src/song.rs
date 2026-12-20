@@ -66,6 +66,7 @@ impl Song {
         Voice {
             frames,
             heard: self.heard.clone(),
+            start: (self.from * f64::from(RATE)).round() as u64,
         }
     }
 

@@ -81,6 +81,10 @@ export struct Now {
     autoplay: bool,
     crossfade: int,
     automix: bool,
+    karaoke: bool,
+    karaoke-level: float,
+    // "", "preparing", "singing" or "failed".
+    karaoke-status: string,
     // The stretch of the song the coming AutoMix mix covers, in seconds; equal when none.
     mix-from: float,
     mix-to: float,
@@ -128,6 +132,8 @@ export global Music {
     callback autoplay;
     callback set-crossfade(int);
     callback set-automix(bool);
+    callback set-karaoke(bool);
+    callback set-karaoke-level(float);
     callback like;
     callback jump(int);
     callback play-next-again(int);

@@ -1,6 +1,7 @@
 //! What the player does with each order, and each time it looks at the song.
 
 pub mod automix;
+mod karaoke;
 mod notes;
 mod orders;
 pub mod sound;
@@ -84,6 +85,7 @@ pub struct Engine {
     clock: Arc<Clock>,
     sound: sound::Sound,
     automix: automix::AutoMix,
+    karaoke: karaoke::Karaoke,
 }
 
 impl Engine {
@@ -100,9 +102,11 @@ impl Engine {
             sound::Sound::read(&store, output),
         );
         drop(store);
+        let analyser = Analyser::new(online.clone(), orders.clone());
         Self {
             loader: Loader::new(online.clone(), orders.clone()),
-            automix: automix::AutoMix::new(Analyser::new(online.clone(), orders.clone())),
+            karaoke: karaoke::Karaoke::new(analyser.clone(), settings.karaoke_level),
+            automix: automix::AutoMix::new(analyser),
             reporter: Reporter::new(online.clone(), orders),
             online,
             show,
@@ -252,7 +256,7 @@ impl Engine {
         let left = self.duration() - self.position();
         let fits = self.front.is_some() && left >= SHORTEST_FADE;
         if fits {
-            self.settings.crossfade_sec.min(left)
+            self.crossfade().min(left)
         } else {
             0.0
         }
@@ -301,6 +305,7 @@ impl Engine {
         self.open_speaker();
         self.follow_song();
         self.mix_ahead();
+        self.sing_ahead();
         if let Some(entry) = self.queue.current() {
             let moving = self.playing && self.front.is_some() && self.waiting_for.is_none();
             self.clock
@@ -345,7 +350,7 @@ impl Engine {
     }
 
     fn can_fade(&self) -> bool {
-        let crossfade = self.settings.crossfade_sec;
+        let crossfade = self.crossfade();
         let ready = self
             .next
             .as_ref()
@@ -360,7 +365,7 @@ impl Engine {
     /// Fetches the next song shortly before its turn.
     fn prepare_next(&mut self) {
         let left = self.duration() - self.position();
-        if self.front.is_none() || left > EARLY + self.settings.crossfade_sec {
+        if self.front.is_none() || left > EARLY + self.crossfade() {
             return;
         }
         let Some(id) = self.queue.upcoming().map(|track| track.video_id.clone()) else {

@@ -49,6 +49,9 @@ impl Engine {
             automix_bars: self.settings.automix_bars,
             mix_window: self.automix.window,
             mix_style: self.automix.describe(),
+            karaoke: self.karaoke.on,
+            karaoke_level: self.settings.karaoke_level,
+            karaoke_status: self.karaoke.status,
             radio: self.queue.is_radio(),
             problem: self.problem.clone(),
         };

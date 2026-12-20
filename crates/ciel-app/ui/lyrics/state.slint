@@ -46,6 +46,8 @@ export global Lyric {
     in property <int> edition;
     // Plain text has no times to follow.
     in property <bool> timed;
+    // Timed word by word, so Karaoke is offered.
+    in property <bool> singable;
     // "", "loading", "found", "missing", or "not-here" when the picked provider has nothing.
     in property <string> state;
     in property <string> source;
