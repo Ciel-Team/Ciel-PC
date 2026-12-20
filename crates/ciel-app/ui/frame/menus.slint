@@ -4,6 +4,8 @@ import { Motion } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Account, Artist, Browse, Lists, MenuRow, Menus, Music, Pages, Toast } from "../state.slint";
 import { Song } from "../song.slint";
+import { Lyric } from "../lyrics/state.slint";
+import { Saved } from "../saved.slint";
 import { MenuPanel } from "../pieces/menu.slint";
 import { Piece } from "../pieces/tokens.slint";
 import { Frame } from "tokens.slint";
@@ -24,7 +26,10 @@ export component MenuLayer inherits Rectangle {
 
     // The last one stays while it fades away.
     changed open => {
-        if root.open == "song" { Song.load-rating(Menus.item.id); }
+        if root.open == "song" {
+            Song.load-rating(Menus.item.id);
+            Saved.look(Menus.item.id);
+        }
         if root.open != "" { root.showing = root.open; } else { root.closed(); }
     }
 
@@ -34,15 +39,17 @@ export component MenuLayer inherits Rectangle {
 
     // The menu is for the song playing, which can become its music video.
     property <bool> playing: Menus.item.id != "" && Menus.item.id == Music.now.item.id;
+    // A song on this computer that YouTube doesn't know.
+    property <bool> file: Menus.item.id.starts-with("file:");
     property <[MenuRow]> song: [
         { kind: "tile", id: "like", text: Song.rating == "liked" ? "Liked" : "Like", icon: Song.rating == "liked" ? Icons.star-fill : Icons.star, checked: Song.rating == "liked", disabled: Song.rating == "" },
         { kind: "tile", id: "dislike", text: Song.rating == "disliked" ? "Disliked" : "Dislike", icon: Song.rating == "disliked" ? Icons.dislike-fill : Icons.dislike, checked: Song.rating == "disliked", disabled: Song.rating == "" },
-        { kind: "tile", id: "share", text: "Share", icon: Icons.share },
-        { kind: Account.signed-in ? "line" : "hidden" },
-        { kind: Account.signed-in ? "" : "hidden", id: "playlists", text: "Add to playlist", icon: Icons.playlist-add, leads: true },
+        { kind: root.file ? "hidden" : "tile", id: "share", text: "Share", icon: Icons.share },
+        { kind: Account.signed-in && !root.file ? "line" : "hidden" },
+        { kind: Account.signed-in && !root.file ? "" : "hidden", id: "playlists", text: "Add to playlist", icon: Icons.playlist-add, leads: true },
         { kind: Menus.item.removal == "playlist" ? "" : "hidden", id: "remove", text: "Remove from this playlist", icon: Icons.playlist-remove },
         { kind: "line" },
-        { id: "radio", text: "Start radio", icon: Icons.radio },
+        { kind: root.file ? "hidden" : "", id: "radio", text: "Start radio", icon: Icons.radio },
         { id: "next", text: "Play next", icon: Icons.play-next },
         { id: "last", text: "Add to queue", icon: Icons.play-last },
         { kind: Menus.item.removal == "history" ? "" : "hidden", id: "remove", text: "Remove from history", icon: Icons.history },
@@ -50,8 +57,24 @@ export component MenuLayer inherits Rectangle {
         { id: "album", text: "Open album", icon: Icons.album },
         { id: "artist", text: "Open artist", icon: Icons.artist },
         { id: "info", text: "Song Info", icon: Icons.info },
+        { kind: Saved.state == "" || Saved.state == "saving" ? "" : "hidden", id: "download", text: Saved.state == "saving" ? "Downloading…" : "Download", icon: Icons.arrow-down, disabled: Saved.state == "saving" },
+        { kind: Saved.state == "saved" ? "" : "hidden", id: "unsave", text: "Remove download", icon: Icons.close },
+        { kind: Saved.state == "saved" || Saved.state == "file" ? "" : "hidden", id: "reveal", text: "Show in folder", icon: Icons.layers },
         { kind: root.playing ? "line" : "hidden" },
+        { kind: root.playing ? "" : "hidden", id: "lyrics-offset", text: "Lyrics offset", icon: Icons.sliders, trailing: Lyric.offset, leads: true },
         { kind: root.playing ? "" : "hidden", id: "convert", text: Music.converting ? "Converting…" : Music.only-version ? (Music.version == "video" ? "No Audio Version" : "No Video Version") : Music.version == "video" ? "Convert to Audio" : "Convert to Video", icon: Music.version == "video" ? Icons.note : Icons.video, disabled: Music.version == "" || Music.converting || Music.only-version },
+    ];
+    // shortcut: steps of 0.1 and 0.5 s where 2.x has a slider; draw one if people move it far.
+    property <[MenuRow]> lyrics-offset: [
+        { id: "back", text: "Back", icon: Icons.chevron-left },
+        { kind: "line" },
+        { kind: "heading", text: "Lyrics offset: " + (Lyric.offset == "" ? "0.0 s" : Lyric.offset) },
+        { id: "100", text: "0.1 s later" },
+        { id: "500", text: "0.5 s later" },
+        { id: "-100", text: "0.1 s earlier" },
+        { id: "-500", text: "0.5 s earlier" },
+        { kind: "line" },
+        { id: "0", text: "Reset", disabled: Lyric.offset == "" },
     ];
     property <[MenuRow]> album-order: [
         { id: "default", text: "Default order", checked: Lists.order == "default" },
@@ -99,6 +122,12 @@ export component MenuLayer inherits Rectangle {
         } else if root.showing == "album-order" {
             Lists.order = id;
             Lists.arrange();
+        } else if root.showing == "lyrics" {
+            if id == "settings" { Pages.dialog = "lyrics"; } else { Lyric.pick(id); }
+        } else if root.showing == "lyrics-offset" {
+            if id == "back" { Menus.open = "song"; } else { Lyric.shift(id.to-float()); }
+        } else if id == "lyrics-offset" {
+            Menus.open = "lyrics-offset";
         } else if root.showing == "playlists" {
             if id == "back" { Menus.open = root.came-from; } else { Song.add-to-playlist(root.adding, id); }
         } else if id == "playlists" {
@@ -137,6 +166,12 @@ export component MenuLayer inherits Rectangle {
             Pages.dialog = "song-info";
         } else if id == "convert" {
             Music.convert();
+        } else if id == "download" {
+            Saved.download(Menus.item.id);
+        } else if id == "unsave" {
+            Saved.remove(Menus.item.id);
+        } else if id == "reveal" {
+            Saved.reveal(Menus.item.id);
         } else if id == "share" {
             root.copy(Song.link(Menus.item.id));
         }
@@ -158,19 +193,20 @@ export component MenuLayer inherits Rectangle {
         property <length> over: Menus.y - self.height - Piece.menu-gap;
         property <bool> goes-over: Menus.above || self.under + self.height > root.height - Piece.menu-edge;
 
-        x: clamp(root.showing == "account" || root.showing == "activity" ? Menus.x : Menus.x + Menus.anchor-width - self.width, Piece.menu-edge, root.width - self.width - Piece.menu-edge);
+        x: clamp(root.showing == "account" || root.showing == "activity" || root.showing == "lyrics" ? Menus.x : Menus.x + Menus.anchor-width - self.width, Piece.menu-edge, root.width - self.width - Piece.menu-edge);
         y: max(Piece.menu-edge, self.goes-over ? self.over : self.under);
-        width: root.showing == "account" ? Piece.menu-wide : root.showing == "crossfade" ? Frame.crossfade-width : root.showing == "song" || root.showing == "playlists" ? Piece.menu-song : Piece.menu-width;
+        width: root.showing == "account" ? Piece.menu-wide : root.showing == "crossfade" ? Frame.crossfade-width : root.showing == "song" || root.showing == "playlists" || root.showing == "lyrics-offset" ? Piece.menu-song : Piece.menu-width;
         most: root.height - 2 * Piece.menu-edge;
         tiles-from: Account.signed-in ? 0 : 2;
         tiles-to: root.showing == "song" ? 3 : self.tiles-from;
+        open: Menus.open != "";
         opacity: root.openness;
         transform-scale: 0.94 + 0.06 * root.openness;
-        transform-origin: { x: root.showing == "account" || root.showing == "activity" ? 0px : self.width, y: self.goes-over ? self.height : 0px };
-        rows: root.showing == "account" ? Account.menu : root.showing == "activity" ? Browse.activities : root.showing == "crossfade" ? root.crossfade : root.showing == "up-next" ? root.up-next : root.showing == "album-order" ? root.album-order : root.showing == "album-more" || root.showing == "artist-more" ? root.page-more : root.showing == "playlists" ? Song.playlists : root.song;
+        transform-origin: { x: root.showing == "account" || root.showing == "activity" || root.showing == "lyrics" ? 0px : self.width, y: self.goes-over ? self.height : 0px };
+        rows: root.showing == "lyrics" ? Lyric.sources : root.showing == "lyrics-offset" ? root.lyrics-offset : root.showing == "account" ? Account.menu : root.showing == "activity" ? Browse.activities : root.showing == "crossfade" ? root.crossfade : root.showing == "up-next" ? root.up-next : root.showing == "album-order" ? root.album-order : root.showing == "album-more" || root.showing == "artist-more" ? root.page-more : root.showing == "playlists" ? Song.playlists : root.song;
         picked(id) => {
-            // A rating shows on its tile, so the menu stays.
-            if id != "like" && id != "dislike" { Menus.open = ""; }
+            // A rating shows on its tile and the offset in its heading, so the menu stays.
+            if id != "like" && id != "dislike" && (root.showing != "lyrics-offset" || id == "back") { Menus.open = ""; }
             root.pick(id);
         }
         close => { Menus.open = ""; }

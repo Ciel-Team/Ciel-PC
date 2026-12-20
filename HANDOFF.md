@@ -4,7 +4,7 @@ Updated 19 December 2026, for whoever picks this up next.
 
 ## Where things are
 
-- **Local copy:** `C:\Users\abbas\Documents\Codex\Ciel-Slint`, on `main`. `C:\Users\abbas\Ciel-Slint` is an older copy: don't work there.
+- **Local copy:** `C:\Users\abbas\Documents\Codex\Ciel-Slint`, on `phase-6` (phases 5 and 6, not committed). `C:\Users\abbas\Ciel-Slint` is an older copy: don't work there.
 - **GitHub:** everything is on `main`, the only branch.
 - **Today's app to copy from** is Ciel Desktop 2.0.5 (commit `dfdb167`): `C:\Users\abbas\Documents\Codex\2026-12-19\https-github-com-diimhaze-ciel-desktop\work\Ciel-Desktop\app\src`. Its files have Windows line endings, so read them with `tr -d '\r'`. The folder `C:\Users\abbas\cb-clean-20261217\Ciel-Desktop` is an **older** copy: don't copy from it.
 - **The owner's rule:** finish the whole phase before stopping, then ask about the next one.
@@ -42,8 +42,20 @@ Windows hands over rows that are wider than the picture. `video.rs` reads both s
 
 Albums, playlists and artists take their page colour from their picture (`screens/tint.rs`, `Look` and `Colors` in `tokens.slint`). Genre tiles borrow a cover from the genre's page (`screens/covers.rs`), recoloured by `Wash` in `pictures.rs`.
 
+### Lyrics, matching and moving covers (phase 5 so far)
+
+- `ciel-core/src/lyrics` asks the providers and reads their formats; `ciel-app/src/screens/lyrics` and `ui/lyrics` show them.
+- `ciel-core/src/matching` decides whether a song found elsewhere is the same recording.
+- `ciel-core/src/apple` reads Apple Music's public catalogue and artist pages, `canvas.rs` Ciel's own clips. `screens/apple.rs` decides what goes where and `screens/motion.rs` plays the clips round and round. Only what is in sight is fetched or moves.
+- `docs/phase-5.md` has what is left.
+
+### Phase 6: downloads, Local Music, Audio Lab, exclusive output
+
+On branch `phase-6`, uncommitted, on top of phase 5. `docs/phase-6.md` has what was checked and what wasn't. Settings → Appearance → Sound and Downloads opens the new page (`ui/pages/sound.slint`, `ui/pages/lab.slint`, `screens/sound.rs`); downloads and Local Music are `screens/saved/`, the effects `ciel-audio/src/lab/`, exclusive output `ciel-platform/src/exclusive.rs`.
+
 ## Checked
 
+- Until 20 December `cargo xtask check` looked at an older copy of the project on the owner's computer, because the tool kept the folder it was built in. It now looks at the folder it is run in. Earlier claims that the checks passed there are not proof; `15f17cb` had two faults of style.
 - `cargo xtask check` passes: format, lints, tidiness and all tests.
 - Live tests, run by hand: `cargo test -p ciel-platform --test video_live -- --ignored --nocapture` and `cargo test -p ciel-core --test youtube_live -- --ignored`. Of 20 real songs, 17 played; the other 3 are age-restricted.
 - On screen, signed out, with real music: Home, Search, Explore, a genre page, Moods, Radio and its stations, artist, album (About, Order, Search, menu, Shuffle), a 150-song playlist, the song menu, Song Info, the full player and two music videos. Dark for all; light, black and midnight for a few; a 760 × 560 window for Home, Radio, artist, album and the player.
@@ -59,12 +71,14 @@ Albums, playlists and artists take their page colour from their picture (`screen
 Each is marked `shortcut:` in the code with its limit. The ones a person would notice:
 
 - A light album cover turns the whole window light in dark mode, player bar and menus too, where today only the page does.
-- Photos on the pick cards hold still; Apple's moving covers come in phase 5. Moods and stations move as today.
-- Videos play at 720p, or lower when that is all there is; choosing the quality comes with phase 6's settings. The lyrics open in the full player but say they come in phase 5.
+- The "Similar" pick card shows one picture where today has up to three.
+- Auto quality for moving covers is the smallest file that is sharp, where today measures the connection.
+- Lyrics use Segoe UI, since Ciel's own lyric font only exists in a web format.
+- Videos play at 720p, or lower when that is all there is; there is no quality to choose yet.
 - Search covers YouTube Music only; the other scopes come with addons.
-- Library leaves out Downloads and Local Music (phase 6) and Replay (phase 8).
+- Library leaves out Replay (phase 8).
 
 ## Next
 
 1. The owner signs in, tries what is under "Not checked", and approves phase 4.
-2. Then ask about phase 5.
+2. Phase 5: add-ons, artist signatures, Spotify and Discord, which all need something from the owner.

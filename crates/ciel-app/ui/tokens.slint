@@ -127,6 +127,9 @@ export global Colors {
     out property <color> station-middle: #00000055;
     out property <color> station-foot: #000000dd;
     out property <color> playing-plate: #00000085;
+    // Buttons over a photograph, whatever its colours.
+    out property <color> photo-button: #26262a85;
+    out property <color> photo-button-hover: #26262abf;
     out property <color> scrim: #00000073;
     out property <color> toast: #1e1e22eb;
     out property <color> toast-button: #ffffff24;
@@ -214,7 +217,7 @@ export global Fonts {
 
 // Reduced motion makes every change happen at once.
 export global Motion {
-    pure function unless-still(time: duration) -> duration {
+    public pure function unless-still(time: duration) -> duration {
         return Look.still ? 0ms : time;
     }
 
@@ -227,6 +230,9 @@ export global Motion {
     out property <duration> sheet-settle: root.unless-still(320ms);
     out property <duration> quick: root.unless-still(150ms);
     out property <duration> art: root.unless-still(250ms);
+    // How long a row stays put before it counts as at rest.
+    out property <duration> rest: 160ms;
+    out property <duration> clip: root.unless-still(600ms);
     out property <duration> theme: root.unless-still(280ms);
     out property <duration> panel: root.unless-still(300ms);
     out property <duration> morph: root.unless-still(340ms);

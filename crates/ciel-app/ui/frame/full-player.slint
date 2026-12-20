@@ -8,7 +8,10 @@ import { IconButton } from "../pieces/buttons.slint";
 import { Slider } from "../pieces/controls.slint";
 import { Artwork } from "../pieces/art.slint";
 import { Controls, CornerButton, Film, Grabber, VolumeCorner } from "full-controls.slint";
-import { Lyrics, UpNext } from "side-panel.slint";
+import { UpNext } from "side-panel.slint";
+import { SongMotion } from "../motion.slint";
+import { LyricsView } from "../lyrics/view.slint";
+import { Lines } from "../lyrics/tokens.slint";
 import { Frame } from "tokens.slint";
 
 // Where the player bar and the cover in it are.
@@ -209,6 +212,7 @@ export component FullPlayer inherits Rectangle {
                         if !Music.show-video: Artwork {
                             border-radius: Frame.full-art-radius;
                             source: Music.now.item.art;
+                            if root.open: SongMotion { }
                         }
 
                         if Music.show-video: Film {
@@ -305,7 +309,7 @@ export component FullPlayer inherits Rectangle {
 
                     if Music.full-panel == "up-next": UpNext { }
 
-                    if Music.full-panel == "lyrics": Lyrics { }
+                    if Music.full-panel == "lyrics": LyricsView { full: true; }
                 }
 
                 VolumeCorner {
@@ -331,7 +335,7 @@ export component FullPlayer inherits Rectangle {
 
                 TouchArea { }
 
-                Lyrics { }
+                LyricsView { picker-top: Lines.pill-over; }
 
                 Rectangle {
                     x: 0px;

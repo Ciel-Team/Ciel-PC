@@ -17,14 +17,41 @@ use crate::{
     mix::{Mixer, Order, Voice},
 };
 
+/// A way to the speakers other than the usual one, such as Windows' exclusive output.
+pub trait Outlet {
+    /// The device went away, so the speakers must be opened again.
+    fn lost(&self) -> bool;
+}
+
+/// Fills interleaved stereo sound for an [`Outlet`].
+pub type Fill = Box<dyn FnMut(&mut [f32]) + Send>;
+
+enum Stream {
+    // Kept only so the sound goes on.
+    Usual(#[allow(dead_code)] cpal::Stream),
+    Other(Box<dyn Outlet>),
+}
+
 /// Sound plays for as long as this is kept.
 pub struct Speaker {
-    _stream: cpal::Stream,
+    stream: Stream,
     orders: Sender<Order>,
     lost: Arc<AtomicBool>,
 }
 
 impl Speaker {
+    /// Through something else, at Ciel's own rate. `open` says why, if it can't.
+    pub fn open_through(open: impl FnOnce(u32, Fill) -> Result<Box<dyn Outlet>>) -> Result<Self> {
+        let (orders, receive) = channel();
+        let mut mixer = Mixer::new(receive);
+        let outlet = open(RATE, Box::new(move |out| mixer.fill(out)))?;
+        Ok(Self {
+            stream: Stream::Other(outlet),
+            orders,
+            lost: Arc::default(),
+        })
+    }
+
     pub fn open() -> Result<Self> {
         let device = cpal::default_host()
             .default_output_device()
@@ -51,7 +78,7 @@ impl Speaker {
         )?;
         stream.play()?;
         Ok(Self {
-            _stream: stream,
+            stream: Stream::Usual(stream),
             orders,
             lost,
         })
@@ -59,7 +86,10 @@ impl Speaker {
 
     /// Headphones unplugged, say: open the speakers again.
     pub fn lost(&self) -> bool {
-        self.lost.load(Relaxed)
+        match &self.stream {
+            Stream::Usual(_) => self.lost.load(Relaxed),
+            Stream::Other(outlet) => outlet.lost(),
+        }
     }
 
     pub fn play(&self, voice: Voice) {
@@ -77,6 +107,11 @@ impl Speaker {
 
     pub fn pause(&self, paused: bool) {
         self.order(Order::Pause(paused));
+    }
+
+    /// Audio Lab's settings; turned all off, sound passes untouched.
+    pub fn set_lab(&self, settings: crate::lab::Settings) {
+        self.order(Order::Lab(Box::new(settings)));
     }
 
     /// From 0 to 1.

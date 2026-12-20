@@ -1,4 +1,4 @@
-//! Turns a WebM/Opus or MP4/AAC file into stereo sound at one fixed rate.
+//! Turns a song file (YouTube's WebM and MP4, or FLAC, MP3, WAV, AIFF, Ogg) into stereo sound at one fixed rate.
 
 use std::io::{Seek, SeekFrom};
 
@@ -142,7 +142,7 @@ fn to_stereo(sample: &[f32]) -> Frame {
     }
 }
 
-fn read_container(stream: MediaSourceStream<'static>) -> Result<Box<dyn FormatReader>> {
+pub(crate) fn read_container(stream: MediaSourceStream<'static>) -> Result<Box<dyn FormatReader>> {
     let defaults = (Default::default(), Default::default(), Default::default());
     Ok(symphonia::default::get_probe().probe(&defaults.0, stream, defaults.1, defaults.2)?)
 }

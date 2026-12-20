@@ -61,7 +61,7 @@ component SectionRow inherits Pressable {
 }
 
 // The sections, then the newest playlists and albums when signed in.
-// shortcut: Downloads and Local Music join the list with phase 6, Replay with phase 8.
+// shortcut: Replay joins the list with phase 8.
 export component LibraryPage inherits PageBody {
     property <[Section]> sections: [
         { title: "Playlists", icon: Icons.list-music, page: "/library/playlists" },
@@ -69,6 +69,8 @@ export component LibraryPage inherits PageBody {
         { title: "Artists", icon: Icons.people, page: "/library/artists" },
         { title: "Songs", icon: Icons.note, page: "/library/songs" },
         { title: "Recently Played", icon: Icons.clock, page: "/library/recent" },
+        { title: "Downloads", icon: Icons.arrow-down, page: "/library/downloads" },
+        { title: "Local Music", icon: Icons.waveform, page: "/library/local" },
     ];
 
     PageTitle { title: "Library"; }

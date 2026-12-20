@@ -239,6 +239,27 @@ fn best_match(card: &Value) -> Option<Item> {
     })
 }
 
+/// The videos YouTube's own site found. One without a length is a live broadcast, which can't play.
+pub fn site_videos(reply: &Value) -> Vec<Track> {
+    let videos = find_all(reply, "videoRenderer").into_iter();
+    let read = |video: &Value| {
+        let channel = &video["ownerText"]["runs"][0];
+        Some(Track {
+            video_id: string(&video["videoId"])?,
+            title: text(&video["title"]),
+            artists: vec![Named {
+                name: string(&channel["text"])?,
+                id: link(&channel["navigationEndpoint"]).map(|page| page.browse_id),
+            }],
+            duration_sec: Some(super::read::seconds(&text(&video["lengthText"]))?),
+            thumbnail: artwork(video),
+            plays: Some("YouTube".into()),
+            ..Track::default()
+        })
+    };
+    videos.filter_map(read).collect()
+}
+
 /// The rows of a search for songs or videos only.
 pub fn found_tracks(reply: &Value) -> Vec<Track> {
     tracks(&find(&reply["contents"], LIST)["contents"])
@@ -337,4 +358,24 @@ fn both<'a>(reply: &'a Value, first: &str, later: &str) -> Vec<&'a Value> {
     let mut found = find_all(reply, first);
     found.extend(find_all(reply, later));
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    #[test]
+    fn a_live_broadcast_is_not_a_song() {
+        let video = json!({
+            "videoId": "n9Xgj8RRgmE",
+            "title": { "runs": [{ "text": "Let Down" }] },
+            "lengthText": { "simpleText": "4:58" },
+            "ownerText": { "runs": [{ "text": "Radiohead" }] },
+        });
+        let mut live = video.clone();
+        live["lengthText"].take();
+        let reply = json!([{ "videoRenderer": live }, { "videoRenderer": video }]);
+        let found = super::site_videos(&reply);
+        assert_eq!((found.len(), found[0].duration_sec), (1, Some(298.0)));
+    }
 }

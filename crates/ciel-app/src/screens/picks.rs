@@ -1,7 +1,6 @@
 //! Home's "Picked for you" cards and its Recently Played, as today.
 //!
-//! shortcut: photos hold still and an artist collage shows one picture; Apple’s moving covers
-//! come in phase 5.
+//! shortcut: an artist collage shows one picture, until someone misses the other two.
 
 use std::{
     collections::HashSet,
@@ -18,7 +17,7 @@ use ciel_core::{
 use slint::ComponentHandle;
 
 use super::{Screen, list, mood_art, song, tell};
-use crate::{Account, Browse, Pages as View, PickCard, Shelf as ShelfRow};
+use crate::{Account, Browse, Moving, Pages as View, PickCard, Shelf as ShelfRow};
 
 #[derive(Clone)]
 pub(super) struct Picks {
@@ -35,6 +34,14 @@ impl Picks {
         let on = picks.clone();
         let app = screen.window.unwrap();
         app.global::<View>().on_play_pick(move |at| on.play(at));
+        let on = picks.clone();
+        app.global::<Moving>().on_pick(move |at| {
+            let pick = on.get(at);
+            let of = |kind| pick.as_ref().filter(|pick| pick.kind == kind);
+            let release = of(PickKind::Release).map(|pick| (&*pick.title, &*pick.artist));
+            let artist = of(PickKind::Artist).map(|pick| &*pick.title);
+            on.screen.roll_pick(release, artist);
+        });
         picks
     }
 
@@ -82,16 +89,13 @@ impl Picks {
         );
     }
 
+    fn get(&self, at: i32) -> Option<Pick> {
+        let shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
+        shown.get(at as usize).cloned()
+    }
+
     fn play(&self, at: i32) {
-        let Some(pick) = self
-            .shown
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(at as usize)
-            .cloned()
-        else {
-            return;
-        };
+        let Some(pick) = self.get(at) else { return };
         let app = self.screen.window.unwrap();
         let view = app.global::<View>();
         if pick.kind == PickKind::Release {

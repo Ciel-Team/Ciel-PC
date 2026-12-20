@@ -90,6 +90,11 @@ impl YouTube {
         Some(cookies.unwrap_or_else(PoisonError::into_inner).clone())
     }
 
+    /// Where YouTube thinks the person is.
+    pub fn country(&self) -> &str {
+        &self.country
+    }
+
     /// The same visitor, shown what another country sees.
     pub fn in_country(&self, country: &str) -> Self {
         Self {

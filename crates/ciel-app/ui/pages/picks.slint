@@ -1,17 +1,19 @@
 // Home's Picked for you, as today.
 
-import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Pages, PickCard } from "../state.slint";
 import { Artwork } from "../pieces/art.slint";
 import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
 import { Piece } from "../pieces/tokens.slint";
 import { MoodDrawing, StationArt } from "../pieces/mood.slint";
+import { Moving, MovingPicture } from "../motion.slint";
 import { Page } from "tokens.slint";
 
 component PickTile inherits Pressable {
     in property <PickCard> pick;
     in property <int> index;
+    in property <bool> moves;
 
     radius: Piece.mood-radius;
     label: root.pick.eyebrow + ", " + root.pick.title;
@@ -27,6 +29,7 @@ component PickTile inherits Pressable {
         if root.pick.art != "": Artwork {
             border-radius: 0px;
             source: root.pick.art;
+            if root.moves: MovingPicture { source: Moving.page; }
         }
 
         if root.pick.station != "": StationArt { discovery: root.pick.station == "discovery"; }
@@ -71,6 +74,26 @@ component PickTile inherits Pressable {
 
 export component PickedForYou inherits Rectangle {
     property <length> card: min((root.width - 2 * Sizes.margin) * Page.pick-share, Page.pick-card);
+    // The first card, or after a scroll the one nearest the middle.
+    property <int> middle: row.content-x > -Page.pick-gap ? 0 : clamp(round((row.width / 2 - row.content-x - Sizes.margin - root.card / 2) / (root.card + Page.pick-gap)), 0, Pages.picks.length - 1);
+    property <int> owner;
+    property <string> moving: Pages.picks[root.owner].title;
+    property <length> scrolled: row.content-x;
+    init => { Moving.pick(root.owner); }
+    changed moving => { Moving.pick(root.owner); }
+    changed scrolled => {
+        rest.start();
+        rest.restart();
+    }
+
+    rest := Timer {
+        interval: Motion.rest;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.owner = root.middle;
+        }
+    }
 
     height: Piece.shelf-top + Piece.shelf-head + root.card * Page.pick-shape;
 
@@ -81,7 +104,7 @@ export component PickedForYou inherits Rectangle {
         style: Fonts.title-2-bold;
     }
 
-    Flickable {
+    row := Flickable {
         y: Piece.shelf-top + Piece.shelf-head;
         height: root.card * Page.pick-shape;
         content-width: max(self.width, Pages.picks.length * (root.card + Page.pick-gap) - Page.pick-gap + 2 * Sizes.margin);
@@ -92,6 +115,7 @@ export component PickedForYou inherits Rectangle {
             height: root.card * Page.pick-shape;
             pick: pick;
             index: i;
+            moves: root.owner == i;
         }
     }
 }

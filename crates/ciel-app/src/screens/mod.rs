@@ -1,19 +1,26 @@
 //! Joins the window to the player and to YouTube Music.
 
 mod account;
+mod apple;
 mod artist;
 mod browse;
 mod covers;
+mod discord;
 mod list_info;
 mod lists;
+mod lyrics;
 mod mood_art;
 mod moods;
+#[cfg(windows)]
+mod motion;
 mod music;
 mod pages;
 mod picks;
 mod radio;
+mod saved;
 mod search;
 mod song;
+mod sound;
 mod stations;
 mod tint;
 mod version;
@@ -42,17 +49,27 @@ struct Screen {
     online: Online,
     player: Arc<Player>,
     songs: Songs,
+    extras: apple::Extras,
+    profile: discord::Profile,
+    saved: saved::Shelf,
 }
 
-/// Keep the player: the music stops when it goes.
-pub fn join(app: &App, online: &Online) -> Result<Arc<Player>> {
-    let songs = Songs::default();
-    let player = Arc::new(music::start(app, online, &songs)?);
+/// Close the player at the end, so the place in the song is saved.
+pub fn join(
+    app: &App,
+    online: &Online,
+    downloads: ciel_core::downloads::Downloads,
+) -> Result<Arc<Player>> {
+    let (songs, profile) = (Songs::default(), discord::Profile::default());
+    let player = Arc::new(music::start(app, online, &songs, &profile)?);
     let screen = Screen {
         window: app.as_weak(),
         online: online.clone(),
         player: player.clone(),
         songs,
+        extras: apple::Extras::default(),
+        profile,
+        saved: saved::Shelf::default(),
     };
     music::join(app, &screen);
     pages::join(app, &screen);
@@ -60,6 +77,11 @@ pub fn join(app: &App, online: &Online) -> Result<Arc<Player>> {
     song::join(app, &screen);
     covers::join(app, &screen);
     version::join(app, &screen);
+    lyrics::join(app, &screen);
+    apple::join(app, &screen);
+    discord::join(app, &screen);
+    saved::join(app, &screen, downloads);
+    sound::join(app, &screen);
     mood_art::join(app);
     #[cfg(windows)]
     video::join(&screen);

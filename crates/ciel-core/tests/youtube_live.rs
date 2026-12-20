@@ -27,6 +27,13 @@ fn every_page_answers() {
     assert!(!youtube.suggestions("radio").unwrap().queries.is_empty());
     assert!(youtube.search_songs("radiohead creep").unwrap().len() > 5);
     assert!(youtube.search_videos("radiohead creep").unwrap().len() > 5);
+    assert!(
+        youtube
+            .search_site("radiohead let down live")
+            .unwrap()
+            .len()
+            > 5
+    );
 
     let album = youtube.album(&found.albums[0].id).unwrap();
     assert!(!album.tracks.is_empty() && !album.artists.is_empty());

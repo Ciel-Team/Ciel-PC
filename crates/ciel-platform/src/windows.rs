@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use anyhow::{Result, ensure};
+use windows::Networking::Connectivity::{NetworkCostType, NetworkInformation};
 use windows_registry::CURRENT_USER;
 use windows_sys::Win32::UI::{
     Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
@@ -64,6 +65,16 @@ pub fn wants_stillness() -> bool {
         SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut animates).cast(), 0)
     };
     known != 0 && animates == 0
+}
+
+/// Whether the internet here is paid for by the amount used. Unknown counts as no.
+pub fn is_metered() -> bool {
+    let cost = || {
+        let connection = NetworkInformation::GetInternetConnectionProfile()?;
+        connection.GetConnectionCost()?.NetworkCostType()
+    };
+    let paid = [NetworkCostType::Fixed, NetworkCostType::Variable];
+    cost().is_ok_and(|cost: NetworkCostType| paid.contains(&cost))
 }
 
 pub(crate) fn show_problem(text: &str) {

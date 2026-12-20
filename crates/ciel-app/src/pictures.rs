@@ -10,9 +10,9 @@ use std::{
     thread,
 };
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use ciel_core::pictures::{self, Pictures};
-use slint::{Color, ComponentHandle, Image, Rgb8Pixel, SharedPixelBuffer, Weak};
+use slint::{Color, ComponentHandle, Image, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer, Weak};
 
 use crate::App;
 
@@ -21,7 +21,27 @@ const AT_ONCE: usize = 6;
 /// How much may be kept before old ones go: 128 MB.
 const ROOM: usize = 128 << 20;
 
-type Pixels = SharedPixelBuffer<Rgb8Pixel>;
+enum Pixels {
+    Solid(SharedPixelBuffer<Rgb8Pixel>),
+    /// An artist's lettering has nothing behind it.
+    Clear(SharedPixelBuffer<Rgba8Pixel>),
+}
+
+impl Pixels {
+    /// The picture and how much memory it takes.
+    fn finish(self) -> (Image, usize) {
+        match self {
+            Self::Solid(pixels) => {
+                let size = pixels.as_bytes().len();
+                (Image::from_rgb8(pixels), size)
+            }
+            Self::Clear(pixels) => {
+                let size = pixels.as_bytes().len();
+                (Image::from_rgba8(pixels), size)
+            }
+        }
+    }
+}
 
 #[derive(Default)]
 struct Album {
@@ -81,14 +101,29 @@ fn fetch(wanted: &Mutex<Receiver<String>>, window: &Weak<App>) {
 
 fn open(source: &Pictures, address: &str) -> Result<Pixels> {
     let (wash, address) = Wash::of(address);
-    let mut picture = image::load_from_memory(&source.load(address)?)?.into_rgb8();
+    // A song file's own cover, for downloads and Local Music.
+    let bytes = match address.strip_prefix("cover:") {
+        Some(path) => {
+            ciel_audio::cover(std::path::Path::new(path))?.context("the file has no cover")?
+        }
+        None => source.load(address)?,
+    };
+    let picture = image::load_from_memory(&bytes)?;
+    if picture.color().has_alpha() && wash.is_none() {
+        let picture = picture.into_rgba8();
+        let (width, height) = picture.dimensions();
+        let pixels = SharedPixelBuffer::clone_from_slice(picture.as_raw(), width, height);
+        return Ok(Pixels::Clear(pixels));
+    }
+    let mut picture = picture.into_rgb8();
     if let Some((wash, tint)) = wash {
         picture
             .pixels_mut()
             .for_each(|p| p.0 = wash.apply(p.0, tint));
     }
     let (width, height) = picture.dimensions();
-    Ok(Pixels::clone_from_slice(picture.as_raw(), width, height))
+    let pixels = SharedPixelBuffer::clone_from_slice(picture.as_raw(), width, height);
+    Ok(Pixels::Solid(pixels))
 }
 
 /// How a mood or genre tile colours the cover it borrows. Written in front of the cover's
@@ -148,10 +183,9 @@ impl Album {
             self.forget(&address);
             return;
         };
-        let size = pixels.as_bytes().len();
+        let (picture, size) = pixels.finish();
         self.size += size;
-        self.pictures
-            .insert(address, (Some(Image::from_rgb8(pixels)), size));
+        self.pictures.insert(address, (Some(picture), size));
         if self.size > ROOM {
             let old: Vec<String> = self.out_of_sight(now);
             for address in old {
@@ -199,7 +233,12 @@ mod tests {
     #[test]
     fn forgets_what_was_out_of_sight_longest() {
         let mut album = Album::default();
-        let quarter = || Some(Pixels::new(4096, (ROOM / 4 / 4096 / 3) as u32 + 1));
+        let quarter = || {
+            Some(Pixels::Solid(SharedPixelBuffer::new(
+                4096,
+                (ROOM / 4 / 4096 / 3) as u32 + 1,
+            )))
+        };
         for (now, name) in ["a", "b", "c", "d"].into_iter().enumerate() {
             album.seen.insert(name.into(), now as i32);
             album.keep(name.into(), quarter(), now as i32);

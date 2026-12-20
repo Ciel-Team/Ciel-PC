@@ -91,7 +91,9 @@ impl Pages {
 
     /// Each kind of page loads itself when its address comes up.
     fn arrive(&self, page: &str) {
-        tint::clear(&self.screen.window.unwrap());
+        let app = self.screen.window.unwrap();
+        tint::clear(&app);
+        self.screen.extras.clear(&app);
         self.lists.show(page);
         self.artists.show(page);
         self.browse.show(page);

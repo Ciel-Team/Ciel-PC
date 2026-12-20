@@ -3,6 +3,7 @@
 
 mod engine;
 mod loading;
+pub mod local;
 mod report;
 mod settings;
 #[cfg(test)]
@@ -24,6 +25,7 @@ use ciel_core::{
     youtube::{Play, Version},
 };
 use engine::Engine;
+pub use engine::sound::{read_exclusive, read_lab};
 use loading::Loaded;
 
 use crate::online::Online;
@@ -43,6 +45,8 @@ enum Order {
     Volume(f64),
     Mute,
     Crossfade(f64),
+    Lab(Box<ciel_audio::lab::Settings>),
+    Exclusive(bool),
     /// Somebody signed in or out.
     AccountChanged,
     Close,
@@ -108,22 +112,30 @@ impl Clock {
 pub struct Player {
     orders: Sender<Order>,
     pub clock: Arc<Clock>,
-    thread: Option<JoinHandle<()>>,
+    /// What the settings say about the way sound goes out.
+    pub output: Arc<engine::sound::Output>,
+    thread: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl Player {
     pub fn start(online: Online, show: impl Fn(Shown) + Send + 'static) -> Result<Self> {
         let (orders, receive) = channel();
         let (sender, clock) = (orders.clone(), Arc::new(Clock::default()));
+        let output = Arc::new(engine::sound::Output::default());
+        let said = output.clone();
         let ticks = clock.clone();
         let thread = thread::Builder::new()
             .name("player".into())
-            .spawn(move || run(Engine::new(online, sender, Box::new(show), ticks), &receive))
+            .spawn(move || {
+                let engine = Engine::new(online, sender, Box::new(show), ticks, said);
+                run(engine, &receive);
+            })
             .context("the player didn’t start")?;
         Ok(Self {
             orders,
-            thread: Some(thread),
+            thread: Mutex::new(Some(thread)),
             clock,
+            output,
         })
     }
 
@@ -160,22 +172,29 @@ impl Player {
         self.order(Order::Crossfade(seconds));
     }
 
+    pub fn set_lab(&self, settings: ciel_audio::lab::Settings) {
+        self.order(Order::Lab(Box::new(settings)));
+    }
+
+    pub fn set_exclusive(&self, on: bool) {
+        self.order(Order::Exclusive(on));
+    }
+
     pub fn account_changed(&self) {
         self.order(Order::AccountChanged);
     }
 
-    fn order(&self, order: Order) {
-        let _ = self.orders.send(order);
-    }
-}
-
-impl Drop for Player {
-    /// Waits until the place in the song is saved.
-    fn drop(&mut self) {
+    /// Stops the music and waits until the place in the song is saved.
+    pub fn close(&self) {
         self.order(Order::Close);
-        if let Some(thread) = self.thread.take() {
+        let thread = self.thread.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(thread) = { thread }.take() {
             let _ = thread.join();
         }
+    }
+
+    fn order(&self, order: Order) {
+        let _ = self.orders.send(order);
     }
 }
 

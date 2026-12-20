@@ -58,7 +58,11 @@ fn run() -> Result<()> {
     let app = App::new()?;
     look::join(&app, &online);
     pictures::join(&app);
-    let player = screens::join(&app, &online)?;
+    let player = screens::join(
+        &app,
+        &online,
+        ciel_core::downloads::Downloads::new(&library),
+    )?;
     open_link(&app, &args);
     // Today's odds of asking for support when Ciel opens.
     if RandomState::new().hash_one(0).is_multiple_of(20) {
@@ -79,8 +83,7 @@ fn run() -> Result<()> {
     });
     app.run()?;
     // Saves the place in the song, which the files below then hold.
-    drop(app);
-    drop(player);
+    player.close();
     let session = online.save_session();
     online.store().save().and(session)
 }

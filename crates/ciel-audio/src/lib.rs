@@ -1,16 +1,19 @@
 //! Makes sound: decoding, jumping, fading from song to song, and the speakers.
 
 mod decode;
+pub mod lab;
 mod mix;
 mod remote;
 mod resample;
 mod song;
 mod speaker;
+mod tags;
 
 pub use mix::Voice;
 pub use remote::RemoteFile;
 pub use song::Song;
-pub use speaker::Speaker;
+pub use speaker::{Fill, Outlet, Speaker};
+pub use tags::{Tags, cover, tags};
 
 /// Everything is mixed at this rate. It is Opus's own, so most songs stay untouched.
 const RATE: u32 = 48_000;

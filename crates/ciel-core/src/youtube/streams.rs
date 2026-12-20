@@ -88,11 +88,39 @@ impl YouTube {
 
     /// Saves a video's picture to a file, part by part, as Ciel fetches sound.
     pub fn save_video(&self, id: &str, file: &std::path::Path) -> anyhow::Result<()> {
-        use std::io::Write;
         let stream = self.video(id)?;
-        let mut out = std::io::BufWriter::new(std::fs::File::create(file)?);
-        let mut from = 0;
-        while from < stream.bytes {
+        Ok(std::fs::write(file, self.read_all(&stream, |_| true)?)?)
+    }
+
+    /// Where the song is as AAC in an M4A file, the kind 2.x saves.
+    pub fn m4a(&self, id: &str) -> Result<Stream, Refusal> {
+        let answer = self.ask_player(id).map_err(|error| Refusal {
+            reason: format!("YouTube can’t be reached: {error}"),
+            settled: false,
+        })?;
+        read_stream(&answer, &WANTED[1..])
+    }
+
+    /// The whole song as M4A, for a download.
+    /// shortcut: about a third of connections get every address refused (403), playing
+    /// too, and asking again on the same one never helps; reconnect when that is fixed.
+    pub fn read_m4a(&self, id: &str) -> anyhow::Result<Vec<u8>> {
+        self.read_all(&self.m4a(id)?, |_| true)
+    }
+
+    /// The whole file, part by part. `going` hears how far it got, from 0 to 1, and
+    /// stops it by answering false.
+    pub fn read_all(
+        &self,
+        stream: &Stream,
+        mut going: impl FnMut(f64) -> bool,
+    ) -> anyhow::Result<Vec<u8>> {
+        let mut all = Vec::with_capacity(stream.bytes as usize);
+        while (all.len() as u64) < stream.bytes {
+            let from = all.len() as u64;
+            if !going(from as f64 / stream.bytes as f64) {
+                anyhow::bail!("stopped");
+            }
             let to = (from + PART).min(stream.bytes);
             let range = format!("bytes={from}-{}", to - 1);
             let part = persist(|| {
@@ -104,10 +132,11 @@ impl YouTube {
                     .limit(PART)
                     .read_to_vec()
             })?;
-            out.write_all(&part)?;
-            from = to;
+            anyhow::ensure!(!part.is_empty(), "the file stopped arriving");
+            all.extend(part);
         }
-        Ok(out.flush()?)
+        going(1.0);
+        Ok(all)
     }
 
     fn ask_player(&self, id: &str) -> Result<Value, ureq::Error> {

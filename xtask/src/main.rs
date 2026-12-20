@@ -11,7 +11,9 @@ use anyhow::{Context, Result, bail, ensure};
 const LONGEST_FILE: usize = 400;
 
 fn main() -> Result<()> {
-    env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/.."))?;
+    // Asked each time, since a copied build folder would remember where it was built.
+    let here = env::var_os("CARGO_MANIFEST_DIR").context("run this through cargo")?;
+    env::set_current_dir(Path::new(&here).join(".."))?;
     ensure!(
         env::args().nth(1).as_deref() == Some("check"),
         "the only command is: cargo xtask check"

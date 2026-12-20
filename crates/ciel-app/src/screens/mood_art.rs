@@ -224,8 +224,11 @@ fn parts(id: &str) -> Vec<Part> {
     }
 }
 
-/// The line a mood draws or dashes, as points, and the length of a dash and its gap.
-fn line(id: &str) -> Option<(Vec<Point>, Option<(f64, f64)>)> {
+/// A line's points, and the length of a dash and its gap where it has them.
+type Line = (Vec<Point>, Option<(f64, f64)>);
+
+/// The line a mood draws or dashes.
+fn line(id: &str) -> Option<Line> {
     Some(match id {
         "FEELING_BLUE" => {
             let spiral = (0..=240).map(|i| {

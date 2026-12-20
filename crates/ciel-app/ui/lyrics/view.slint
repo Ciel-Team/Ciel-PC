@@ -1,0 +1,259 @@
+// The lyrics: beside the page, beside the artwork, and over a music video.
+
+import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Menus, Music, Pages } from "../state.slint";
+import { Label, Pressable } from "../pieces/basics.slint";
+import { Loader } from "../pieces/art.slint";
+import { IconButton } from "../pieces/buttons.slint";
+import { PageMessage } from "../pieces/messages.slint";
+import { Lyric } from "state.slint";
+import { VerseLine } from "line.slint";
+import { Lines } from "tokens.slint";
+
+component Glass inherits Rectangle {
+    in property <bool> clear;
+
+    border-radius: self.height / 2;
+    background: root.clear ? transparent : Colors.thick-platter;
+    backdrop-blur: root.clear ? 0px : Lines.pill-blur;
+    border-width: root.clear ? 0px : Sizes.hairline;
+    border-color: Colors.glass-edge;
+}
+
+component Tool inherits IconButton {
+    icon-size: Lines.tool-icon;
+    hover-fill: Colors.quinary;
+}
+
+// Which provider these are from, and the way to the others.
+component Picker inherits HorizontalLayout {
+    out property <bool> pointed: source.hovered || source.focused || settings.hovered || settings.focused;
+
+    padding: Lines.pill-inset;
+    spacing: Lines.pill-inset;
+
+    source := Pressable {
+        width: words.preferred-width;
+        radius: self.height / 2;
+        label: "Lyrics provider";
+        clicked => { Menus.show("lyrics", self.absolute-position, self.width, self.height, false); }
+
+        Rectangle {
+            border-radius: source.radius;
+            background: source.hovered ? Colors.quinary : transparent;
+        }
+
+        words := HorizontalLayout {
+            padding-left: Lines.pill-text;
+            padding-right: Lines.pill-text;
+            spacing: Lines.pill-inset;
+            Label {
+                text: Lyric.source == "" ? "Lyrics" : Lyric.source;
+                height: parent.height;
+                style: Fonts.callout-medium;
+                color: source.hovered ? Colors.primary : Colors.secondary;
+            }
+
+            Image {
+                width: Lines.small-icon;
+                source: Icons.chevron-down;
+                colorize: Colors.secondary;
+            }
+        }
+    }
+
+    settings := Tool {
+        label: "Lyric settings";
+        icon: Icons.sliders;
+        clicked => { Pages.dialog = "lyrics"; }
+    }
+}
+
+export component LyricsView inherits Rectangle {
+    // Larger lines beside the artwork, without glass round the picker.
+    in property <bool> full;
+    // The window's own buttons are over the top of the side panel.
+    in property <length> picker-top: Lines.pill-top;
+
+    property <length> size: !root.full ? Lines.panel-size : Sizes.window-now >= Lines.huge-window ? Lines.full-huge : Sizes.window-now >= Lines.large-window ? Lines.full-large : Sizes.window-now >= Lines.medium-window ? Lines.full-medium : Lines.full-size;
+    property <bool> has-lines: Lyric.verses.length > 0 && (Lyric.state == "found" || (Lyric.state == "loading" && Music.now.loading));
+    property <bool> tools: back.has-hover || root.pointed >= 0 || picker.pointed || say.hovered || say.focused || change.hovered || change.focused || Menus.open == "lyrics";
+    property <int> pointed: -1;
+
+    // The line to keep in view, or where the person has scrolled to.
+    property <length> aim;
+    property <length> browsed;
+    property <bool> browsing;
+    property <bool> ready;
+    property <length> head: Lyric.timed ? root.height * (root.full ? Lines.full-top : Lines.panel-top) : root.picker-top + Lines.capsule;
+    property <length> scrolled: root.browsing ? root.browsed : (Lyric.focus < 0 ? 0px : root.aim) - root.head;
+
+    property <string> song: Music.now.item.id;
+    property <duration> beat: root.has-lines && Music.now.playing ? animation-tick() : 0ms;
+    property <int> second: Music.now.position;
+    property <int> edition: Lyric.edition;
+    changed song => { Lyric.load(); }
+    changed beat => { Lyric.step(); }
+    changed second => { Lyric.step(); }
+    changed edition => {
+        root.ready = false;
+        root.browsing = false;
+        settle.running = true;
+    }
+    init => {
+        Lyric.load();
+        Lyric.step();
+    }
+
+    clip: true;
+
+    settle := Timer {
+        interval: Lines.ready;
+        running: true;
+        triggered => {
+            root.ready = true;
+            self.running = false;
+        }
+    }
+
+    Timer {
+        property <length> seen: root.browsed;
+        interval: Lines.browse;
+        running: root.browsing && Lyric.timed;
+        triggered => { root.browsing = false; }
+    }
+
+    back := TouchArea {
+        scroll-event(event) => {
+            if root.has-lines {
+                root.browsed = clamp(root.scrolled - event.delta-y, -root.head, max(-root.head, all.preferred-height - root.height / 2));
+                root.browsing = true;
+            }
+            accept
+        }
+
+        all := VerticalLayout {
+            y: 0px;
+            width: parent.width;
+            height: self.preferred-height;
+            padding-left: root.full ? 0px : Lines.inset;
+            padding-right: self.padding-left;
+            for verse[i] in root.has-lines ? Lyric.verses : []: place := Rectangle {
+                property <bool> lit: Lyric.lit[i];
+                property <bool> here: Lyric.focus == i;
+                property <length> top: self.y;
+                property <int> away: abs(i - Lyric.focus);
+                property <length> shift: -root.scrolled;
+                property <length> seen: self.y + self.shift;
+                // Past the ends the lines melt away beside the artwork.
+                property <float> edge: !root.full ? 1 : min(clamp(1 + self.seen / Lines.plate, 0, 1), clamp((root.height - self.seen - self.height) / (root.height / 2), 0, 1));
+                property <float> near: !Lyric.timed || self.lit || self.here || touch.has-hover ? 1 : self.away <= 1 ? 0.8 : self.away == 2 ? 0.7 : self.away == 3 ? 0.58 : 0.46;
+                animate shift {
+                    duration: !root.ready ? 0ms : root.browsing ? Motion.quick : Lines.glide;
+                    delay: !root.ready || root.browsing ? 0ms : clamp(i - Lyric.focus, 0, 4) * Lines.follow;
+                    easing: Motion.settle;
+                }
+                animate near { duration: Lines.glow; }
+                function keep() {
+                    if self.here { root.aim = self.top; }
+                }
+                changed here => { self.keep(); }
+                changed top => { self.keep(); }
+                init => { self.keep(); }
+
+                height: line.height;
+
+                Rectangle {
+                    y: place.shift;
+                    height: line.height;
+                    border-radius: Lines.radius;
+                    background: touch.has-hover && !verse.gap ? Lines.hover : transparent;
+                    opacity: place.near * place.edge;
+                    visible: place.seen + place.height > 0px && place.seen < root.height;
+                    transform-scale: !Lyric.timed || place.lit ? 1 : 0.98;
+                    transform-origin: { x: verse.right ? self.width : 0px, y: self.height / 2 };
+                    animate transform-scale { duration: Lines.glow; }
+                    animate background { duration: Motion.quick; }
+
+                    touch := TouchArea {
+                        enabled: Lyric.timed && !verse.gap;
+                        mouse-cursor: pointer;
+                        accessible-role: button;
+                        accessible-label: verse.gap ? "Instrumental" : verse.text;
+                        accessible-action-default => { self.clicked(); }
+                        clicked => {
+                            root.browsing = false;
+                            Lyric.seek(verse.from);
+                        }
+                        changed has-hover => {
+                            if self.has-hover { root.pointed = i; } else if root.pointed == i { root.pointed = -1; }
+                        }
+                    }
+
+                    line := VerseLine {
+                        y: 0px;
+                        width: parent.width;
+                        verse: verse;
+                        lit: place.lit;
+                        size: root.size;
+                    }
+                }
+            }
+        }
+    }
+
+    if !root.has-lines && Music.has-song && (Lyric.state == "loading" || Lyric.state == ""): Loader {
+        width: Lines.capsule;
+        height: Lines.capsule;
+    }
+
+    if !Music.has-song || Lyric.state == "missing" || Lyric.state == "not-here": PageMessage {
+        title: Music.has-song && Lyric.state == "not-here" ? "Not on " + Lyric.source : "No lyrics available";
+        text: !Music.has-song ? "Play a song to see its lyrics here." : Lyric.state == "not-here" ? "This provider hasn’t got this song. Pick another, or Best available, in the list above." : "None of the lyric providers has this song. Try another in the list above.";
+    }
+
+    Glass {
+        clear: root.full;
+        x: root.full ? 0px : (parent.width - self.width) / 2;
+        y: root.full ? 0px : root.picker-top;
+        width: picker.preferred-width;
+        height: Lines.pill;
+        opacity: root.tools ? 1 : 0;
+        animate opacity { duration: Motion.quick; }
+
+        picker := Picker { }
+    }
+
+    Glass {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - Lines.capsule-bottom;
+        width: both.preferred-width;
+        height: Lines.capsule;
+        visible: root.has-lines;
+        opacity: root.tools ? 1 : 0;
+        animate opacity { duration: Motion.quick; }
+
+        both := HorizontalLayout {
+            padding: Lines.pill-inset;
+            spacing: Lines.pill-inset;
+            say := Tool {
+                width: Lines.tool;
+                height: Lines.tool;
+                label: "Pronounce";
+                icon: Icons.lyrics;
+                on: Lyric.pronounce;
+                clicked => { Lyric.toggle-pronounce(); }
+            }
+
+            change := Tool {
+                width: Lines.tool;
+                height: Lines.tool;
+                label: "Translate";
+                icon: Icons.translate;
+                on: Lyric.translate;
+                clicked => { Lyric.toggle-translate(); }
+            }
+        }
+    }
+}

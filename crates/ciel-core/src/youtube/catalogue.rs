@@ -12,6 +12,8 @@ use crate::model::{
 const TOP_SONGS: usize = 20;
 const ONLY_SONGS: &str = "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D";
 const ONLY_VIDEOS: &str = "EgWKAQIQAWoKEAkQChAFEAMQBA%3D%3D";
+/// The same on YouTube's own site.
+const SITE_VIDEOS: &str = "EgIQAQ==";
 
 /// One part of something long. `next` asks for the part after it.
 pub struct Part<T> {
@@ -102,6 +104,12 @@ impl YouTube {
 
     pub fn search_videos(&self, query: &str) -> Result<Vec<Track>> {
         self.search_only(query, ONLY_VIDEOS)
+    }
+
+    /// Searches YouTube itself, beyond what YouTube Music lists.
+    pub fn search_site(&self, query: &str) -> Result<Vec<Track>> {
+        let reply = self.ask_site("search", json!({ "query": query, "params": SITE_VIDEOS }))?;
+        Ok(pages::site_videos(&reply))
     }
 
     fn search_only(&self, query: &str, kind: &str) -> Result<Vec<Track>> {

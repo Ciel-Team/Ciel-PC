@@ -2,6 +2,7 @@
 
 mod notes;
 mod orders;
+pub mod sound;
 mod swap;
 
 use std::{
@@ -79,6 +80,7 @@ pub struct Engine {
     saved: Instant,
     asked: Instant,
     clock: Arc<Clock>,
+    sound: sound::Sound,
 }
 
 impl Engine {
@@ -87,8 +89,14 @@ impl Engine {
         orders: Sender<Order>,
         show: Box<dyn Fn(Shown) + Send>,
         clock: Arc<Clock>,
+        output: Arc<sound::Output>,
     ) -> Self {
-        let settings = Settings::read(&online.store().settings);
+        let store = online.store();
+        let (settings, sound) = (
+            Settings::read(&store.settings),
+            sound::Sound::read(&store, output),
+        );
+        drop(store);
         Self {
             loader: Loader::new(online.clone(), orders.clone()),
             reporter: Reporter::new(online.clone(), orders),
@@ -114,6 +122,7 @@ impl Engine {
             saved: Instant::now(),
             asked: Instant::now(),
             clock,
+            sound,
         }
     }
 
@@ -351,28 +360,6 @@ impl Engine {
                 id,
                 loaded: None,
             });
-        }
-    }
-
-    fn open_speaker(&mut self) {
-        let lost = self.speaker.as_ref().is_none_or(Speaker::lost);
-        let waited = self
-            .speaker_tried
-            .is_none_or(|at| at.elapsed() > Duration::from_secs(1));
-        if !lost || !waited || (self.front.is_none() && self.waiting_for.is_none()) {
-            return;
-        }
-        self.speaker_tried = Some(Instant::now());
-        match Speaker::open() {
-            Ok(speaker) => {
-                self.speaker = Some(speaker);
-                self.problem = None;
-                self.set_volume();
-                if self.front.is_some() {
-                    self.seek(self.position());
-                }
-            }
-            Err(problem) => self.problem = Some(format!("{problem:#}")),
         }
     }
 

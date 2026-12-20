@@ -1,5 +1,12 @@
 //! Everything that depends on the computer Ciel runs on.
 
+pub mod discord;
+#[cfg(windows)]
+#[allow(unsafe_code)] // WASAPI is only reachable through it.
+pub mod exclusive;
+#[cfg(windows)]
+#[allow(unsafe_code)] // Windows is only reachable through it.
+pub mod folders;
 pub mod one_copy;
 pub mod remux;
 #[cfg(windows)]

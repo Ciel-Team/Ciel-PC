@@ -7,6 +7,8 @@ import { PageMessage } from "../pieces/messages.slint";
 import { Artwork } from "../pieces/art.slint";
 import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
 import { ShelfSkeleton, ShelfView } from "../pieces/shelf.slint";
+import { Segments } from "../pieces/controls.slint";
+import { SongList, SongListSkeleton } from "../pieces/song-list.slint";
 import { Piece } from "../pieces/tokens.slint";
 import { CategoryCard } from "browse.slint";
 import { PageBody } from "page.slint";
@@ -213,7 +215,45 @@ export component Search inherits Rectangle {
             }
         }
 
-        if Find.searched == "": VerticalLayout {
+        HorizontalLayout {
+            padding-left: Sizes.margin;
+            padding-bottom: Page.field-margin;
+            alignment: start;
+            Segments {
+                label: "Search in";
+                value: Find.site ? "youtube" : "music";
+                choices: [
+                    { value: "music", label: "YouTube Music" },
+                    { value: "youtube", label: "YouTube" },
+                ];
+                chosen(where) => {
+                    Find.site = where == "youtube";
+                    Find.search(Find.searched);
+                }
+            }
+        }
+
+        if Find.site && Find.searched == "": PageMessage {
+            title: "Search YouTube";
+            text: "Find a track to play.";
+        }
+
+        if Find.site && Find.searching: SongListSkeleton { }
+
+        if Find.videos.length > 0: holder := HorizontalLayout {
+            padding-left: Sizes.margin;
+            padding-right: Sizes.margin;
+            SongList {
+                songs: Find.videos;
+                artist-at: Piece.playlist-artist;
+                album-at: Piece.playlist-album;
+                scrolled: body.scrolled - holder.y;
+                room: body.height;
+                picked(at) => { Find.play(at); }
+            }
+        }
+
+        if !Find.site && Find.searched == "": VerticalLayout {
             for group in Find.groups: box := VerticalLayout {
                 property <int> across: Page.tiles-across;
                 property <length> tile: (body.width - 2 * Sizes.margin - (self.across - 1) * Page.grid-gap) / self.across;
@@ -240,7 +280,7 @@ export component Search inherits Rectangle {
             }
         }
 
-        if Find.searching: ShelfSkeleton { layout: "tracks"; }
+        if !Find.site && Find.searching: ShelfSkeleton { layout: "tracks"; }
 
         if !Find.searching && Find.top.length > 0: tops := VerticalLayout {
             property <int> across: Sizes.is-wide ? Page.top-across : 2;
@@ -274,7 +314,7 @@ export component Search inherits Rectangle {
             pressed => { Find.search(Find.searched); }
         }
 
-        if !Find.searching && Find.searched != "" && Find.problem == "" && Find.top.length + Find.shelves.length == 0: PageMessage {
+        if !Find.searching && Find.searched != "" && Find.problem == "" && Find.top.length + Find.shelves.length + Find.videos.length == 0: PageMessage {
             title: "No Results";
             text: "Try a new search for something other than “" + Find.searched + "”.";
         }

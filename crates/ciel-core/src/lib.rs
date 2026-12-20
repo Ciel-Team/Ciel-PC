@@ -1,7 +1,12 @@
 //! What Ciel knows, without any screen, sound or operating system in it.
 
+pub mod apple;
+pub mod canvas;
+pub mod downloads;
 pub mod identity;
 pub mod links;
+pub mod lyrics;
+pub mod matching;
 pub mod model;
 pub mod moods;
 pub mod picks;

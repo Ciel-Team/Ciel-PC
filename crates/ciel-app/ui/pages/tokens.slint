@@ -64,6 +64,12 @@ export global Page {
     out property <length> hero-least: 340px;
     out property <length> hero-most: 704px;
     out property <float> hero-share: 0.82;
+    // Height over width, up to which an artist’s clip counts as wide.
+    out property <float> wide-clip: 0.7407;
+    out property <float> logo-share: 0.3;
+    out property <float> logo-room: 0.21;
+    out property <float> logo-width: 0.82;
+    out property <length> logo-most: 640px;
     out property <length> hero-back: 16px;
     out property <length> hero-more: 52px;
     out property <length> hero-bottom: 24px;
@@ -191,4 +197,8 @@ export global Page {
     out property <length> accent: 32px;
     out property <length> dot: 16px;
     out property <length> check: 12px;
+    // A level in Audio Lab: its name, then the slider, then its value.
+    out property <length> level-name: 150px;
+    out property <length> level-value: 76px;
+    out property <length> level-inset: 6px;
 }

@@ -15,6 +15,7 @@ export component Dialog inherits Rectangle {
     // Without it there is only the one button.
     in property <string> yes;
     in property <bool> danger;
+    in property <length> wide: Piece.dialog-width;
     callback accepted;
     callback cancelled;
 
@@ -35,7 +36,7 @@ export component Dialog inherits Rectangle {
         }
 
         Rectangle {
-            width: min(Piece.dialog-width, root.width - Piece.dialog-margin);
+            width: min(root.wide, root.width - Piece.dialog-margin);
             height: layout.preferred-height;
             border-radius: Piece.dialog-radius;
             background: Colors.page;
@@ -53,7 +54,7 @@ export component Dialog inherits Rectangle {
 
                 @children
 
-                HorizontalLayout {
+                if root.no != "": HorizontalLayout {
                     alignment: end;
                     spacing: Piece.dialog-button-gap;
                     Button {

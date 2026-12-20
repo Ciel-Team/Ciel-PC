@@ -30,9 +30,25 @@ const DRIFT: f64 = 1.0;
 /// How far behind it may be before it jumps ahead. Nearer, reading on is quicker, since a jump
 /// lands up to five seconds early: on a slow computer it would jump again before catching up.
 const BEHIND: f64 = 10.0;
+/// How the files clips play from are named.
+const NAME: &str = "ciel-video-";
 const NAP: Duration = Duration::from_millis(10);
 
+/// Clears away clips left behind when Ciel was closed or stopped while they played.
+fn tidy() -> Option<()> {
+    for file in std::fs::read_dir(std::env::temp_dir()).ok()?.flatten() {
+        let name = file.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(NAME) && name.ends_with(".mp4") {
+            // Windows keeps the ones another copy of Ciel still plays.
+            let _ = std::fs::remove_file(file.path());
+        }
+    }
+    Some(())
+}
+
 pub fn join(screen: &Screen) {
+    thread::spawn(tidy);
     let app = screen.window.unwrap();
     // The watcher running now; turning the video off or on again stops it.
     let running: RefCell<Arc<AtomicBool>> = RefCell::default();
@@ -73,9 +89,9 @@ fn show(screen: &Screen, frame: &Frame) {
 }
 
 /// A video and the file it plays from, which goes when the video does.
-struct Clip {
+pub(super) struct Clip {
     // First, since Windows won't delete a file that is still open.
-    video: Video,
+    pub video: Video,
     _file: Scrap,
 }
 
@@ -87,15 +103,32 @@ impl Drop for Scrap {
     }
 }
 
+impl Scrap {
+    fn new() -> Self {
+        // A name of its own, since the last video may still be open.
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let (copy, number) = (std::process::id(), NEXT.fetch_add(1, Relaxed));
+        Self(std::env::temp_dir().join(format!("{NAME}{copy}-{number}.mp4")))
+    }
+}
+
+impl Clip {
+    /// Opens an MP4, laid out plainly first if it is in fragments.
+    pub fn of(mp4: &[u8]) -> Result<Self> {
+        let file = Scrap::new();
+        match remux::unfragment(mp4) {
+            Ok(plain) => std::fs::write(&file.0, plain)?,
+            Err(_) => std::fs::write(&file.0, mp4)?,
+        }
+        let video = Video::open(&file.0.to_string_lossy())?;
+        Ok(Self { video, _file: file })
+    }
+}
+
 fn load(screen: &Screen, id: &str) -> Result<Clip> {
-    // A name of its own, since the last video may still be open.
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let (copy, number) = (std::process::id(), NEXT.fetch_add(1, Relaxed));
-    let file = Scrap(std::env::temp_dir().join(format!("ciel-video-{copy}-{number}.mp4")));
+    let file = Scrap::new();
     screen.online.youtube()?.save_video(id, &file.0)?;
-    std::fs::write(&file.0, remux::unfragment(&std::fs::read(&file.0)?)?)?;
-    let video = Video::open(&file.0.to_string_lossy())?;
-    Ok(Clip { video, _file: file })
+    Clip::of(&std::fs::read(&file.0)?)
 }
 
 /// Follows the song: a new video when it changes, a jump when it is seeked, still when paused.

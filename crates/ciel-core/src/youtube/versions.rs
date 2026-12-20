@@ -1,40 +1,14 @@
 //! A song and its music video: which of the two a track is, and the other one.
 
-use std::collections::BTreeSet;
-
 use anyhow::Result;
 use serde_json::{Value, json};
 
 use super::{
     YouTube,
-    details::plain,
     panel::{cut_track, cuts, is_music_video, rows},
     read::list,
 };
-use crate::model::Track;
-
-/// Words that make a title a different take, so both must have them or neither.
-const TAKES: [&str; 19] = [
-    "remix",
-    "live",
-    "acoustic",
-    "instrumental",
-    "karaoke",
-    "cover",
-    "demo",
-    "sped",
-    "slowed",
-    "nightcore",
-    "reverb",
-    "acapella",
-    "unplugged",
-    "mashup",
-    "concert",
-    "session",
-    "orchestral",
-    "extended",
-    "reprise",
-];
+use crate::{matching::Recording, model::Track};
 
 /// A part both versions share, in seconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -77,19 +51,29 @@ impl YouTube {
         if pair.is_some() {
             return Ok(pair);
         }
-        let artist = track.artist_line();
-        if artist.is_empty() {
+        if track.artists.is_empty() {
             // Any song of the same name would match.
             return Ok(None);
         }
-        let words = format!("{} {artist}", track.title);
-        let found = match is_video {
-            true => self.search_songs(&words)?,
-            false => self.search_videos(&words)?,
+        // A video's own intro and ending say nothing against it, so lengths aren't compared.
+        let wanted = Recording {
+            title: track.title.clone(),
+            artist: track.artist_line(),
+            is_video: true,
+            ..Recording::default()
         };
-        let other = found.into_iter().find(|other| {
-            other.video_id != track.video_id && same_recording(&track.title, &artist, other)
-        });
+        let mut other = None;
+        for words in wanted.queries() {
+            let mut found = match is_video {
+                true => self.search_songs(&words)?,
+                false => self.search_videos(&words)?,
+            };
+            found.retain(|other| other.video_id != track.video_id);
+            other = wanted.best(found);
+            if other.is_some() {
+                break;
+            }
+        }
         Ok(other.map(|track| Version {
             track,
             shared: Vec::new(),
@@ -148,41 +132,9 @@ fn shared(holder: &Value, turned: bool) -> Vec<Stretch> {
     parts
 }
 
-/// Whether a found track is the same recording: its name, its take and one of its artists.
-/// shortcut: compares plain names; phase 5's matcher, which lyrics need too, takes over.
-pub(super) fn same_recording(title: &str, artist: &str, found: &Track) -> bool {
-    let artist = plain(artist);
-    let shares = |name: &str| artist.contains(name) || name.contains(&artist);
-    let credited = found.artists.iter().any(|one| shares(&plain(&one.name)));
-    let theirs = plain(&found.artist_line());
-    credited && bare(title, &artist) == bare(&found.title, &theirs)
-}
-
-/// A title without its artist and its extras, and the takes it names.
-fn bare(title: &str, artist: &str) -> (String, BTreeSet<&'static str>) {
-    let title = plain(title);
-    // Videos are often called "Artist - Title (Official Video)".
-    let title = match title.split_once(" - ") {
-        Some((head, tail)) if artist.contains(head) || head.contains(artist) => tail,
-        _ => &title,
-    };
-    let words = title.split(|c: char| !c.is_alphanumeric());
-    let takes = words.filter_map(|word| TAKES.into_iter().find(|take| *take == word));
-    let takes = takes.collect();
-    let mut core = title.split(['(', '[', '|']).next().unwrap_or(title);
-    for extra in [" - ", " feat", " ft.", " ft "] {
-        core = core.split(extra).next().unwrap_or(core);
-    }
-    (
-        core.chars().filter(|c| c.is_alphanumeric()).collect(),
-        takes,
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Named;
 
     fn cut(id: &str, kind: &str) -> Value {
         json!({ "playlistPanelVideoRenderer": {
@@ -234,25 +186,5 @@ mod tests {
             shared: Vec::new(),
         };
         assert_eq!(found.landing(61.5), 61.5);
-    }
-
-    #[test]
-    fn knows_the_same_recording() {
-        let found = |title: &str, artist: &str| Track {
-            title: title.into(),
-            artists: vec![Named {
-                name: artist.into(),
-                id: None,
-            }],
-            ..Track::default()
-        };
-        let same = |title, artist| same_recording("Creep", "Radiohead", &found(title, artist));
-        assert!(same("Radiohead - Creep (Official Video)", "Radiohead"));
-        assert!(same("Creep", "Radiohead"));
-        assert!(!same("Creep (Live)", "Radiohead"));
-        assert!(!same("Creep", "Stone Temple Pilots"));
-        assert!(!same("Karma Police", "Radiohead"));
-        let long = "Go Easy (from GTAVI: The Album)";
-        assert!(same_recording(long, "Zoé", &found("Zoe - Go Easy", "Zoe")));
     }
 }

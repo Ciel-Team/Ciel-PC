@@ -14,7 +14,9 @@ use ciel_core::{
 use slint::{ComponentHandle, SharedString};
 
 use super::{
-    Screen, Songs, list, pages, song,
+    Screen, Songs,
+    discord::Profile,
+    list, pages, song,
     stations::{self, Station},
     tell, version,
 };
@@ -24,10 +26,14 @@ use crate::{
     player::{Now, Player, Shown},
 };
 
-pub fn start(app: &App, online: &Online, songs: &Songs) -> Result<Player> {
+pub fn start(app: &App, online: &Online, songs: &Songs, profile: &Profile) -> Result<Player> {
     let (window, asks, songs) = (app.as_weak(), online.clone(), songs.clone());
     let before = Arc::new(Mutex::new(Now::default()));
+    let profile = profile.clone();
     Player::start(online.clone(), move |shown| {
+        if let Shown::Now(now) = &shown {
+            profile.look(now);
+        }
         let (songs, before, online) = (songs.clone(), before.clone(), asks.clone());
         let _ = window.upgrade_in_event_loop(move |app| match shown {
             Shown::Now(now) => {
@@ -63,7 +69,8 @@ fn show_now(app: &App, online: &Online, before: &Now, now: &Now) {
     let id = |now: &Now| now.track.as_ref().map(|track| track.video_id.clone());
     if id(before) != id(now) {
         music.set_liked(false);
-        if let Some(id) = id(now) {
+        // YouTube knows nothing of a file on this computer.
+        if let Some(id) = id(now).filter(|id| !crate::player::local::is_file(id)) {
             show_liked(app, online, id.clone());
             version::show(app, online, id);
         }

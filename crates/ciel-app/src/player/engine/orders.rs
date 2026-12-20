@@ -37,6 +37,8 @@ impl Engine {
                 self.settings.crossfade_sec = seconds.clamp(0.0, 12.0);
                 self.settings.keep(&mut self.online.store().settings);
             }
+            Order::Lab(settings) => self.set_lab(*settings),
+            Order::Exclusive(on) => self.set_exclusive(on),
             Order::AccountChanged => self.reporter.finish(),
             Order::Loaded(ticket, song) => self.arrived(ticket, song),
             Order::AutoPlay(wanted, Ok(radio)) => {

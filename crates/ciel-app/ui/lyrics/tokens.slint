@@ -1,0 +1,69 @@
+import { Look, Motion } from "../tokens.slint";
+
+// The sizes, colours and speeds of the lyrics.
+export global Lines {
+    // White on the full player, and dark on a light side panel.
+    out property <color> sung: Look.dark ? #fff : #222225;
+    out property <color> unsung: Look.dark ? #ffffff8c : #8e8e93;
+    out property <color> idle: Look.dark ? #ffffff8c : #b8b8bc;
+    out property <color> hover: Look.dark ? #ffffff14 : #2222250f;
+
+    out property <length> panel-size: 28px;
+    out property <length> full-size: 26px;
+    out property <length> full-medium: 30px;
+    out property <length> full-large: 36px;
+    out property <length> full-huge: 42px;
+    out property <length> medium-window: 980px;
+    out property <length> large-window: 1320px;
+    out property <length> huge-window: 1680px;
+
+    out property <float> line-height: 1.2;
+    out property <float> line-gap: 0.7;
+    out property <float> space: 0.26;
+    out property <float> answer: 0.65;
+    out property <float> extra: 0.6;
+    out property <float> feather: 0.75;
+    out property <float> duet: 0.15;
+    out property <length> rise: 3px;
+    out property <length> inset: 13px;
+    out property <length> plate: 12px;
+    out property <length> radius: 16px;
+
+    // How far down the sung line stays.
+    out property <float> panel-top: 0.12;
+    out property <float> full-top: 0.3;
+
+    out property <length> dots: 56px;
+    out property <length> dot: 11px;
+    out property <length> dot-gap: 7px;
+    out property <duration> breath: 4000ms;
+
+    out property <duration> glide: Motion.unless-still(1000ms);
+    out property <duration> follow: Motion.unless-still(50ms);
+    out property <duration> glow: Motion.unless-still(350ms);
+    out property <duration> open: Motion.unless-still(400ms);
+    out property <duration> lift: Motion.unless-still(300ms);
+    // Until the lines have their places, nothing moves.
+    out property <duration> ready: 120ms;
+    // How long after scrolling the lines follow the song again.
+    out property <duration> browse: 5000ms;
+
+    out property <length> pill-top: 50px;
+    out property <length> pill-over: 14px;
+    out property <length> pill: 36px;
+    out property <length> pill-inset: 4px;
+    out property <length> pill-text: 10px;
+    out property <length> pill-blur: 24px;
+    out property <length> capsule: 44px;
+    out property <length> capsule-bottom: 16px;
+    out property <length> tool: 36px;
+    out property <length> tool-icon: 17px;
+    out property <length> small-icon: 12px;
+
+    out property <length> settings-width: 540px;
+    out property <length> settings-most: 440px;
+    out property <length> settings-spare: 300px;
+    out property <length> settings-row: 54px;
+    out property <length> settings-inset: 16px;
+    out property <length> settings-radius: 14px;
+}

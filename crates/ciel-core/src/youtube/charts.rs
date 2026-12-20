@@ -8,9 +8,11 @@ use super::{
     YouTube,
     client::persist,
     read::{list, string},
-    versions::same_recording,
 };
-use crate::model::Track;
+use crate::{
+    matching::{Recording, shares_artist},
+    model::Track,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChartSong {
@@ -38,9 +40,19 @@ impl YouTube {
     /// The same song on YouTube Music, by the same artist.
     pub fn chart_track(&self, song: &ChartSong) -> Result<Option<Track>> {
         let found = self.search_songs(&format!("{} {}", song.title, song.artist))?;
-        Ok(found
-            .into_iter()
-            .find(|track| same_recording(&song.title, &song.artist, track)))
+        Ok(song.pick(found))
+    }
+}
+
+impl ChartSong {
+    fn pick(&self, mut found: Vec<Track>) -> Option<Track> {
+        found.retain(|track| shares_artist(&self.artist, &track.artist_line()));
+        let wanted = Recording {
+            title: self.title.clone(),
+            artist: self.artist.clone(),
+            ..Recording::default()
+        };
+        wanted.best(found)
     }
 }
 
@@ -83,10 +95,9 @@ mod tests {
             }],
             ..Track::default()
         };
-        let is_same =
-            |song: &ChartSong, track: &Track| same_recording(&song.title, &song.artist, track);
-        assert!(is_same(&songs[0], &track("Hello", "Zoe")));
-        assert!(!is_same(&songs[0], &track("Hello", "Adele")));
-        assert!(!is_same(&songs[0], &track("Hello Again", "Zoe")));
+        let is_same = |title, artist| songs[0].pick(vec![track(title, artist)]).is_some();
+        assert!(is_same("Hello", "Zoe"));
+        assert!(!is_same("Hello", "Adele"));
+        assert!(!is_same("Hello (Live)", "Zoe"));
     }
 }

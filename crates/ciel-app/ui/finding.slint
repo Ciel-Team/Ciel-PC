@@ -53,6 +53,10 @@ export global Find {
     // What the results on screen are for, or empty before any search.
     in property <string> searched;
     in property <string> problem;
+    // Searching YouTube itself instead of YouTube Music, and the videos found there.
+    in-out property <bool> site;
+    in property <[Item]> videos;
+    callback play(int);
     callback search(string);
     callback suggest(string);
     callback load-groups;

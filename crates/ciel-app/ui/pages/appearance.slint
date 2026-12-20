@@ -1,11 +1,16 @@
 import { Colors, Fonts, Look, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Label, Pressable } from "../pieces/basics.slint";
+import { Button } from "../pieces/buttons.slint";
 import { Segments, Switch } from "../pieces/controls.slint";
+import { Pages } from "../state.slint";
+import { Lyric } from "../lyrics/state.slint";
+import { Moving } from "../motion.slint";
+import { Discord } from "../discord.slint";
 import { PageBody, PageTitle } from "page.slint";
 import { Page } from "tokens.slint";
 
-component Group inherits Rectangle {
+export component Group inherits Rectangle {
     border-radius: Page.group-radius;
     background: Colors.group;
     backdrop-blur: Page.group-blur;
@@ -13,7 +18,17 @@ component Group inherits Rectangle {
     border-color: Colors.divider;
 }
 
-component SettingRow inherits HorizontalLayout {
+// Between two rows of a group.
+export component Line inherits Rectangle {
+    height: Sizes.hairline;
+    Rectangle {
+        x: Page.line-inset;
+        width: parent.width - self.x;
+        background: Colors.divider;
+    }
+}
+
+export component SettingRow inherits HorizontalLayout {
     in property <image> icon;
     in property <string> title;
     in property <string> detail;
@@ -151,6 +166,18 @@ export component Appearance inherits PageBody {
             VerticalLayout {
                 padding: Sizes.hairline;
                 SettingRow {
+                    icon: Icons.sliders;
+                    title: "Sound and Downloads";
+                    detail: "Audio Lab, exclusive output, downloads and Local Music.";
+                    Button { label: "Open"; clicked => { Pages.open("/settings/sound"); } }
+                }
+            }
+        }
+
+        Group {
+            VerticalLayout {
+                padding: Sizes.hairline;
+                SettingRow {
                     icon: Icons.layers;
                     title: "Live background";
                     detail: "Animate the Ciel background throughout the app.";
@@ -164,14 +191,7 @@ export component Appearance inherits PageBody {
                     }
                 }
 
-                Rectangle {
-                    height: Sizes.hairline;
-                    Rectangle {
-                        x: Page.line-inset;
-                        width: parent.width - self.x;
-                        background: Colors.divider;
-                    }
-                }
+                Line { }
 
                 SettingRow {
                     icon: Icons.palette;
@@ -249,6 +269,109 @@ export component Appearance inherits PageBody {
                         clicked => {
                             Look.accent = choice.id;
                             Look.save();
+                        }
+                    }
+                }
+            }
+        }
+
+        Group {
+            VerticalLayout {
+                padding: Sizes.hairline;
+                SettingRow {
+                    icon: Icons.image;
+                    title: "Artist Art";
+                    detail: "Artist pages take Apple Music’s photo, logo and colour.";
+                    Switch {
+                        label: "Artist Art";
+                        checked: Moving.artist-art;
+                        clicked => {
+                            Moving.artist-art = !Moving.artist-art;
+                            Moving.save();
+                        }
+                    }
+                }
+
+                Line { }
+
+                SettingRow {
+                    icon: Icons.sparkles;
+                    title: "Animated Artwork";
+                    detail: "Apple Music’s moving covers. Not on metered connections or with reduced motion.";
+                    Switch {
+                        label: "Animated Artwork";
+                        checked: Moving.on;
+                        clicked => {
+                            Moving.on = !Moving.on;
+                            Moving.save();
+                        }
+                    }
+                }
+
+                if Moving.on: Line { }
+
+                if Moving.on: SettingRow {
+                    icon: Icons.gauge;
+                    title: "Animated Artwork Quality";
+                    detail: "Auto is sharp at the size covers are shown; High uses max quality.";
+                    Segments {
+                        label: "Animated Artwork Quality";
+                        value: Moving.quality;
+                        choices: [
+                            { value: "auto", label: "Auto" },
+                            { value: "high", label: "High" },
+                            { value: "low", label: "Low" },
+                        ];
+                        chosen(quality) => {
+                            Moving.quality = quality;
+                            Moving.save();
+                        }
+                    }
+                }
+            }
+        }
+
+        Group {
+            VerticalLayout {
+                padding: Sizes.hairline;
+                SettingRow {
+                    icon: Icons.lyrics;
+                    title: "Lyric Sources";
+                    detail: "Order and enabled providers";
+                    Button { label: "Choose…"; clicked => { Pages.dialog = "lyrics"; } }
+                }
+            }
+        }
+
+        Group {
+            VerticalLayout {
+                padding: Sizes.hairline;
+                SettingRow {
+                    icon: Icons.waveform;
+                    title: "Prefer syllable timing";
+                    detail: "Keep looking past a line-timed answer for a word-timed one.";
+                    Switch {
+                        label: "Prefer syllable timing";
+                        checked: Lyric.prefer-words;
+                        clicked => { Lyric.toggle-prefer-words(); }
+                    }
+                }
+            }
+        }
+
+        Group {
+            VerticalLayout {
+                padding: Sizes.hairline;
+                SettingRow {
+                    icon: Icons.person;
+                    title: "Show on Discord";
+                    detail: "Your profile shows the song while the Discord app is open on this computer.";
+                    Switch {
+                        label: "Show on Discord";
+                        checked: Discord.on;
+                        clicked => {
+                            Discord.on = !Discord.on;
+                            Discord.save();
                         }
                     }
                 }

@@ -9,7 +9,10 @@ use std::{
     },
 };
 
-use crate::{Frame, RATE};
+use crate::{
+    Frame, RATE,
+    lab::{Lab, Settings},
+};
 
 /// How fast the volume follows a change, so it never clicks: about 5 ms.
 const GLIDE: f32 = 1.0 / (0.005 * RATE as f32);
@@ -59,6 +62,7 @@ pub(crate) enum Order {
     Stop,
     Pause(bool),
     Volume(f32),
+    Lab(Box<Settings>),
 }
 
 struct Leaving {
@@ -74,6 +78,7 @@ pub(crate) struct Mixer {
     paused: bool,
     volume: f32,
     level: f32,
+    lab: Option<Box<Lab>>,
 }
 
 impl Mixer {
@@ -85,6 +90,7 @@ impl Mixer {
             paused: false,
             volume: 1.0,
             level: 0.0,
+            lab: None,
         }
     }
 
@@ -92,8 +98,15 @@ impl Mixer {
         while let Ok(order) = self.orders.try_recv() {
             self.obey(order);
         }
-        for pair in out.as_chunks_mut().0 {
+        let pairs = out.as_chunks_mut().0;
+        for pair in pairs.iter_mut() {
             *pair = self.next();
+        }
+        if let Some(lab) = &mut self.lab {
+            lab.run(pairs);
+        }
+        for sample in pairs.as_flattened_mut() {
+            *sample = sample.clamp(-1.0, 1.0);
         }
     }
 
@@ -114,6 +127,10 @@ impl Mixer {
             Order::Stop => (self.front, self.leaving) = (None, None),
             Order::Pause(paused) => self.paused = paused,
             Order::Volume(volume) => self.volume = volume.clamp(0.0, 1.0),
+            Order::Lab(settings) => match &mut self.lab {
+                Some(lab) => lab.set(*settings),
+                None => self.lab = Some(Box::new(Lab::new(*settings))),
+            },
         }
     }
 
@@ -138,7 +155,7 @@ impl Mixer {
                 self.leaving = None;
             }
         }
-        frame.map(|sample| (sample * self.level).clamp(-1.0, 1.0))
+        frame.map(|sample| sample * self.level)
     }
 }
 

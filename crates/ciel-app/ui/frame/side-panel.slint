@@ -4,6 +4,7 @@ import { Menus, Music, Pages, QueueRow } from "../state.slint";
 import { Label, Pressable, SongTitle } from "../pieces/basics.slint";
 import { IconButton } from "../pieces/buttons.slint";
 import { Artwork } from "../pieces/art.slint";
+import { LyricsView } from "../lyrics/view.slint";
 import { PageMessage } from "../pieces/messages.slint";
 import { Scroller } from "../pieces/scroller.slint";
 import { Piece } from "../pieces/tokens.slint";
@@ -200,21 +201,6 @@ export component UpNext inherits VerticalLayout {
     }
 }
 
-// shortcut: says when the words come, until phase 5 brings them.
-export component Lyrics inherits VerticalLayout {
-    padding-top: Frame.panel-top;
-    HorizontalLayout {
-        padding-left: Frame.panel-inset;
-        Label { text: "Lyrics"; style: Fonts.title-2-bold; }
-    }
-
-    PageMessage {
-        vertical-stretch: 1;
-        title: "Lyrics come later";
-        text: "They arrive with the connectors, in phase 5.";
-    }
-}
-
 export component SidePanel inherits Rectangle {
     // "lyrics", "up-next" or none.
     in property <string> panel;
@@ -238,7 +224,7 @@ export component SidePanel inherits Rectangle {
 
     if root.visible && root.showing == "up-next": UpNext { }
 
-    if root.visible && root.showing == "lyrics": Lyrics { }
+    if root.visible && root.showing == "lyrics": LyricsView { }
 
     Rectangle {
         x: 0px;

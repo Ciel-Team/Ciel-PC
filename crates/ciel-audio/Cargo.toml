@@ -13,4 +13,8 @@ workspace = true
 anyhow.workspace = true
 cpal = "0.18.2"
 ropus = "0.13"
-symphonia = { version = "0.6.1", default-features = false, features = ["aac", "isomp4", "mkv"] }
+symphonia = { version = "0.6.1", default-features = false, features = ["aac", "aiff", "alac", "flac", "id3v1", "id3v2", "isomp4", "mkv", "mp3", "ogg", "pcm", "vorbis", "wav"] }
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

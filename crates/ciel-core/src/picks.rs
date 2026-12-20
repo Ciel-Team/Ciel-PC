@@ -27,6 +27,8 @@ pub struct Pick {
     pub title: String,
     pub eyebrow: String,
     pub subtitle: String,
+    /// Who a new release is by.
+    pub artist: String,
     pub image: Option<String>,
     pub id: Option<String>,
     pub mood: Option<&'static Mood>,
@@ -71,6 +73,7 @@ fn pick(kind: PickKind, title: impl Into<String>, eyebrow: impl Into<String>) ->
         title: title.into(),
         eyebrow: eyebrow.into(),
         subtitle: String::new(),
+        artist: String::new(),
         image: None,
         id: None,
         mood: None,
@@ -131,6 +134,7 @@ pub fn build(
             format!("New from {}", artist.name),
         );
         release.subtitle = item.subtitle.clone();
+        release.artist = artist.name.clone();
         release.image = item.thumbnail.clone();
         release.id = Some(item.id.clone());
         used.insert(artist.name.to_lowercase());

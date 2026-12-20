@@ -11,10 +11,12 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
+base64 = "0.23.1"
 dirs = "7"
 fastrand = "2"
 icu_normalizer = "2"
 regex.workspace = true
+roxmltree = "0.21.3"
 serde.workspace = true
 serde_json.workspace = true
 sha1 = "0.10"
@@ -24,3 +26,4 @@ url = "2.5.9"
 
 [dev-dependencies]
 flate2 = "1"
+

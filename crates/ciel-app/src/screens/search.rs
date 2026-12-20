@@ -1,16 +1,19 @@
 //! Search: suggestions while typing, then the results grouped by kind, as today.
 //!
-//! shortcut: YouTube Music only; today's YouTube, JioSaavn and addon scopes come with addons.
+//! Or YouTube itself, as one list of videos.
 
 use std::sync::{
     Arc,
     atomic::{AtomicU32, Ordering::Relaxed},
 };
 
-use ciel_core::model::{CategoryGroup, Item, Kind, Layout, SearchResults, Shelf};
-use slint::{ComponentHandle, ModelRc};
+use ciel_core::{
+    model::{CategoryGroup, Item, Kind, Layout, SearchResults, Shelf, Track},
+    player::{Source, SourceKind},
+};
+use slint::{ComponentHandle, Model, ModelRc};
 
-use super::{Screen, browse, card, list, pages, track};
+use super::{Screen, browse, card, list, pages, song, track};
 use crate::{App, CategoryGroup as GroupRow, Completion, Find};
 
 pub fn join(app: &App, screen: &Screen) {
@@ -22,6 +25,8 @@ pub fn join(app: &App, screen: &Screen) {
     let on = screen.clone();
     view.on_suggest(move |words| suggest(&on, &typed, words.trim()));
     let on = screen.clone();
+    view.on_play(move |at| play(&on, at as usize));
+    let on = screen.clone();
     view.on_load_groups(move || load_groups(&on));
 }
 
@@ -32,12 +37,32 @@ fn search(screen: &Screen, asked: &Arc<AtomicU32>, words: &str) {
     view.set_problem("".into());
     view.set_top(ModelRc::default());
     view.set_shelves(ModelRc::default());
+    view.set_videos(ModelRc::default());
     if words.is_empty() {
         return;
     }
     view.set_searching(true);
     let number = asked.fetch_add(1, Relaxed) + 1;
     let (newest, songs, words) = (asked.clone(), screen.songs.clone(), words.to_owned());
+    if view.get_site() {
+        return screen.ask(
+            move |youtube| youtube.search_site(&words),
+            move |app, videos: anyhow::Result<Vec<Track>>| {
+                if newest.load(Relaxed) != number {
+                    return;
+                }
+                let view = app.global::<Find>();
+                view.set_searching(false);
+                match videos {
+                    Ok(videos) => {
+                        view.set_videos(list(videos.iter().map(song)));
+                        songs.know(videos);
+                    }
+                    Err(problem) => view.set_problem(format!("{problem:#}").into()),
+                }
+            },
+        );
+    }
     screen.ask(
         move |youtube| youtube.search(&words),
         move |app, results| {
@@ -61,6 +86,22 @@ fn search(screen: &Screen, asked: &Arc<AtomicU32>, words: &str) {
             }
         },
     );
+}
+
+/// Plays YouTube's list from the video picked.
+fn play(screen: &Screen, at: usize) {
+    let app = screen.window.unwrap();
+    let view = app.global::<Find>();
+    let videos = view.get_videos();
+    let known = |video: crate::Item| screen.songs.get(&video.id);
+    let videos: Vec<Track> = videos.iter().filter_map(known).collect();
+    let source = Source {
+        title: view.get_searched().into(),
+        kind: SourceKind::Search,
+        id: None,
+    };
+    let play = move |queue: &mut ciel_core::player::Queue, _| queue.play_list(videos, at, &source);
+    screen.player.edit(play);
 }
 
 /// A best match says what it is, then who by, as today: "Song · Radiohead".

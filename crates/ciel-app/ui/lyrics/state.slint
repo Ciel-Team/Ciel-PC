@@ -1,0 +1,76 @@
+// The lyrics of the song playing, and where they come from.
+
+import { MenuRow } from "../state.slint";
+
+// One separately sung piece of a word; times are milliseconds into the song.
+export struct Syllable {
+    text: string,
+    from: int,
+    to: int,
+}
+
+export struct SungWord {
+    parts: [Syllable],
+}
+
+export struct Verse {
+    from: int,
+    to: int,
+    // A long break without singing.
+    gap: bool,
+    // Sung from the other side, as in a duet.
+    right: bool,
+    // The whole line where nobody timed its words, or else the words.
+    text: string,
+    words: [SungWord],
+    // The answering vocal, the same way.
+    answer: string,
+    answer-words: [SungWord],
+    pronounced: string,
+    translated: string,
+}
+
+export struct Provider {
+    name: string,
+    detail: string,
+    on: bool,
+}
+
+export global Lyric {
+    in property <[Verse]> verses;
+    // Which lines are being sung, and the one to keep in view.
+    in property <[bool]> lit;
+    in property <int> focus: -1;
+    in property <int> time;
+    // Goes up with every new set of lines.
+    in property <int> edition;
+    // Plain text has no times to follow.
+    in property <bool> timed;
+    // "", "loading", "found", "missing", or "not-here" when the picked provider has nothing.
+    in property <string> state;
+    in property <string> source;
+    in property <[MenuRow]> sources;
+    in property <bool> pronounce;
+    in property <bool> translate;
+
+    // Looks for the playing song's lyrics, if that hasn't been done.
+    callback load;
+    // Moves `time` along with the sound.
+    callback step;
+    callback seek(int);
+    callback pick(string);
+    callback toggle-pronounce;
+    callback toggle-translate;
+
+    // The choices, which are kept.
+    in property <[Provider]> providers;
+    in property <bool> prefer-words;
+    // "+0.3 s", or nothing when the lyrics aren't moved.
+    in property <string> offset;
+    callback turn(int);
+    callback move(int, int);
+    callback toggle-prefer-words;
+    callback restore;
+    // By this many milliseconds; 0 puts them back.
+    callback shift(int);
+}

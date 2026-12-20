@@ -72,6 +72,11 @@ impl Browse {
 
     pub fn show(&self, page: &str) {
         let app = self.screen.window.unwrap();
+        // Songs on this computer need no account and no internet.
+        self.asked.fetch_add(1, Relaxed);
+        if super::saved::show(self, page) {
+            return;
+        }
         if page == "/moods" {
             return self.show_moods(&app);
         }
@@ -228,6 +233,13 @@ impl Browse {
         self.screen
             .player
             .edit(move |queue, _| queue.play_list(tracks, at, &source));
+    }
+
+    /// Songs found without YouTube, played as a list like a See All page's.
+    pub(super) fn show_tracks(&self, view: &View<'_>, title: &str, tracks: Vec<Track>) {
+        view.set_tracks(list(tracks.iter().map(song)));
+        self.screen.songs.know(tracks.clone());
+        *self.tracks.lock().unwrap_or_else(PoisonError::into_inner) = (title.into(), tracks);
     }
 }
 

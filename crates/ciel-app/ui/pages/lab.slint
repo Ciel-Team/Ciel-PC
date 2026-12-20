@@ -1,0 +1,365 @@
+// Audio Lab: equaliser, tone, spatial sound, 8D and reverb, under 2.x's names.
+
+import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Label } from "../pieces/basics.slint";
+import { Button } from "../pieces/buttons.slint";
+import { Segments, Slider, Switch } from "../pieces/controls.slint";
+import { Sound } from "../saved.slint";
+import { Group, Line, SettingRow } from "appearance.slint";
+import { Page } from "tokens.slint";
+
+// One level, from low to high, saved when let go.
+component Level inherits HorizontalLayout {
+    in property <string> title;
+    in property <float> low: 0;
+    in property <float> high: 1;
+    in property <float> value;
+    in property <string> text;
+    callback set(float);
+
+    padding-left: Page.group-inset;
+    padding-right: Page.group-inset;
+    padding-top: Page.level-inset;
+    padding-bottom: Page.level-inset;
+    spacing: Page.row-gap;
+
+    Label {
+        width: Page.level-name;
+        text: root.title;
+        style: Fonts.callout;
+    }
+
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        Slider {
+            label: root.title;
+            value: (root.value - root.low) / (root.high - root.low);
+            value-text: root.text;
+            step: 0.02;
+            set(at) => { root.set(root.low + at * (root.high - root.low)); }
+        }
+    }
+
+    Label {
+        width: Page.level-value;
+        text: root.text;
+        style: Fonts.callout;
+        color: Colors.secondary;
+        horizontal-alignment: right;
+    }
+}
+
+// A row of buttons that each pick a ready-made setting.
+component Presets inherits HorizontalLayout {
+    in property <[string]> names;
+    callback picked(string);
+
+    padding-left: Page.group-inset;
+    padding-right: Page.group-inset;
+    padding-top: Page.level-inset;
+    padding-bottom: Page.level-inset;
+    spacing: Page.choice-gap;
+    alignment: start;
+
+    for name in root.names: Button {
+        label: name;
+        clicked => { root.picked(name); }
+    }
+}
+
+export component AudioLab inherits Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            SettingRow {
+                icon: Icons.sliders;
+                title: "Equaliser";
+                detail: "Dynamic shapes the tone in two moves; Manual sets each band.";
+                Switch {
+                    label: "Equaliser";
+                    checked: Sound.equalizer;
+                    clicked => {
+                        Sound.equalizer = !Sound.equalizer;
+                        Sound.changed();
+                    }
+                }
+            }
+
+            if Sound.equalizer: VerticalLayout {
+                padding-bottom: Page.level-inset;
+                HorizontalLayout {
+                    padding-left: Page.group-inset;
+                    padding-bottom: Page.level-inset;
+                    alignment: start;
+                    Segments {
+                        label: "Equaliser mode";
+                        value: Sound.equalizer-mode;
+                        choices: [{ value: "Dynamic", label: "Dynamic" }, { value: "Manual", label: "Manual" }];
+                        chosen(mode) => {
+                            Sound.equalizer-mode = mode;
+                            Sound.changed();
+                        }
+                    }
+                }
+
+                // shortcut: two levels where 2.x has a pad to drag; draw the pad if people miss it.
+                if Sound.equalizer-mode == "Dynamic": Level {
+                    title: "Warmth ↔ Air";
+                    low: -5;
+                    high: 5;
+                    value: Sound.tone-x;
+                    text: Sound.tone-x == 0 ? "Even" : (Sound.tone-x > 0 ? "+" : "") + round(Sound.tone-x);
+                    set(value) => {
+                        Sound.tone-x = round(value);
+                        Sound.changed();
+                    }
+                }
+
+                if Sound.equalizer-mode == "Dynamic": Level {
+                    title: "Soft ↔ Focused";
+                    low: -5;
+                    high: 5;
+                    value: Sound.tone-y;
+                    text: Sound.tone-y == 0 ? "Even" : (Sound.tone-y > 0 ? "+" : "") + round(Sound.tone-y);
+                    set(value) => {
+                        Sound.tone-y = round(value);
+                        Sound.changed();
+                    }
+                }
+
+                if Sound.equalizer-mode == "Manual": Presets {
+                    names: ["Flat", "Bass Boost", "Treble Boost", "Vocal", "Rock"];
+                    picked(name) => { Sound.preset(name); }
+                }
+
+                if Sound.equalizer-mode == "Manual": Presets {
+                    names: ["Electronic", "Acoustic", "Warm", "Classical"];
+                    picked(name) => { Sound.preset(name); }
+                }
+
+                if Sound.equalizer-mode == "Manual": VerticalLayout {
+                    for band[i] in ["60 Hz", "250 Hz", "1 kHz", "4 kHz", "12 kHz"]: Level {
+                        title: band;
+                        low: -12;
+                        high: 12;
+                        value: Sound.bands[i];
+                        text: (Sound.bands[i] > 0 ? "+" : "") + round(Sound.bands[i] * 10) / 10 + " dB";
+                        set(value) => { Sound.set-band(i, round(value * 2) / 2); }
+                    }
+                }
+
+                Level {
+                    title: "Balance";
+                    low: -1;
+                    high: 1;
+                    value: Sound.balance;
+                    text: abs(Sound.balance) < 0.01 ? "Centre" : (Sound.balance < 0 ? "L " : "R ") + round(abs(Sound.balance) * 100) + "%";
+                    set(value) => {
+                        Sound.balance = value;
+                        Sound.changed();
+                    }
+                }
+            }
+
+            Line { }
+
+            SettingRow {
+                icon: Icons.people;
+                title: "Spatial sound";
+                detail: "Widen the stage, or hear speakers on headphones.";
+                Switch {
+                    label: "Spatial sound";
+                    checked: Sound.spatial;
+                    clicked => {
+                        Sound.spatial = !Sound.spatial;
+                        Sound.changed();
+                    }
+                }
+            }
+
+            if Sound.spatial: VerticalLayout {
+                padding-bottom: Page.level-inset;
+                HorizontalLayout {
+                    padding-left: Page.group-inset;
+                    padding-bottom: Page.level-inset;
+                    alignment: start;
+                    Segments {
+                        label: "Spatial mode";
+                        value: Sound.spatial-mode;
+                        choices: [
+                            { value: "Widen", label: "Widen" },
+                            { value: "Crossfeed", label: "Crossfeed" },
+                            { value: "Speakers", label: "Speakers" },
+                        ];
+                        chosen(mode) => {
+                            Sound.spatial-mode = mode;
+                            Sound.changed();
+                        }
+                    }
+                }
+
+                Level {
+                    title: "Amount";
+                    value: Sound.spatial-amount;
+                    text: round(Sound.spatial-amount * 100) + "%";
+                    set(value) => {
+                        Sound.spatial-amount = value;
+                        Sound.changed();
+                    }
+                }
+
+                if Sound.spatial-mode == "Crossfeed": Level {
+                    title: "Cutoff";
+                    low: 300;
+                    high: 2000;
+                    value: Sound.crossfeed-cutoff;
+                    text: round(Sound.crossfeed-cutoff) + " Hz";
+                    set(value) => {
+                        Sound.crossfeed-cutoff = round(value);
+                        Sound.changed();
+                    }
+                }
+
+                if Sound.spatial-mode == "Crossfeed": Level {
+                    title: "Feed";
+                    low: 1;
+                    high: 15;
+                    value: Sound.crossfeed-feed;
+                    text: round(Sound.crossfeed-feed * 10) / 10 + " dB";
+                    set(value) => {
+                        Sound.crossfeed-feed = round(value * 2) / 2;
+                        Sound.changed();
+                    }
+                }
+
+                if Sound.spatial-mode == "Speakers": Level {
+                    title: "Speaker angle";
+                    low: 5;
+                    high: 90;
+                    value: Sound.speaker-angle;
+                    text: round(Sound.speaker-angle) + "°";
+                    set(value) => {
+                        Sound.speaker-angle = round(value);
+                        Sound.changed();
+                    }
+                }
+            }
+
+            Line { }
+
+            SettingRow {
+                icon: Icons.infinity;
+                title: "8D";
+                detail: "The music circles around your head.";
+                Switch {
+                    label: "8D";
+                    checked: Sound.eight-d;
+                    clicked => {
+                        Sound.eight-d = !Sound.eight-d;
+                        Sound.changed();
+                    }
+                }
+            }
+
+            if Sound.eight-d: Level {
+                title: "Speed";
+                low: 0.05;
+                high: 0.5;
+                value: Sound.eight-d-speed;
+                text: round(Sound.eight-d-speed * 100) / 100 + " Hz";
+                set(value) => {
+                    Sound.eight-d-speed = round(value * 100) / 100;
+                    Sound.changed();
+                }
+            }
+
+            if Sound.eight-d: Level {
+                title: "Depth";
+                value: Sound.eight-d-depth;
+                text: round(Sound.eight-d-depth * 100) + "%";
+                set(value) => {
+                    Sound.eight-d-depth = value;
+                    Sound.changed();
+                }
+            }
+
+            Line { }
+
+            SettingRow {
+                icon: Icons.layers;
+                title: "Reverb";
+                detail: "A room around the music.";
+                Switch {
+                    label: "Reverb";
+                    checked: Sound.reverb;
+                    clicked => {
+                        Sound.reverb = !Sound.reverb;
+                        Sound.changed();
+                    }
+                }
+            }
+
+            if Sound.reverb: VerticalLayout {
+                padding-bottom: Page.level-inset;
+                Presets {
+                    names: ["Small", "Hall", "Plate"];
+                    picked(name) => { Sound.room(name); }
+                }
+
+                for level in [
+                    { title: "Mix", id: "mix", value: Sound.reverb-mix },
+                    { title: "Room size", id: "size", value: Sound.reverb-room-size },
+                    { title: "Damping", id: "damping", value: Sound.reverb-damping },
+                    { title: "Wet", id: "wet", value: Sound.reverb-wet },
+                    { title: "Dry", id: "dry", value: Sound.reverb-dry },
+                    { title: "Width", id: "width", value: Sound.reverb-width },
+                ]: Level {
+                    title: level.title;
+                    value: level.value;
+                    text: round(level.value * 100) + "%";
+                    set(value) => {
+                        if level.id == "mix" { Sound.reverb-mix = value; }
+                        if level.id == "size" { Sound.reverb-room-size = value; }
+                        if level.id == "damping" { Sound.reverb-damping = value; }
+                        if level.id == "wet" { Sound.reverb-wet = value; }
+                        if level.id == "dry" { Sound.reverb-dry = value; }
+                        if level.id == "width" { Sound.reverb-width = value; }
+                        Sound.changed();
+                    }
+                }
+
+                Level {
+                    title: "Pre-delay";
+                    high: 150;
+                    value: Sound.reverb-pre-delay;
+                    text: round(Sound.reverb-pre-delay) + " ms";
+                    set(value) => {
+                        Sound.reverb-pre-delay = round(value);
+                        Sound.changed();
+                    }
+                }
+
+                Level {
+                    title: "Low cut";
+                    low: 10;
+                    high: 2000;
+                    value: Sound.reverb-low-cut;
+                    text: round(Sound.reverb-low-cut) + " Hz";
+                    set(value) => {
+                        Sound.reverb-low-cut = round(value);
+                        Sound.changed();
+                    }
+                }
+            }
+
+            Line { }
+
+            SettingRow {
+                icon: Icons.repeat;
+                title: "Reset Audio Lab";
+                detail: "Every effect off, every level back where it started.";
+                Button { label: "Reset"; clicked => { Sound.reset(); } }
+            }
+        }
+}

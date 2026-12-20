@@ -8,7 +8,7 @@ use image::{RgbImage, imageops::FilterType::Triangle};
 use slint::{Color, ComponentHandle};
 
 use super::Screen;
-use crate::{App, Look, Pages};
+use crate::{App, Look, Moving, Pages};
 
 type Rgb = [f32; 3];
 
@@ -42,20 +42,36 @@ pub(super) fn paint(screen: &Screen, art: &str, artist: bool) {
     thread::spawn(move || {
         let Ok(tint) = load(&address) else { return };
         let _ = window.upgrade_in_event_loop(move |app| {
-            if app.global::<Pages>().get_page() != page {
-                return;
-            }
-            let look = app.global::<Look>();
-            look.set_tint(color(tint.ground));
-            look.set_tint_dark(tint.dark);
-            look.set_tinted(true);
-            if let Some(accent) = tint.accent.filter(|_| artist) {
-                look.set_artist_light(color(readable(accent, false)));
-                look.set_artist_dark(color(readable(accent, true)));
-                look.set_has_artist_color(true);
+            // Apple's own colours win, whichever came first.
+            if app.global::<Pages>().get_page() == page && !app.global::<Moving>().get_apple() {
+                put_on(&app, &tint, artist);
             }
         });
     });
+}
+
+/// Colours an artist's page as Apple does, and says whether that made it dark.
+pub(super) fn dress(app: &App, ground: [u8; 3], accent: Option<[u8; 3]>) -> bool {
+    let ground = ground.map(f32::from);
+    let tint = Tint {
+        ground,
+        dark: brightness(ground) < 0.34,
+        accent: accent.map(|accent| accent.map(f32::from)),
+    };
+    put_on(app, &tint, true);
+    tint.dark
+}
+
+fn put_on(app: &App, tint: &Tint, artist: bool) {
+    let look = app.global::<Look>();
+    look.set_tint(color(tint.ground));
+    look.set_tint_dark(tint.dark);
+    look.set_tinted(true);
+    if let Some(accent) = tint.accent.filter(|_| artist) {
+        look.set_artist_light(color(readable(accent, false)));
+        look.set_artist_dark(color(readable(accent, true)));
+        look.set_has_artist_color(true);
+    }
 }
 
 fn load(address: &str) -> Result<Tint> {

@@ -119,6 +119,9 @@ impl Lists {
         self.screen.songs.know(page.tracks.clone());
         let art = page.thumbnail.as_deref().unwrap_or_default();
         tint::paint(&self.screen, art, false);
+        if kind == SourceKind::Album {
+            self.screen.roll_album(&page);
+        }
         view.set_info(info(&page, kind));
         view.set_songs(list(page.tracks.iter().map(song)));
         view.set_more(list(page.more.iter().map(shelf)));

@@ -93,6 +93,10 @@ impl Artists {
         let hero = page.hero_image.as_deref().unwrap_or_default();
         view.set_picture(hero.into());
         tint::paint(&self.screen, hero, true);
+        let asked = self.asked.clone();
+        let still = move || asked.load(Relaxed) == number;
+        self.screen
+            .dress_artist(&page.name, !hero.is_empty(), still);
         let about = Preview {
             title: &page.name,
             art: hero,
@@ -145,8 +149,8 @@ impl Artists {
 /// "12 songs", as YouTube words it, or counted when it doesn't.
 fn songs(page: &ListPage) -> String {
     let said = page.meta.split('•').map(str::trim);
-    let said = said.filter(|part| part.ends_with("song") || part.ends_with("songs"));
-    match (said.last(), page.tracks.len()) {
+    let mut said = said.filter(|part| part.ends_with("song") || part.ends_with("songs"));
+    match (said.next_back(), page.tracks.len()) {
         (Some(said), _) => said.into(),
         (None, 0) => String::new(),
         (None, 1) => "1 song".into(),

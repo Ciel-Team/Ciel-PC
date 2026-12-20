@@ -140,6 +140,7 @@ export component MenuPanel inherits Rectangle {
     in property <int> tiles-to;
     // A longer list scrolls.
     in property <length> most: Piece.no-limit;
+    in property <bool> open: true;
     callback picked(string);
     callback close;
 
@@ -159,6 +160,8 @@ export component MenuPanel inherits Rectangle {
     }
 
     function pick(i: int) {
+        // A screen reader's press takes the keyboard away from the menu, which may stay open.
+        keys.focus();
         if root.can-pick(i) { root.picked(root.rows[i].id); }
     }
 
@@ -180,6 +183,8 @@ export component MenuPanel inherits Rectangle {
     drop-shadow-color: Colors.menu-shadow;
 
     init => { keys.focus(); }
+    // Opened again while it was fading away.
+    changed open => { if root.open { keys.focus(); } }
 
     keys := FocusScope {
         key-pressed(event) => {

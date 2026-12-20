@@ -3,7 +3,7 @@
 
 import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Artist, Menus, Pages } from "../state.slint";
+import { Artist, Menus, Pages, Pictures } from "../state.slint";
 import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
 import { BackButton, IconButton } from "../pieces/buttons.slint";
 import { Artwork, Skeleton } from "../pieces/art.slint";
@@ -11,18 +11,35 @@ import { PageMessage } from "../pieces/messages.slint";
 import { ShelfSkeleton, ShelfView } from "../pieces/shelf.slint";
 import { Piece } from "../pieces/tokens.slint";
 import { PageBody } from "page.slint";
+import { Moving, MovingPicture } from "../motion.slint";
 import { Page } from "tokens.slint";
 
 component Hero inherits Rectangle {
     in property <length> room;
+    // A wide clip is shown whole; a narrow one stands in the middle.
+    property <float> shape: Moving.page.width > 0 ? Moving.page.height / Moving.page.width : 1;
+    property <bool> wide: root.shape <= Page.wide-clip;
+    property <length> logo-height: min(root.width * Page.hero-shape * Page.logo-share, root.room * Page.logo-room, min(root.width * Page.logo-width, Page.logo-most) / Moving.logo-shape);
 
-    height: clamp(root.width * Page.hero-shape, Page.hero-least, min(Page.hero-most, root.room * Page.hero-share));
+    height: clamp(root.width * (root.wide ? root.shape : Page.hero-shape), Page.hero-least, min(Page.hero-most, root.room * Page.hero-share));
     clip: true;
 
     if Artist.picture != "": Artwork {
         border-radius: 0;
         background: transparent;
         source: Artist.picture;
+    }
+
+    MovingPicture {
+        source: Moving.page;
+        image-fit: root.wide ? cover : contain;
+    }
+
+    // Keeps the window's own buttons visible on a bright picture.
+    Rectangle {
+        y: 0px;
+        height: Page.hero-more;
+        background: @linear-gradient(180deg, Colors.ground.with-alpha(0.6), transparent);
     }
 
     // The picture fades into the page at its foot and its left edge.
@@ -34,13 +51,15 @@ component Hero inherits Rectangle {
         background: @linear-gradient(90deg, Colors.ground 0%, Colors.ground.with-alpha(0.48) 8%, transparent 18%);
     }
 
-    VerticalLayout {
+    words := VerticalLayout {
         y: root.height - self.height - Page.hero-bottom;
         height: self.preferred-height;
         alignment: end;
         spacing: Page.hero-gap;
 
-        Text {
+        if lettered.source.width > 0: Rectangle { height: root.logo-height; }
+
+        if lettered.source.width == 0: Text {
             horizontal-alignment: center;
             text: Artist.name;
             color: Colors.primary;
@@ -71,17 +90,28 @@ component Hero inherits Rectangle {
 
                 Rectangle {
                     border-radius: parent.radius;
-                    background: Colors.key-fill;
+                    background: Moving.apple ? Moving.play : Colors.key-fill;
                 }
 
                 Image {
                     width: Page.big-play-icon;
                     height: Page.big-play-icon;
                     source: Icons.play;
-                    colorize: Colors.on-color;
+                    colorize: Moving.apple ? Colors.ground : Colors.on-color;
                 }
             }
         }
+    }
+
+    // Over the space left for it, once it has come.
+    lettered := Image {
+        x: (root.width - self.width) / 2;
+        y: words.y;
+        width: root.logo-height * Moving.logo-shape;
+        height: root.logo-height;
+        source: Moving.logo != "" ? Pictures.find(Moving.logo, root.width, Pictures.loaded) : @image-url("");
+        accessible-role: image;
+        accessible-label: Artist.name;
     }
 }
 
@@ -171,6 +201,10 @@ export component ArtistPage inherits PageBody {
         BackButton {
             x: Sizes.margin;
             y: Page.hero-back;
+            tint: Colors.on-color;
+            hover-tint: Colors.on-color;
+            fill: Colors.photo-button;
+            hover-fill: Colors.photo-button-hover;
             clicked => { Pages.back(); }
         }
 
@@ -181,9 +215,10 @@ export component ArtistPage inherits PageBody {
             height: Page.header-button;
             label: "More";
             icon: Icons.more;
-            tint: Colors.primary;
-            fill: Colors.quinary;
-            hover-fill: Colors.quaternary;
+            tint: Colors.on-color;
+            hover-tint: Colors.on-color;
+            fill: Colors.photo-button;
+            hover-fill: Colors.photo-button-hover;
             clicked => { Menus.show("artist-more", self.absolute-position, self.width, self.height, false); }
         }
     }

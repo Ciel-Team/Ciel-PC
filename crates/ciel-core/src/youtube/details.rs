@@ -35,8 +35,8 @@ pub struct Info {
 impl YouTube {
     pub fn info(&self, track: &Track) -> Info {
         let id = &track.video_id;
-        let watch = self.ask_site("player", id);
-        let next = self.ask_site("next", id);
+        let watch = self.ask_site("player", watching(id));
+        let next = self.ask_site("next", watching(id));
         let credits = self.page(&format!("MPTC{id}"));
         let album = self.album_of(track);
 
@@ -96,19 +96,14 @@ impl YouTube {
     }
 
     /// Asks YouTube's own site, always as a signed-out visitor.
-    fn ask_site(&self, endpoint: &str, id: &str) -> Result<Value> {
-        let body = json!({
-            "videoId": id,
-            "contentCheckOk": true,
-            "racyCheckOk": true,
-            "context": { "client": {
-                "clientName": "WEB",
-                "clientVersion": "2.20251006.01.00",
-                "hl": "en",
-                "gl": self.country,
-                "visitorData": self.visitor,
-            }},
-        });
+    pub(super) fn ask_site(&self, endpoint: &str, mut body: Value) -> Result<Value> {
+        body["context"] = json!({ "client": {
+            "clientName": "WEB",
+            "clientVersion": "2.20251006.01.00",
+            "hl": "en",
+            "gl": self.country,
+            "visitorData": self.visitor,
+        }});
         let url = format!("https://www.youtube.com/youtubei/v1/{endpoint}?prettyPrint=false");
         let reply = persist(|| {
             let mut answer = self.agent.post(&url).send_json(&body)?;
@@ -116,6 +111,10 @@ impl YouTube {
         });
         Ok(reply?)
     }
+}
+
+fn watching(id: &str) -> Value {
+    json!({ "videoId": id, "contentCheckOk": true, "racyCheckOk": true })
 }
 
 /// Without accents, capitals or extra spaces.
