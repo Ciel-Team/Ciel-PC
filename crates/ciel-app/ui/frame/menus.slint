@@ -99,11 +99,12 @@ export component MenuLayer inherits Rectangle {
     ];
     property <[MenuRow]> crossfade: [
         { kind: "heading", text: "Crossfade" },
-        { id: "0", text: "Off", checked: Music.now.crossfade == 0 },
-        { id: "3", text: "3 seconds", checked: Music.now.crossfade == 3 },
-        { id: "6", text: "6 seconds", checked: Music.now.crossfade == 6 },
-        { id: "9", text: "9 seconds", checked: Music.now.crossfade == 9 },
-        { id: "12", text: "12 seconds", checked: Music.now.crossfade == 12 },
+        { id: "0", text: "Off", checked: !Music.now.automix && Music.now.crossfade == 0 },
+        { id: "3", text: "3 seconds", checked: !Music.now.automix && Music.now.crossfade == 3 },
+        { id: "6", text: "6 seconds", checked: !Music.now.automix && Music.now.crossfade == 6 },
+        { id: "9", text: "9 seconds", checked: !Music.now.automix && Music.now.crossfade == 9 },
+        { id: "12", text: "12 seconds", checked: !Music.now.automix && Music.now.crossfade == 12 },
+        { id: "automix", text: "AutoMix", checked: Music.now.automix },
     ];
 
     function copy(link: string) {
@@ -119,7 +120,12 @@ export component MenuLayer inherits Rectangle {
         } else if root.showing == "activity" {
             Browse.set-activity(id);
         } else if root.showing == "crossfade" {
-            Music.set-crossfade(id.to-float());
+            if id == "automix" {
+                Music.set-automix(true);
+            } else {
+                Music.set-automix(false);
+                Music.set-crossfade(id.to-float());
+            }
         } else if root.showing == "album-order" {
             Lists.order = id;
             Lists.arrange();

@@ -1,5 +1,7 @@
 //! What the player does with each order, and each time it looks at the song.
 
+pub mod automix;
+mod karaoke;
 mod notes;
 mod orders;
 pub mod sound;
@@ -19,6 +21,7 @@ use ciel_core::{
 
 use super::{
     Clock, Now, Order, Shown,
+    analyser::Analyser,
     loading::{Loaded, Loader},
     report::Reporter,
     settings::Settings,
@@ -81,6 +84,8 @@ pub struct Engine {
     asked: Instant,
     clock: Arc<Clock>,
     sound: sound::Sound,
+    automix: automix::AutoMix,
+    karaoke: karaoke::Karaoke,
 }
 
 impl Engine {
@@ -97,8 +102,11 @@ impl Engine {
             sound::Sound::read(&store, output),
         );
         drop(store);
+        let analyser = Analyser::new(online.clone(), orders.clone());
         Self {
             loader: Loader::new(online.clone(), orders.clone()),
+            karaoke: karaoke::Karaoke::new(analyser.clone(), settings.karaoke_level),
+            automix: automix::AutoMix::new(analyser),
             reporter: Reporter::new(online.clone(), orders),
             online,
             show,
@@ -157,6 +165,7 @@ impl Engine {
 
     /// Starts the queue's current song, at once if it is ready.
     fn load(&mut self, from: f64, fade: f64) {
+        self.cancel_mix();
         let Some(id) = self.queue.current().map(|e| e.track.video_id.clone()) else {
             return;
         };
@@ -182,6 +191,11 @@ impl Engine {
     }
 
     fn arrived(&mut self, ticket: u64, song: Result<Loaded>) {
+        let mut song = Some(song);
+        if self.mix_arrived(ticket, &mut song) {
+            return;
+        }
+        let Some(song) = song else { return };
         if let Some(swap) = self.swap.take_if(|swap| swap.ticket == ticket) {
             self.swapped(swap, song);
         } else if self.waiting_for == Some(ticket) {
@@ -242,7 +256,7 @@ impl Engine {
         let left = self.duration() - self.position();
         let fits = self.front.is_some() && left >= SHORTEST_FADE;
         if fits {
-            self.settings.crossfade_sec.min(left)
+            self.crossfade().min(left)
         } else {
             0.0
         }
@@ -267,6 +281,7 @@ impl Engine {
     }
 
     fn seek(&mut self, seconds: f64) {
+        self.cancel_mix();
         let seconds = match self.duration() {
             0.0 => seconds.max(0.0),
             duration => seconds.clamp(0.0, duration),
@@ -289,6 +304,8 @@ impl Engine {
         }
         self.open_speaker();
         self.follow_song();
+        self.mix_ahead();
+        self.sing_ahead();
         if let Some(entry) = self.queue.current() {
             let moving = self.playing && self.front.is_some() && self.waiting_for.is_none();
             self.clock
@@ -327,13 +344,13 @@ impl Engine {
         if let Some(problem) = front.song.problem().filter(|_| front.song.ended()) {
             (self.from, self.by_itself) = (position, false);
             self.failed(&Error::msg(problem));
-        } else if front.song.ended() || self.can_fade() {
+        } else if !self.automix.holds() && (front.song.ended() || self.can_fade()) {
             self.advance(true);
         }
     }
 
     fn can_fade(&self) -> bool {
-        let crossfade = self.settings.crossfade_sec;
+        let crossfade = self.crossfade();
         let ready = self
             .next
             .as_ref()
@@ -348,7 +365,7 @@ impl Engine {
     /// Fetches the next song shortly before its turn.
     fn prepare_next(&mut self) {
         let left = self.duration() - self.position();
-        if self.front.is_none() || left > EARLY + self.settings.crossfade_sec {
+        if self.front.is_none() || left > EARLY + self.crossfade() {
             return;
         }
         let Some(id) = self.queue.upcoming().map(|track| track.video_id.clone()) else {
@@ -365,7 +382,9 @@ impl Engine {
 
     fn position(&self) -> f64 {
         let front = self.front.as_ref();
-        front.map_or(self.from, |front| front.song.position())
+        let offset = self.heard_offset();
+        let heard = front.map_or(self.from, |front| front.song.position() - offset);
+        self.mix_position().unwrap_or(heard)
     }
 
     fn duration(&self) -> f64 {

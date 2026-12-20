@@ -64,6 +64,12 @@ fn show_now(app: &App, online: &Online, before: &Now, now: &Now) {
         repeat: format!("{:?}", now.repeat).to_lowercase().into(),
         autoplay: now.autoplay,
         crossfade: now.crossfade as i32,
+        automix: now.automix,
+        karaoke: now.karaoke,
+        karaoke_level: now.karaoke_level as f32,
+        karaoke_status: now.karaoke_status.into(),
+        mix_from: now.mix_window.map_or(0.0, |w| w.0 as f32),
+        mix_to: now.mix_window.map_or(0.0, |w| w.1 as f32),
         problem: now.problem.clone().unwrap_or_default().into(),
     });
     let id = |now: &Now| now.track.as_ref().map(|track| track.video_id.clone());
@@ -161,6 +167,10 @@ pub fn join(app: &App, screen: &Screen) {
     on!(on_seek, |player, to| player.seek(to.into()));
     on!(on_set_volume, |player, to| player.set_volume(to.into()));
     on!(on_mute, |player| player.mute());
+    on!(on_set_automix, |player, on| player.set_automix(on));
+    on!(on_set_karaoke, |player, on| player.set_karaoke(on));
+    on!(on_set_karaoke_level, |player, level| player
+        .set_karaoke_level(level.into()));
     on!(on_set_crossfade, |player, to| player
         .set_crossfade(to.into()));
     on!(on_shuffle, |player| player

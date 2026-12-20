@@ -84,6 +84,7 @@ impl Engine {
                 self.problem = None;
                 self.set_volume();
                 self.output_opened();
+                self.karaoke.sent = false;
                 if self.front.is_some() {
                     self.seek(self.position());
                 }

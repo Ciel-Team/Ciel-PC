@@ -40,6 +40,22 @@ impl Engine {
                 self.settings.crossfade_sec = seconds.clamp(0.0, 12.0);
                 self.settings.keep(&mut self.online.store().settings);
             }
+            Order::AutoMix(on) => {
+                self.settings.automix = on;
+                self.cancel_mix();
+                self.settings.keep(&mut self.online.store().settings);
+            }
+            Order::Analysed => {}
+            Order::Karaoke(on) => {
+                self.karaoke.on = on;
+                self.cancel_mix();
+            }
+            Order::KaraokeLevel(level) => {
+                self.settings.karaoke_level = level.clamp(0.0, 1.0);
+                self.settings.keep(&mut self.online.store().settings);
+            }
+            Order::Singable(id) => self.karaoke.singable = id,
+            Order::LoopPrepared(pair, prepared) => self.loop_prepared(pair, prepared),
             Order::Lab(settings) => self.set_lab(*settings),
             Order::Exclusive(on) => self.set_exclusive(on),
             Order::AccountChanged => self.reporter.finish(),

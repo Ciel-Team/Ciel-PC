@@ -176,3 +176,13 @@ mod tests {
         }
     }
 }
+
+/// A whole song at Ciel's rate, for AutoMix and karaoke to study.
+pub fn decode_all(source: impl MediaSource + 'static) -> Result<Vec<Frame>> {
+    let mut sound = Sound::open(source)?;
+    let mut all = Vec::new();
+    while let Some(frames) = sound.next()? {
+        all.extend(frames);
+    }
+    Ok(all)
+}

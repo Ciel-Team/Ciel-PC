@@ -66,7 +66,13 @@ impl Song {
         Voice {
             frames,
             heard: self.heard.clone(),
+            start: (self.from * f64::from(RATE)).round() as u64,
         }
+    }
+
+    /// The outgoing song's frames heard when it reaches `seconds`, for timing a mix.
+    pub fn frame_at(&self, seconds: f64) -> u64 {
+        ((seconds - self.from).max(0.0) * f64::from(RATE)).round() as u64
     }
 
     /// The second being heard.

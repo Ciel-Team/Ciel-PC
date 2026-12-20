@@ -11,6 +11,8 @@ use std::{
 
 use crate::{
     Frame, RATE,
+    automix::{Deck, Mix},
+    karaoke::{Singing, VocalCut},
     lab::{Lab, Settings},
 };
 
@@ -22,6 +24,8 @@ const SILENT: f32 = 0.0001;
 pub struct Voice {
     pub(crate) frames: Receiver<Frame>,
     pub(crate) heard: Arc<Heard>,
+    /// Where in its song it starts, in frames: what Karaoke finds its masks by.
+    pub(crate) start: u64,
 }
 
 /// What has become of a voice.
@@ -34,7 +38,7 @@ pub(crate) struct Heard {
 }
 
 impl Voice {
-    fn next(&mut self) -> Frame {
+    pub(crate) fn next(&mut self) -> Frame {
         let frame = self.frames.try_recv();
         let waiting = frame == Err(TryRecvError::Empty);
         if self.heard.waiting.load(Relaxed) != waiting {
@@ -63,22 +67,55 @@ pub(crate) enum Order {
     Pause(bool),
     Volume(f32),
     Lab(Box<Settings>),
+    /// Karaoke on, or off.
+    Sing(Option<Singing>),
+    /// An AutoMix mix from the song in front into the next.
+    Mix(Box<Mix>),
+}
+
+/// What plays in front: a song, or a song through a deck that's still stretching it
+/// after a mix.
+pub(crate) enum Source {
+    Voice(Voice),
+    Deck(Box<Deck>),
+    Silent,
+}
+
+impl Source {
+    pub fn next(&mut self) -> Frame {
+        match self {
+            Self::Voice(voice) => voice.next(),
+            Self::Deck(deck) => deck.next(),
+            Self::Silent => [0.0; 2],
+        }
+    }
+
+    /// Frames of its song played so far.
+    pub fn heard(&self) -> u64 {
+        match self {
+            Self::Voice(voice) => voice.heard.frames.load(Relaxed),
+            Self::Deck(deck) => deck.heard(),
+            Self::Silent => 0,
+        }
+    }
 }
 
 struct Leaving {
-    voice: Voice,
+    voice: Source,
     done: u32,
     length: u32,
 }
 
 pub(crate) struct Mixer {
     orders: Receiver<Order>,
-    front: Option<Voice>,
+    front: Option<Source>,
     leaving: Option<Leaving>,
+    mix: Option<Box<Mix>>,
     paused: bool,
     volume: f32,
     level: f32,
     lab: Option<Box<Lab>>,
+    sing: Option<Box<VocalCut>>,
 }
 
 impl Mixer {
@@ -87,10 +124,12 @@ impl Mixer {
             orders,
             front: None,
             leaving: None,
+            mix: None,
             paused: false,
             volume: 1.0,
             level: 0.0,
             lab: None,
+            sing: None,
         }
     }
 
@@ -113,18 +152,24 @@ impl Mixer {
     fn obey(&mut self, order: Order) {
         match order {
             Order::Play(voice) => {
-                self.front = Some(voice);
-                self.leaving = None;
+                self.front = Some(Source::Voice(voice));
+                (self.leaving, self.mix) = (None, None);
             }
             Order::Fade(voice, seconds) => {
                 let length = (seconds * RATE as f32) as u32;
-                self.leaving = self.front.replace(voice).map(|voice| Leaving {
-                    voice,
-                    done: 0,
-                    length: length.max(1),
-                });
+                self.mix = None;
+                self.leaving = self
+                    .front
+                    .replace(Source::Voice(voice))
+                    .map(|voice| Leaving {
+                        voice,
+                        done: 0,
+                        length: length.max(1),
+                    });
             }
-            Order::Stop => (self.front, self.leaving) = (None, None),
+            Order::Mix(mix) => self.mix = Some(mix),
+            Order::Sing(singing) => self.sing = singing.map(|s| Box::new(VocalCut::new(s))),
+            Order::Stop => (self.front, self.leaving, self.mix) = (None, None, None),
             Order::Pause(paused) => self.paused = paused,
             Order::Volume(volume) => self.volume = volume.clamp(0.0, 1.0),
             Order::Lab(settings) => match &mut self.lab {
@@ -140,10 +185,24 @@ impl Mixer {
         if self.paused && self.level < SILENT {
             return [0.0; 2];
         }
-        let Some(front) = &mut self.front else {
-            return [0.0; 2];
+        // where the song in front is, for Karaoke: a deck's place in its song isn't known
+        let at = match &self.front {
+            Some(Source::Voice(voice)) => Some(voice.start + voice.heard.frames.load(Relaxed)),
+            _ => None,
         };
-        let mut frame = front.next();
+        let mut frame = match &mut self.mix {
+            Some(mix) => {
+                let frame = mix.next(&mut self.front);
+                if mix.over() {
+                    self.mix = None;
+                }
+                frame
+            }
+            None => match &mut self.front {
+                Some(front) => front.next(),
+                None => return [0.0; 2],
+            },
+        };
         if let Some(leaving) = &mut self.leaving {
             let old = leaving.voice.next();
             // Equal power: the two together stay level all the way through.
@@ -154,6 +213,9 @@ impl Mixer {
             if leaving.done >= leaving.length {
                 self.leaving = None;
             }
+        }
+        if let Some(cut) = &mut self.sing {
+            frame = cut.run(frame, at);
         }
         frame.map(|sample| sample * self.level)
     }
@@ -179,6 +241,7 @@ mod tests {
         let voice = Voice {
             frames: receive,
             heard: heard.clone(),
+            start: 0,
         };
         (voice, heard)
     }

@@ -15,6 +15,10 @@ pub struct Settings {
     pub volume: f64,
     pub muted: bool,
     pub crossfade_sec: f64,
+    pub automix: bool,
+    pub automix_bars: f64,
+    /// How much of the vocal Karaoke leaves: 1 all of it.
+    pub karaoke_level: f64,
 }
 
 impl Default for Settings {
@@ -26,6 +30,9 @@ impl Default for Settings {
             volume: 1.0,
             muted: false,
             crossfade_sec: 0.0,
+            automix: false,
+            automix_bars: 16.0,
+            karaoke_level: 0.2,
         }
     }
 }
