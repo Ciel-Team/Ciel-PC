@@ -162,6 +162,16 @@ fn open_codec(params: &AudioCodecParameters) -> Result<(Codec, u32)> {
     Ok((Codec::Other(decoder, channels.max(1)), rate))
 }
 
+/// A whole song at Ciel's rate, for AutoMix and karaoke to study.
+pub fn decode_all(source: impl MediaSource + 'static) -> Result<Vec<Frame>> {
+    let mut sound = Sound::open(source)?;
+    let mut all = Vec::new();
+    while let Some(frames) = sound.next()? {
+        all.extend(frames);
+    }
+    Ok(all)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -175,14 +185,4 @@ mod tests {
             assert!(left <= 1.0001 && right <= 1.0001, "{channels}");
         }
     }
-}
-
-/// A whole song at Ciel's rate, for AutoMix and karaoke to study.
-pub fn decode_all(source: impl MediaSource + 'static) -> Result<Vec<Frame>> {
-    let mut sound = Sound::open(source)?;
-    let mut all = Vec::new();
-    while let Some(frames) = sound.next()? {
-        all.extend(frames);
-    }
-    Ok(all)
 }

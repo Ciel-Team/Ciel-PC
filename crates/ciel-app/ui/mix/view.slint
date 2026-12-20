@@ -1,0 +1,264 @@
+// The Automix overview: both songs as decks, with the stretch they share in the middle.
+
+import { Fonts, Sizes } from "../tokens.slint";
+import { Label } from "../pieces/basics.slint";
+import { Artwork } from "../pieces/art.slint";
+import { Mix, MixDeck } from "state.slint";
+import { Deck } from "tokens.slint";
+
+component Header inherits HorizontalLayout {
+    in property <MixDeck> deck;
+
+    height: Deck.art;
+    padding-left: Deck.inset;
+    padding-right: Deck.inset;
+    spacing: Deck.gap;
+
+    Artwork {
+        width: Deck.art;
+        border-radius: Deck.art-radius;
+        source: root.deck.art;
+    }
+
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        spacing: Deck.title-gap;
+        Label {
+            text: root.deck.title;
+            style: Fonts.mood-title;
+            color: Deck.text;
+        }
+
+        Label {
+            text: root.deck.artist;
+            color: Deck.soft;
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: Deck.facts-gap;
+        if !root.deck.analysed: Rectangle {
+            width: Deck.blank-fact;
+            height: Deck.blank-height;
+            border-radius: Deck.key-radius;
+            background: Deck.blank;
+        }
+
+        if root.deck.tempo != "": Label {
+            horizontal-alignment: right;
+            text: root.deck.tempo;
+            style: Fonts.pick-line;
+            color: Deck.text;
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            spacing: Deck.facts-space;
+            if root.deck.key != "": Rectangle {
+                width: key.preferred-width + 2 * Deck.key-inset;
+                height: Deck.key-height;
+                border-radius: Deck.key-radius;
+                background: root.deck.key-color;
+                key := Label {
+                    text: root.deck.key;
+                    style: Fonts.subhead;
+                    color: Deck.on-key;
+                }
+            }
+
+            Label {
+                text: root.deck.duration;
+                color: Deck.soft;
+            }
+        }
+    }
+}
+
+component Sound inherits Rectangle {
+    in property <MixDeck> deck;
+    in property <bool> leaving;
+
+    property <length> from: self.width * Deck.before;
+    property <length> across: self.width - 2 * root.from;
+    property <length> middle: self.height / 2;
+    // The path counts in plain numbers.
+    property <float> wide: root.across / Deck.unit;
+    property <float> tall: root.middle / Deck.unit;
+
+    height: Deck.deck;
+
+    for mark[i] in Mix.marks: Rectangle {
+        x: root.from + root.across * mark;
+        width: Sizes.hairline;
+        background: mod(i, 4) == 0 ? Deck.bar-line : Deck.beat-line;
+    }
+
+    if root.deck.ready: Image {
+        width: 100%;
+        height: 100%;
+        source: root.deck.wave;
+        image-fit: fill;
+    }
+
+    if !root.deck.ready: Rectangle {
+        property <float> sweep: mod(animation-tick(), Deck.wait) / Deck.wait * 2 - 0.5;
+
+        for i in floor(root.width / Deck.wait-step): Rectangle {
+            property <float> shape: 0.22 + 0.5 * abs(sin(i * 0.37rad) * cos(i * 0.113rad));
+            property <float> away: abs(i * Deck.wait-step / root.width - parent.sweep);
+
+            x: i * Deck.wait-step;
+            width: Deck.wait-bar;
+            height: root.height * Deck.reach * self.shape;
+            border-radius: self.width / 2;
+            background: Deck.text;
+            opacity: 0.08 + 0.1 * max(0, 1 - 4 * self.away);
+        }
+    }
+
+    Rectangle {
+        x: root.from;
+        y: 0px;
+        width: root.across;
+        height: Deck.line;
+        background: Deck.frame;
+    }
+
+    Rectangle {
+        x: root.leaving ? root.from + root.across - self.width : root.from;
+        width: Deck.line;
+        background: Deck.frame;
+    }
+
+    // How loud the song is: an equal-power fade, out of the one and into the other.
+    // A path is drawn half its line inside its own edges.
+    Path {
+        x: root.from - Deck.line / 2;
+        y: root.middle - Deck.line / 2;
+        width: root.across + Deck.line;
+        height: root.middle + Deck.line;
+        viewbox-width: root.wide;
+        viewbox-height: root.tall;
+        stroke: Deck.fader;
+        stroke-width: Deck.line;
+
+        MoveTo {
+            x: 0;
+            y: root.leaving ? 0 : root.tall;
+        }
+
+        CubicTo {
+            control-1-x: root.wide / 3;
+            control-1-y: root.leaving ? 0 : root.tall * 0.476;
+            control-2-x: root.wide * 2 / 3;
+            control-2-y: root.leaving ? root.tall * 0.476 : 0;
+            x: root.wide;
+            y: root.leaving ? root.tall : 0;
+        }
+    }
+}
+
+export component MixView inherits Rectangle {
+    callback cancelled;
+
+    background: Deck.scrim;
+    backdrop-blur: Deck.scrim-blur;
+    init => {
+        keys.focus();
+        Mix.open();
+    }
+
+    Timer {
+        interval: Deck.look;
+        running: true;
+        triggered => { Mix.look(); }
+    }
+
+    TouchArea {
+        clicked => { root.cancelled(); }
+        scroll-event => { accept }
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.cancelled(); }
+            accept
+        }
+
+        Rectangle {
+            width: min(Deck.width, root.width - Deck.margin);
+            height: all.preferred-height;
+            border-radius: Deck.radius;
+            background: Deck.ground;
+            border-width: Sizes.hairline;
+            border-color: Deck.edge;
+            drop-shadow-blur: Deck.shadow;
+            drop-shadow-offset-y: Deck.shadow-drop;
+            drop-shadow-color: Deck.drop;
+            accessible-role: groupbox;
+            accessible-label: "Automix overview";
+
+            TouchArea { }
+
+            all := VerticalLayout {
+                padding-top: Deck.inset;
+                padding-bottom: Deck.inset;
+                spacing: Deck.gap;
+
+                Header { deck: Mix.leaving; }
+
+                decks := Rectangle {
+                    property <length> from: self.width * Deck.before;
+
+                    height: Deck.area;
+
+                    Rectangle {
+                        x: decks.from;
+                        y: 0px;
+                        width: parent.width - 2 * decks.from;
+                        height: Deck.box;
+                        border-radius: Deck.box-radius;
+                        background: Deck.middle;
+                    }
+
+                    Sound {
+                        y: Deck.first;
+                        deck: Mix.leaving;
+                        leaving: true;
+                    }
+
+                    Sound {
+                        y: Deck.second;
+                        deck: Mix.coming;
+                    }
+
+                    if Mix.progress >= 0: Rectangle {
+                        x: decks.from + (decks.width - 2 * decks.from) * Mix.progress;
+                        y: Deck.first - Deck.head-over;
+                        width: Deck.head;
+                        height: Deck.second + Deck.deck + Deck.head-over - self.y;
+                        background: Deck.playhead;
+                        animate x { duration: Deck.look; }
+                    }
+
+                    Rectangle {
+                        y: parent.height - self.height;
+                        width: length.preferred-width + 2 * Deck.chip-inset;
+                        height: Deck.chip;
+                        border-radius: Deck.box-radius;
+                        background: Deck.chip-fill;
+                        length := Label {
+                            text: Mix.length;
+                            style: Fonts.pick-line;
+                            color: Deck.text;
+                        }
+                    }
+                }
+
+                Header { deck: Mix.coming; }
+            }
+        }
+    }
+}

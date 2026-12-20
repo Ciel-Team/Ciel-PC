@@ -100,26 +100,17 @@ impl Tone {
     };
 }
 
+#[derive(Default)]
 pub struct Channel {
     filters: [Biquad; 4],
     tone: Option<Tone>,
     count: u32,
 }
 
-impl Default for Channel {
-    fn default() -> Self {
-        Self {
-            filters: [Biquad::default(); 4],
-            tone: None,
-            count: 0,
-        }
-    }
-}
-
 impl Channel {
     /// `tone` is asked for only every few frames; flat costs nothing.
     pub fn run(&mut self, frame: Frame, tone: impl FnOnce() -> Tone) -> Frame {
-        if self.count % STEP == 0 {
+        if self.count.is_multiple_of(STEP) {
             let wanted = tone();
             if self.tone != Some(wanted) {
                 let kinds = [

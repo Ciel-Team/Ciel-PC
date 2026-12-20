@@ -1,6 +1,6 @@
-# Handoff: phase 4, finished except for what needs a signed-in account
+# Handoff: phases 4 to 7 are built; some checks need a signed-in account or a pair of ears
 
-Updated 19 December 2026, for whoever picks this up next.
+Updated 20 December 2026, for whoever picks this up next.
 
 ## Where things are
 
@@ -59,6 +59,20 @@ Albums, playlists and artists take their page colour from their picture (`screen
 
 Committed on `main` with phase 5. `docs/phase-6.md` has what was checked and what wasn't. Settings → Appearance → Sound and Downloads opens the new page (`ui/pages/sound.slint`, `ui/pages/lab.slint`, `screens/sound.rs`); downloads and Local Music are `screens/saved/`, the effects `ciel-audio/src/lab/`, exclusive output `ciel-platform/src/exclusive.rs`.
 
+### Phase 7: Automix and karaoke
+
+`docs/phase-7.md` has what was checked and what wasn't.
+
+| Part | Where |
+| --- | --- |
+| Finding tempo, key, beats and singing | `ciel-audio/src/analysis`, with the two models in `ciel-audio/models` |
+| Choosing and playing a mix | `ciel-audio/src/automix`; time-stretching is Signalsmith's C++ in `ciel-audio/third_party` |
+| Automix in the player | `player/analyser.rs`, `player/engine/automix.rs` and its folder |
+| The Automix overview | `screens/mix.rs`, `ui/mix` |
+| Karaoke | `ciel-audio/src/karaoke.rs`, `player/engine/karaoke.rs`, `ui/lyrics/view.slint` |
+
+The models take hundreds of megabytes while they work, so `analysis::rest` lets go of them when no song is waiting.
+
 ## Checked
 
 - Until 20 December `cargo xtask check` looked at an older copy of the project on the owner's computer, because the tool kept the folder it was built in. It now looks at the folder it is run in. Earlier claims that the checks passed there are not proof; `15f17cb` had two faults of style.
@@ -87,4 +101,6 @@ Each is marked `shortcut:` in the code with its limit. The ones a person would n
 ## Next
 
 1. The owner signs in, tries what is under "Not checked", and approves phase 4.
-2. Phase 5: the Spotify import (not tried yet, see `docs/phase-5.md`), Discord (seen on their profile) and artist signatures (need 2.x's add-on sign-in).
+2. Automix and karaoke by ear, with the sound on.
+3. Phase 8 in `docs/plan.md`: phone, parties, Replay and the desktop extras.
+4. Phase 5: the Spotify import (not tried yet, see `docs/phase-5.md`), Discord (seen on their profile) and artist signatures (need 2.x's add-on sign-in).

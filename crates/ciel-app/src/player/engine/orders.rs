@@ -41,14 +41,22 @@ impl Engine {
                 self.settings.keep(&mut self.online.store().settings);
             }
             Order::AutoMix(on) => {
+                if on != self.settings.automix {
+                    self.leave_mix();
+                }
                 self.settings.automix = on;
-                self.cancel_mix();
                 self.settings.keep(&mut self.online.store().settings);
             }
+            Order::AutoMixBars(bars) => {
+                self.settings.automix_bars = bars;
+                self.plan_again();
+                self.settings.keep(&mut self.online.store().settings);
+            }
+            Order::Overview(show) => show(self.overview()),
             Order::Analysed => {}
             Order::Karaoke(on) => {
-                self.karaoke.on = on;
-                self.cancel_mix();
+                self.leave_mix();
+                (self.karaoke.on, self.karaoke.song) = (on, None);
             }
             Order::KaraokeLevel(level) => {
                 self.settings.karaoke_level = level.clamp(0.0, 1.0);

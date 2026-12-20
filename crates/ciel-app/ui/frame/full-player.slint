@@ -2,7 +2,7 @@
 
 import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Account, Menus, Music } from "../state.slint";
+import { Account, Menus, Music, Pages } from "../state.slint";
 import { Label, Pressable, SongTitle } from "../pieces/basics.slint";
 import { IconButton } from "../pieces/buttons.slint";
 import { Slider } from "../pieces/controls.slint";
@@ -268,6 +268,8 @@ export component FullPlayer inherits Rectangle {
                         label: "Seek";
                         enabled: Music.now.duration > 0;
                         brightens: false;
+                        mark-from: Music.now.duration > 0 ? Music.now.mix-from / Music.now.duration : 0;
+                        mark-to: Music.now.duration > 0 ? Music.now.mix-to / Music.now.duration : 0;
                         value: Music.now.duration > 0 ? Music.now.position / Music.now.duration : 0;
                         value-text: Music.clock(Music.now.position);
                         step: 5 / max(1, Music.now.duration);
@@ -282,6 +284,24 @@ export component FullPlayer inherits Rectangle {
                         text: side == 0 ? Music.clock(root.second) : "−" + Music.clock(max(0, Music.now.duration - root.second));
                         style: Fonts.subhead;
                         color: Colors.tertiary;
+                    }
+
+                    mixing := Pressable {
+                        y: line.y + line.height / 2 + Frame.full-time;
+                        width: name.preferred-width;
+                        height: name.height;
+                        label: "Mixing";
+                        enabled: Music.now.mixing;
+                        visible: self.opacity > 0;
+                        opacity: Music.now.mixing ? 1 : 0;
+                        clicked => { Pages.dialog = "mix"; }
+                        animate opacity { duration: Motion.art; }
+
+                        name := Label {
+                            text: mixing.label;
+                            style: Fonts.subhead;
+                            color: Colors.secondary;
+                        }
                     }
 
                     controls := Controls {

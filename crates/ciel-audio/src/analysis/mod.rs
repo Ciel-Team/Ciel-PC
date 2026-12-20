@@ -13,7 +13,7 @@ mod tempo;
 
 pub use models::{
     BEAT_FPS, Beats, VOCAL_FPS, VOCAL_FRAMES, VOCAL_WINDOW_SEC, VocalCurve, beat_logits, beats,
-    vocal_curve, vocal_mask,
+    rest, vocal_curve, vocal_mask,
 };
 pub use song::{Cue, Phrase, Point, Song, analyse};
 pub use tempo::{Tempo, tempo};

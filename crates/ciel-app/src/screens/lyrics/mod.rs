@@ -1,7 +1,6 @@
 //! The lyrics of the song playing: finding them, and keeping them in step.
 
 mod settings;
-pub(super) use settings::read as read_settings;
 mod timing;
 
 use std::{
@@ -55,7 +54,7 @@ pub(super) fn join(app: &App, screen: &Screen) {
         finder: Arc::default(),
         lyrics: Arc::default(),
     };
-    desk.lyrics().settings = settings::read(&screen.online.store().settings);
+    desk.lyrics().settings = Settings::read(&screen.online.store().settings);
     let view = app.global::<Lyric>();
     /// Gives a button its own handle.
     macro_rules! on {

@@ -47,6 +47,15 @@ export component Slider inherits Rectangle {
         clip: true;
         animate height { duration: Motion.quick; }
 
+        // The coming mix: no hard edges, as a blend has none in time.
+        Rectangle {
+            x: parent.width * root.mark-from;
+            width: parent.width * max(0, root.mark-to - root.mark-from);
+            background: @linear-gradient(90deg, transparent, Colors.tertiary 30%, Colors.tertiary 70%, transparent);
+            opacity: root.mark-to > root.mark-from ? 1 : 0;
+            animate opacity { duration: Motion.art; }
+        }
+
         Rectangle {
             x: 0px;
             width: parent.width * root.shown;

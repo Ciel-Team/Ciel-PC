@@ -31,12 +31,15 @@ import { Lyric } from "lyrics/state.slint";
 import { Moving } from "motion.slint";
 import { Saved, Sound } from "saved.slint";
 import { Discord } from "discord.slint";
+import { Mix } from "mix/state.slint";
+import { MixView } from "mix/view.slint";
+import { AutomixWarning } from "mix/warning.slint";
 import { LyricSettings } from "lyrics/settings.slint";
 import { AddonSettings } from "pages/addons.slint";
 import { ImportDialog, SpotifyPage } from "pages/spotify.slint";
 import { Spotify } from "spotify.slint";
 
-export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Lyric, Menus, Moving, Music, Pages, Pictures, Saved, SignIn, Song, Sound, Spotify, Toast }
+export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Lyric, Menus, Mix, Moving, Music, Pages, Pictures, Saved, SignIn, Song, Sound, Spotify, Toast }
 
 component SupportDialog inherits Dialog {
     title: "Support Ciel";
@@ -265,6 +268,30 @@ export component App inherits Window {
 
         if Pages.dialog == "song-info": SongInfo {
             opacity: root.asking;
+            cancelled => {
+                Pages.dialog = "";
+                keys.focus();
+            }
+        }
+
+        if Pages.dialog == "mix": MixView {
+            opacity: root.asking;
+            cancelled => {
+                Pages.dialog = "";
+                keys.focus();
+            }
+        }
+
+        if Pages.dialog == "automix": AutomixWarning {
+            opacity: root.asking;
+            accepted => {
+                if self.never-again {
+                    Mix.warned = true;
+                    Mix.save-warned();
+                }
+                Music.set-automix(true);
+                self.cancelled();
+            }
             cancelled => {
                 Pages.dialog = "";
                 keys.focus();

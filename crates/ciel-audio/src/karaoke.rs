@@ -339,4 +339,41 @@ mod tests {
         assert_eq!(needed_windows(20.5), (0, 1));
         assert_eq!(needed_windows(21.5), (1, 2));
     }
+
+    /// What 2.x and the phone are tested against.
+    #[test]
+    fn cuts_the_recorded_sample_as_today() {
+        let file = include_str!("../tests/fixtures/karaoke-vectors.json");
+        let sample: serde_json::Value = serde_json::from_str(file).unwrap();
+        let singing = Singing::new(1.0);
+        // Eight tenths of the lows are voice, and a tenth of the rest.
+        let side = (0..BINS).flat_map(|k| [if k < 70 { 204 } else { 26 }; 64]);
+        let window = Window {
+            start: 0.0,
+            values: side.clone().chain(side).collect(),
+            frames: 64,
+        };
+        singing.masks.lock().unwrap().add(0, Arc::new(window));
+        let mut cut = VocalCut::new(singing.clone());
+        // Down from all of it, as the recording was.
+        singing.set_level(sample["level"].as_f64().unwrap() as f32);
+        let tone = |hz: f64, t: u64, by: f64| (2.0 * PI * hz * t as f64 / MODEL_RATE + by).sin();
+        let heard: Vec<f32> = (0..sample["frames"].as_u64().unwrap())
+            .flat_map(|t| {
+                let side = |c: f64| (0.5 * tone(220.0, t, 0.0) + 0.3 * tone(3000.0, t, c)) as f32;
+                cut.run([side(0.0), side(1.0)], Some(t))
+            })
+            .collect();
+        let places = sample["indices"].as_array().unwrap().iter();
+        let values = sample["values"].as_array().unwrap();
+        for (place, value) in places.zip(values) {
+            let place = place.as_u64().unwrap() as usize;
+            // The first block has sound from before the song, which is never cut here.
+            if place >= 2 * (LATENCY + HOP) {
+                let gap = f64::from(heard[place]) - value.as_f64().unwrap();
+                // A byte holds the mask, so it is a little coarser than the recording's.
+                assert!(gap.abs() < 1e-3, "{place}: {gap}");
+            }
+        }
+    }
 }

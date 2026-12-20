@@ -10,6 +10,7 @@ mod discord;
 mod list_info;
 mod lists;
 mod lyrics;
+mod mix;
 mod mood_art;
 mod moods;
 #[cfg(windows)]
@@ -81,6 +82,7 @@ pub fn join(
     covers::join(app, &screen);
     version::join(app, &screen);
     lyrics::join(app, &screen);
+    mix::join(app, &screen);
     apple::join(app, &screen);
     discord::join(app, &screen);
     saved::join(app, &screen, downloads);

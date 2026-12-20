@@ -8,6 +8,8 @@ use std::{
 use anyhow::Result;
 use ciel_core::{
     addons::{Addon, Addons},
+    lyrics::{self, Finder, Found, Query},
+    model::Track,
     player::ANONYMOUS,
     store::Store,
     youtube::{Accounts, Channel, Cookies, Login, YouTube},
@@ -28,7 +30,6 @@ pub struct Online {
     store: Arc<Mutex<Store>>,
     seal: Arc<Seal>,
     pub servers: Arc<Addons>,
-    #[cfg(windows)]
     profile: std::path::PathBuf,
 }
 
@@ -39,12 +40,10 @@ impl Online {
             store: Arc::new(Mutex::new(store)),
             seal: Arc::new(Seal::open(profile)),
             servers: Arc::default(),
-            #[cfg(windows)]
             profile: profile.to_owned(),
         }
     }
 
-    #[cfg(windows)]
     pub fn profile(&self) -> &Path {
         &self.profile
     }
@@ -65,6 +64,19 @@ impl Online {
             None => visitor,
         };
         Ok(youtube.insert(connected).clone())
+    }
+
+    /// A song's lyrics from the providers chosen in the settings. Takes seconds.
+    pub fn lyrics(&self, track: &Track) -> Option<Found> {
+        let settings = lyrics::Settings::read(&self.store().settings);
+        let youtube = self.youtube().ok();
+        Finder::default().find(
+            youtube.as_ref(),
+            Query::new(track),
+            settings.enabled(),
+            settings.prefer_syllables,
+            Arc::new(|_, _| {}),
+        )
     }
 
     /// The chosen channel's id, or what 2.x calls nobody.

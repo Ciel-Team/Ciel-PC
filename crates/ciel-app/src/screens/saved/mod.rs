@@ -16,7 +16,7 @@ use ciel_audio::Tags;
 use ciel_core::{
     apple::Quality,
     downloads::{self, Downloads, Tagging, songs_in},
-    lyrics::{Finder, Query, lrc},
+    lyrics::lrc,
     model::{Named, Track},
     pictures::{Pictures, sized},
 };

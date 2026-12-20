@@ -18,9 +18,6 @@ use super::spectra::{
     vocal_spectrogram,
 };
 
-const BEAT_MODEL: &[u8] = include_bytes!("../../models/beat_this_final0_q8.onnx");
-const VOCAL_MODEL: &[u8] = include_bytes!("../../models/vocals_umxhq_int8.onnx");
-
 /// Frames a second of the beat model's answers: 50.
 pub const BEAT_FPS: f64 = BEAT_RATE / BEAT_HOP as f64;
 const CHUNK_FRAMES: usize = 1500;
@@ -45,46 +42,45 @@ pub struct Beats {
 /// How much of each frame is voice, 0 to 1, `VOCAL_FPS` frames a second.
 pub type VocalCurve = Vec<f32>;
 
-fn session(
-    cell: &'static OnceLock<Option<Mutex<Session>>>,
-    model: &[u8],
-) -> Result<&'static Mutex<Session>> {
-    static ENVIRONMENT: OnceLock<Option<ort::environment::Environment>> = OnceLock::new();
-    let opened = cell.get_or_init(|| {
+/// A model, loaded when it is first asked.
+struct Model {
+    file: &'static [u8],
+    loaded: Mutex<Option<Session>>,
+}
+
+static BEATS: Model = Model::new(include_bytes!("../../models/beat_this_final0_q8.onnx"));
+static VOCALS: Model = Model::new(include_bytes!("../../models/vocals_umxhq_int8.onnx"));
+
+impl Model {
+    const fn new(file: &'static [u8]) -> Self {
+        let loaded = Mutex::new(None);
+        Self { file, loaded }
+    }
+
+    fn run(&self, shape: Vec<usize>, input: Vec<f32>) -> Result<Vec<Vec<f32>>> {
+        static ENVIRONMENT: OnceLock<Option<ort::environment::Environment>> = OnceLock::new();
         let environment = ENVIRONMENT
             .get_or_init(|| ort::init().with_name("ciel").build().ok())
-            .as_ref()?;
-        let session = Session::builder(environment)
-            .and_then(|mut builder| builder.commit_from_memory(model))
-            .inspect_err(|problem| eprintln!("automix: a model won't load: {problem}"));
-        session.ok().map(Mutex::new)
-    });
-    opened.as_ref().context("the model couldn't be loaded")
+            .as_ref()
+            .context("the models' runtime didn't start")?;
+        let mut loaded = self.loaded.lock().unwrap_or_else(PoisonError::into_inner);
+        let session = match &mut *loaded {
+            Some(session) => session,
+            none => none.insert(Session::builder(environment)?.commit_from_memory(self.file)?),
+        };
+        let outputs = session.run(ort::inputs![Tensor::from_array((shape, input))?])?;
+        outputs
+            .iter()
+            .map(|(_, value)| Ok(value.try_extract_tensor::<f32>()?.1.to_vec()))
+            .collect()
+    }
 }
 
-fn run(
-    cell: &'static OnceLock<Option<Mutex<Session>>>,
-    model: &[u8],
-    shape: Vec<usize>,
-    input: Vec<f32>,
-) -> Result<Vec<Vec<f32>>> {
-    let session = session(cell, model)?;
-    let mut session = session.lock().unwrap_or_else(PoisonError::into_inner);
-    let outputs = session.run(ort::inputs![Tensor::from_array((shape, input))?])?;
-    outputs
-        .iter()
-        .map(|(_, value)| Ok(value.try_extract_tensor::<f32>()?.1.to_vec()))
-        .collect()
-}
-
-fn beat_model(shape: Vec<usize>, input: Vec<f32>) -> Result<Vec<Vec<f32>>> {
-    static CELL: OnceLock<Option<Mutex<Session>>> = OnceLock::new();
-    run(&CELL, BEAT_MODEL, shape, input)
-}
-
-fn vocal_model(shape: Vec<usize>, input: Vec<f32>) -> Result<Vec<Vec<f32>>> {
-    static CELL: OnceLock<Option<Mutex<Session>>> = OnceLock::new();
-    run(&CELL, VOCAL_MODEL, shape, input)
+/// Lets go of the models' memory, hundreds of megabytes, until they are asked again.
+pub fn rest() {
+    for model in [&BEATS, &VOCALS] {
+        *model.loaded.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
 }
 
 /// Beats and downbeats of mono sound at 22,050 Hz, `offset` seconds into the song.
@@ -103,7 +99,8 @@ pub fn beats(samples: &[f32], offset: f64) -> Option<Beats> {
             break;
         }
         let chunk = values[start * BEAT_MELS..(start + length) * BEAT_MELS].to_vec();
-        let out = beat_model(vec![1, length, BEAT_MELS], chunk)
+        let out = BEATS
+            .run(vec![1, length, BEAT_MELS], chunk)
             .inspect_err(|problem| eprintln!("automix: beats: {problem:#}"))
             .ok()?;
         let (beat, down) = (out.first()?, out.get(1)?);
@@ -113,10 +110,9 @@ pub fn beats(samples: &[f32], offset: f64) -> Option<Beats> {
         } else {
             length - BORDER_FRAMES
         };
-        for i in keep_from..keep_to {
-            beat_logits[start + i] = beat[i];
-            down_logits[start + i] = down[i];
-        }
+        let kept = start + keep_from..start + keep_to;
+        beat_logits[kept.clone()].copy_from_slice(&beat[keep_from..keep_to]);
+        down_logits[kept].copy_from_slice(&down[keep_from..keep_to]);
         if start + length >= frames {
             break;
         }
@@ -279,7 +275,8 @@ fn vocal_run(left: &[f32], right: &[f32]) -> Option<(Vec<f32>, Vec<f32>, usize)>
         input[row * VOCAL_FRAMES..row * VOCAL_FRAMES + frames]
             .copy_from_slice(&sizes[row * frames..(row + 1) * frames]);
     }
-    let out = vocal_model(vec![1, 2, VOCAL_BINS, VOCAL_FRAMES], input.clone())
+    let out = VOCALS
+        .run(vec![1, 2, VOCAL_BINS, VOCAL_FRAMES], input.clone())
         .inspect_err(|problem| eprintln!("automix: voice: {problem:#}"))
         .ok()?;
     Some((input, out.into_iter().next()?, frames))
@@ -338,11 +335,12 @@ pub fn vocal_mask(left: &[f32], right: &[f32]) -> Option<(Vec<u8>, usize)> {
 pub fn beat_logits(samples: &[f32]) -> Option<(Vec<f32>, Vec<f32>)> {
     let (values, frames) = beat_spectrogram(samples);
     let length = frames.min(CHUNK_FRAMES);
-    let out = beat_model(
-        vec![1, length, BEAT_MELS],
-        values[..length * BEAT_MELS].to_vec(),
-    )
-    .ok()?;
+    let out = BEATS
+        .run(
+            vec![1, length, BEAT_MELS],
+            values[..length * BEAT_MELS].to_vec(),
+        )
+        .ok()?;
     let mut out = out.into_iter();
     Some((out.next()?, out.next()?))
 }

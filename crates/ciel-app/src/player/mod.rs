@@ -26,7 +26,10 @@ use ciel_core::{
     youtube::{Play, Version},
 };
 use engine::Engine;
-pub use engine::sound::{read_exclusive, read_lab};
+pub use engine::{
+    automix::{Overview, Side},
+    sound::{read_exclusive, read_lab},
+};
 use loading::Loaded;
 
 use crate::online::Online;
@@ -47,6 +50,10 @@ enum Order {
     Mute,
     Crossfade(f64),
     AutoMix(bool),
+    /// The longest blend, in bars.
+    AutoMixBars(f64),
+    /// What the Automix overview shows.
+    Overview(Box<dyn FnOnce(Option<Overview>) + Send>),
     Karaoke(bool),
     KaraokeLevel(f64),
     /// The song whose lyrics are timed word by word, for Karaoke.
@@ -92,6 +99,8 @@ pub struct Now {
     pub automix_bars: f64,
     /// The stretch of the song the next AutoMix mix covers, in its seconds.
     pub mix_window: Option<(f64, f64)>,
+    /// Two songs are heard at once.
+    pub mixing: bool,
     /// How the coming mix goes: blend, filter, crossfade or loop.
     pub mix_style: Option<String>,
     pub karaoke: bool,
@@ -201,6 +210,15 @@ impl Player {
 
     pub fn set_automix(&self, on: bool) {
         self.order(Order::AutoMix(on));
+    }
+
+    pub fn set_automix_bars(&self, bars: f64) {
+        self.order(Order::AutoMixBars(bars));
+    }
+
+    /// Answers on the player's own thread.
+    pub fn overview(&self, show: impl FnOnce(Option<Overview>) + Send + 'static) {
+        self.order(Order::Overview(Box::new(show)));
     }
 
     pub fn set_crossfade(&self, seconds: f64) {

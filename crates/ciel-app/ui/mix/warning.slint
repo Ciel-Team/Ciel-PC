@@ -1,0 +1,32 @@
+// Before Automix is turned on: what it costs, until the person has seen enough of it.
+
+import { Label } from "../pieces/basics.slint";
+import { Switch } from "../pieces/controls.slint";
+import { Dialog } from "../pieces/messages.slint";
+import { Deck } from "tokens.slint";
+
+export component AutomixWarning inherits Dialog {
+    out property <bool> never-again;
+
+    title: "Automix Uses More Memory";
+    text: "Automix listens to each new song with on-device models to find its beats, key and vocals. While it does, for some seconds each time a new song comes up, Ciel can use over 1 GB more memory.\n\nThe rest of the time it uses little more than usual. On a computer with little memory free, other apps may slow down meanwhile.";
+    yes: "Turn On Automix";
+
+    HorizontalLayout {
+        spacing: Deck.gap;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Label { text: "Don’t show this again"; }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Switch {
+                label: "Don’t show this again";
+                checked: root.never-again;
+                clicked => { root.never-again = !root.never-again; }
+            }
+        }
+    }
+}

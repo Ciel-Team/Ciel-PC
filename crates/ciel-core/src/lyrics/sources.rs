@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
-use crate::model::Track;
+use crate::{model::Track, store::JsonFile};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -108,6 +108,14 @@ fn known<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<Source>, D::Er
 
 impl Settings {
     pub const MOST_OFFSET: f64 = 5000.0;
+    /// Where 2.x keeps them.
+    pub const KEY: &str = "lyrics";
+
+    pub fn read(file: &JsonFile) -> Self {
+        let saved = file.get(Self::KEY).cloned().unwrap_or_default();
+        let settings: Self = serde_json::from_value(saved).unwrap_or_default();
+        settings.complete()
+    }
 
     /// Puts a provider this version added right after the one it follows by default.
     pub fn complete(mut self) -> Self {

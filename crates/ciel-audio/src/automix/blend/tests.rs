@@ -134,3 +134,58 @@ fn a_blend_lands_the_incoming_beats_on_the_outgoing_ones() {
         worst * 1000.0
     );
 }
+
+/// The middle song is still in its deck when its own turn to leave comes.
+#[test]
+fn the_mix_after_a_stretched_one_lands_on_the_beat_too() {
+    let frames = |seconds: f64| (seconds * f64::from(RATE)).round() as u64;
+    let (first, middle, last) = (song(124.0, 0.5), song(118.0, 0.3), song(118.0, 0.7));
+    let start = Now {
+        position: 0.0,
+        rate: 1.0,
+        ahead: 0.0,
+    };
+    let (one, two) = (
+        plan(&first, &middle, 4.0, start, false),
+        plan(&middle, &last, 4.0, start, false),
+    );
+    let opened = one.mix_in - Deck::lead();
+    let sound = clicks(0, 118.0, 0.3, 120.0);
+    let deck = Deck::song(voice(&sound[frames(opened) as usize..]), one.rate, 0);
+    let (mix, _) = Mix::blend(one.clone(), Incoming::stretched(deck), frames(one.mix_out));
+    let (orders, receive): (Sender<Order>, _) = channel();
+    let mut mixer = Mixer::new(receive);
+    let silence = vec![[0.0; 2]; frames(120.0) as usize];
+    orders.send(Order::Play(voice(&silence))).unwrap();
+    orders.send(Order::Volume(1.0)).unwrap();
+    orders.send(Order::Mix(Box::new(mix))).unwrap();
+    let mut before = vec![0.0; frames(one.mix_out + one.duration + 30.0) as usize * 2];
+    mixer.fill(&mut before);
+
+    let sound = clicks(1, 118.0, 0.7, 120.0);
+    let deck = Deck::song(
+        voice(&sound[frames(two.mix_in - Deck::lead()) as usize..]),
+        two.rate,
+        0,
+    );
+    let start_at = frames(two.mix_out - opened + Deck::lag(1.0));
+    let (mix, clock) = Mix::blend(two.clone(), Incoming::stretched(deck), start_at);
+    orders.send(Order::Mix(Box::new(mix))).unwrap();
+    let mut out = vec![0.0; frames(60.0) as usize * 2];
+    while clock.seconds().is_none_or(|t| t < two.duration / 4.0) {
+        mixer.fill(&mut out[..128]);
+    }
+    let left = frames(two.duration / 2.0) as usize;
+    mixer.fill(&mut out[..left * 2]);
+    let heard: Vec<Frame> = out[..left * 2].chunks(2).map(|c| [c[0], c[1]]).collect();
+    let (leaving, coming) = (onsets(&heard, 0, 0.1), onsets(&heard, 1, 0.1));
+    assert!(leaving.len() > 4 && coming.len() > 4);
+    let nearest = |t: &f64| {
+        let gaps = leaving.iter().map(|beat| (beat - t).abs());
+        gaps.fold(f64::MAX, f64::min)
+    };
+    // The ends may have a beat whose partner fell outside what was heard.
+    let inside = &coming[1..coming.len() - 1];
+    let worst = inside.iter().map(nearest).fold(0.0, f64::max);
+    assert!(worst < 0.010, "{:.1} ms off", worst * 1000.0);
+}

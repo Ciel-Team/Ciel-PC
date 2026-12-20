@@ -10,22 +10,13 @@ use slint::ComponentHandle;
 use super::{Desk, list, load, show_sources, step};
 use crate::{App, Lyric, Provider};
 
-const KEY: &str = "lyrics";
-
-pub(in crate::screens) fn read(file: &JsonFile) -> Settings {
-    let saved = file.get(KEY).cloned().unwrap_or_default();
-    serde_json::from_value::<Settings>(saved)
-        .unwrap_or_default()
-        .complete()
-}
-
 /// Keeps 2.x's entries that aren't used yet.
 fn keep(settings: &Settings, file: &mut JsonFile) {
-    let mut all = file.get(KEY).cloned().unwrap_or(json!({}));
+    let mut all = file.get(Settings::KEY).cloned().unwrap_or(json!({}));
     if let (Some(all), Value::Object(ours)) = (all.as_object_mut(), json!(settings)) {
         all.extend(ours);
     }
-    file.set(KEY, all);
+    file.set(Settings::KEY, all);
 }
 
 fn offset(milliseconds: f64) -> String {

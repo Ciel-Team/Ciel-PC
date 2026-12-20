@@ -108,17 +108,7 @@ fn save_one(screen: &Screen, track: &Track, want_lyrics: bool, want_art: bool) -
 }
 
 fn lyrics(screen: &Screen, track: &Track) -> Option<String> {
-    let settings = crate::screens::lyrics::read_settings(&screen.online.store().settings);
-    let youtube = screen.online.youtube().ok();
-    let finder = Finder::default();
-    let (sources, words) = (settings.enabled(), settings.prefer_syllables);
-    let found = finder.find(
-        youtube.as_ref(),
-        Query::new(track),
-        sources,
-        words,
-        Arc::new(|_, _| {}),
-    )?;
+    let found = screen.online.lyrics(track)?;
     Some(lrc::write(&found.lines)).filter(|text| !text.trim().is_empty())
 }
 

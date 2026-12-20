@@ -85,7 +85,7 @@ impl Source {
     pub fn next(&mut self) -> Frame {
         match self {
             Self::Voice(voice) => voice.next(),
-            Self::Deck(deck) => deck.next(),
+            Self::Deck(deck) => deck.next_frame(),
             Self::Silent => [0.0; 2],
         }
     }

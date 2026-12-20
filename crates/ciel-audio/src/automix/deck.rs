@@ -206,7 +206,7 @@ impl Deck {
         }
     }
 
-    pub fn next(&mut self) -> Frame {
+    pub fn next_frame(&mut self) -> Frame {
         if self.at == BLOCK {
             while let Some(&(at, rate)) = self.glide.first()
                 && at <= self.played
@@ -266,13 +266,13 @@ mod tests {
         for rate in [1.0, 0.9, 1.2] {
             // from 4.6 s the next click is at 4.75 s: 0.15 s of song, 0.15 / rate heard
             let mut deck = Deck::region(region.clone(), 4.6, rate);
-            let out: Vec<Frame> = (0..RATE / 4).map(|_| deck.next()).collect();
+            let out: Vec<Frame> = (0..RATE / 4).map(|_| deck.next_frame()).collect();
             let error = loudest(&out) - 0.15 / rate;
             assert!(error.abs() < 0.003, "{rate}: {error}");
         }
         let mut deck = Deck::region(region, 1.0, 1.0);
         deck.looping(Some((1.0, 1.5)));
-        let out: Vec<Frame> = (0..RATE * 2).map(|_| deck.next()).collect();
+        let out: Vec<Frame> = (0..RATE * 2).map(|_| deck.next_frame()).collect();
         // the click at 1.25 s comes round every half second
         let second = loudest(&out[RATE as usize..]) + 1.0;
         assert!(((second - 0.25) % 0.5).abs() < 0.003, "{second}");

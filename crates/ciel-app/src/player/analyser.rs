@@ -64,13 +64,13 @@ impl Analyser {
         }
     }
 
-    /// The song's compressed sound, if it's still kept.
-    pub fn bytes(&self, id: &str) -> Option<Arc<Vec<u8>>> {
-        self.shared()
-            .bytes
-            .iter()
-            .find(|(kept, _)| kept == id)
-            .map(|(_, bytes)| bytes.clone())
+    /// The song's compressed sound: kept since it was analysed, or fetched again.
+    pub fn sound(&self, id: &str) -> Result<Vec<u8>> {
+        let shared = self.shared();
+        let kept = shared.bytes.iter().find(|(kept, _)| kept == id);
+        let kept = kept.map(|(_, bytes)| bytes.clone());
+        drop(shared);
+        kept.map_or_else(|| self.fetch(id), |bytes| Ok(bytes.to_vec()))
     }
 
     /// Asks for `id` to be analysed, ahead of anything already waiting.
@@ -101,7 +101,7 @@ impl Analyser {
                 shared.running = next.is_some();
                 next
             }) else {
-                return;
+                return ciel_audio::analysis::rest();
             };
             let started = Instant::now();
             let state = match self.analyse(&id) {
@@ -144,9 +144,11 @@ impl Analyser {
             }
         }
         let frames = ciel_audio::decode_all(std::io::Cursor::new(bytes.to_vec()))?;
-        // shortcut: no song is taken for a music video (2.x asked YouTube); its loops trust
-        // the vocal mask like any other song's. Mark them when the stream says which it is.
-        let track = analyse(id, &frames, false);
+        let video = local::is_youtube(id)
+            && (self.online.youtube())
+                .and_then(|youtube| youtube.is_video(id))
+                .unwrap_or_default();
+        let track = analyse(id, &frames, video);
         fs::create_dir_all(self.folder())?;
         fs::write(&file, serde_json::to_vec(&track)?)?;
         Ok(track)
@@ -156,7 +158,7 @@ impl Analyser {
         let _ = self.orders.send(order);
     }
 
-    pub fn fetch(&self, id: &str) -> Result<Vec<u8>> {
+    fn fetch(&self, id: &str) -> Result<Vec<u8>> {
         if let Some(path) = local::place(id) {
             return Ok(fs::read(path)?);
         }

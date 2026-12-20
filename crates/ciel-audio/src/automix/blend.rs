@@ -326,7 +326,7 @@ fn looped(
             ),
             ..Tone::FLAT
         };
-        let frame = out.next();
+        let frame = out.next_frame();
         out_tone.run(frame, || tone)
     } else {
         [0.0; 2]
@@ -337,7 +337,7 @@ fn looped(
         ramp(t, enter_end, ramp_end - enter_end, 0.55, 1.0)
     };
     let element_gain = ramp(t, times.element, HANDOVER_SEC, 0.0, 1.0);
-    let coming = in_tone.run(inn.next(), || Tone {
+    let coming = in_tone.run(inn.next_frame(), || Tone {
         low_db: ramp(t, swap_from, bar, BASS_CUT_DB, 0.0),
         ..Tone::FLAT
     });

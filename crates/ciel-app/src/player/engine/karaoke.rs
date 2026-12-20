@@ -1,8 +1,8 @@
 //! Karaoke while it's on: Ciel Desktop's `playback/karaoke/session.ts`. The song's sound
 //! is fetched and decoded on its own, as AutoMix's analysis does, and its masks worked
-//! out a model window at a time just ahead of what's heard; from the last 40 s, the
-//! next song's first ones, so it starts already cut. Only a song with lyrics timed word
-//! by word is cut, and AutoMix and crossfades wait while it's on.
+//! out a model window at a time just ahead of what's heard. Only a song with lyrics timed
+//! word by word is cut, AutoMix and crossfades wait while it's on, and another song
+//! starting switches it off.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -19,8 +19,6 @@ use ciel_audio::{
 use super::Engine;
 use crate::player::analyser::Analyser;
 
-const NEXT_FROM_END_SEC: f64 = 40.0;
-
 /// One song's sound at the model's rate, and the masks worked out from it.
 #[derive(Default)]
 struct Audio {
@@ -36,6 +34,8 @@ type Songs = Arc<Mutex<HashMap<String, Audio>>>;
 pub struct Karaoke {
     analyser: Analyser,
     pub on: bool,
+    /// The song it was switched on for.
+    pub song: Option<String>,
     /// The song whose lyrics are timed word by word: the only one cut.
     pub singable: Option<String>,
     singing: Singing,
@@ -52,6 +52,7 @@ impl Karaoke {
         Self {
             analyser,
             on: false,
+            song: None,
             singable: None,
             singing,
             songs: Songs::default(),
@@ -69,7 +70,7 @@ impl Karaoke {
         }
     }
 
-    fn song<T>(&self, id: &str, read: impl FnOnce(&mut Audio) -> T) -> T {
+    fn audio<T>(&self, id: &str, read: impl FnOnce(&mut Audio) -> T) -> T {
         read(
             self.songs
                 .lock()
@@ -81,7 +82,7 @@ impl Karaoke {
 
     /// Asks for window `index` of song `id`, once its sound is in.
     fn ask(&self, id: &str, index: usize) {
-        let samples = self.song(id, |audio| {
+        let samples = self.audio(id, |audio| {
             if audio.samples.is_none() && !audio.loading && !audio.failed {
                 audio.loading = true;
                 self.load(id);
@@ -133,11 +134,7 @@ impl Karaoke {
         let (songs, analyser, id) = (self.songs.clone(), self.analyser.clone(), id.to_owned());
         thread::spawn(move || {
             let read = || -> Result<[Vec<f32>; 2]> {
-                let bytes = analyser
-                    .bytes(&id)
-                    .map(Ok)
-                    .unwrap_or_else(|| analyser.fetch(&id).map(Arc::new))?;
-                let frames = ciel_audio::decode_all(std::io::Cursor::new(bytes.to_vec()))?;
+                let frames = ciel_audio::decode_all(std::io::Cursor::new(analyser.sound(&id)?))?;
                 let side = |c: usize| {
                     resample(
                         &frames.iter().map(|f| f[c]).collect::<Vec<_>>(),
@@ -171,14 +168,17 @@ impl Engine {
 
     /// Each look: the cut in the speaker, and the masks it needs next.
     pub(super) fn sing_ahead(&mut self) {
-        let left = self.duration() - self.front.as_ref().map_or(0.0, |f| f.song.position());
+        let id = self.queue.current().map(|e| e.track.video_id.clone());
         let karaoke = &mut self.karaoke;
+        if karaoke.on && karaoke.song.is_none() {
+            karaoke.song = id.clone();
+        }
+        karaoke.on &= karaoke.song == id;
         let Some(speaker) = &self.speaker else { return };
         if karaoke.sent != karaoke.on {
             speaker.sing(karaoke.on.then(|| karaoke.singing.clone()));
             karaoke.sent = karaoke.on;
         }
-        let id = self.queue.current().map(|e| e.track.video_id.clone());
         let (Some(id), true) = (id, karaoke.on) else {
             karaoke.status = "";
             return;
@@ -192,7 +192,6 @@ impl Engine {
             (level as f32).to_bits(),
             std::sync::atomic::Ordering::Relaxed,
         );
-        let next = self.queue.upcoming().map(|t| t.video_id.clone());
         let seconds = self.front.as_ref().map_or(0.0, |f| f.song.position());
         let (first, second) = needed_windows(seconds);
         {
@@ -207,8 +206,8 @@ impl Engine {
                     .songs
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
-                    .retain(|held, _| *held == id || Some(held) == next.as_ref());
-                karaoke.song(&id, |audio| {
+                    .retain(|held, _| *held == id);
+                karaoke.audio(&id, |audio| {
                     audio
                         .windows
                         .iter()
@@ -216,7 +215,7 @@ impl Engine {
                 });
             }
             masks.drop_before(seconds);
-            let failed = karaoke.song(&id, |audio| audio.failed);
+            let failed = karaoke.audio(&id, |audio| audio.failed);
             karaoke.status = if failed {
                 "failed"
             } else if masks.has(first) {
@@ -225,14 +224,10 @@ impl Engine {
                 "preparing"
             };
         }
-        karaoke.song(&id, |audio| audio.windows.retain(|k, _| *k >= first));
+        karaoke.audio(&id, |audio| audio.windows.retain(|k, _| *k >= first));
         if level < 1.0 {
             karaoke.ask(&id, first);
             karaoke.ask(&id, second);
-        }
-        if let Some(next) = next.filter(|next| *next != id && left < NEXT_FROM_END_SEC) {
-            karaoke.ask(&next, 0);
-            karaoke.ask(&next, 1);
         }
     }
 }

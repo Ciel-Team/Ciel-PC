@@ -5,6 +5,7 @@ import { Icons } from "../icons.slint";
 import { Account, Artist, Browse, Lists, MenuRow, Menus, Music, Pages, Toast } from "../state.slint";
 import { Song } from "../song.slint";
 import { Lyric } from "../lyrics/state.slint";
+import { Mix } from "../mix/state.slint";
 import { Saved } from "../saved.slint";
 import { MenuPanel } from "../pieces/menu.slint";
 import { Piece } from "../pieces/tokens.slint";
@@ -63,6 +64,7 @@ export component MenuLayer inherits Rectangle {
         { kind: Saved.state == "saved" || Saved.state == "file" ? "" : "hidden", id: "reveal", text: "Show in folder", icon: Icons.layers },
         { kind: root.playing ? "line" : "hidden" },
         { kind: root.playing ? "" : "hidden", id: "lyrics-offset", text: "Lyrics offset", icon: Icons.sliders, trailing: Lyric.offset, leads: true },
+        { kind: root.playing && Music.now.automix ? "" : "hidden", id: "mix", text: "Automix overview", icon: Icons.waveform },
         { kind: root.playing ? "" : "hidden", id: "convert", text: Music.converting ? "Converting…" : Music.only-version ? (Music.version == "video" ? "No Audio Version" : "No Video Version") : Music.version == "video" ? "Convert to Audio" : "Convert to Video", icon: Music.version == "video" ? Icons.note : Icons.video, disabled: Music.version == "" || Music.converting || Music.only-version },
     ];
     // shortcut: steps of 0.1 and 0.5 s where 2.x has a slider; draw one if people move it far.
@@ -104,7 +106,14 @@ export component MenuLayer inherits Rectangle {
         { id: "6", text: "6 seconds", checked: !Music.now.automix && Music.now.crossfade == 6 },
         { id: "9", text: "9 seconds", checked: !Music.now.automix && Music.now.crossfade == 9 },
         { id: "12", text: "12 seconds", checked: !Music.now.automix && Music.now.crossfade == 12 },
-        { id: "automix", text: "AutoMix", checked: Music.now.automix },
+        { id: "automix", text: "Automix", checked: Music.now.automix },
+        // 2.x's Blend Length, on its Playback page.
+        { kind: Music.now.automix ? "line" : "hidden" },
+        { kind: Music.now.automix ? "heading" : "hidden", text: "Blend Length" },
+        { kind: Music.now.automix ? "" : "hidden", id: "bars-4", text: "Up to 4 bars", checked: Music.now.automix-bars == 4 },
+        { kind: Music.now.automix ? "" : "hidden", id: "bars-8", text: "Up to 8 bars", checked: Music.now.automix-bars == 8 },
+        { kind: Music.now.automix ? "" : "hidden", id: "bars-16", text: "Up to 16 bars", checked: Music.now.automix-bars == 16 },
+        { kind: Music.now.automix ? "" : "hidden", id: "bars-32", text: "Up to 32 bars", checked: Music.now.automix-bars == 32 },
     ];
 
     function copy(link: string) {
@@ -121,7 +130,9 @@ export component MenuLayer inherits Rectangle {
             Browse.set-activity(id);
         } else if root.showing == "crossfade" {
             if id == "automix" {
-                Music.set-automix(true);
+                if Mix.warned || Music.now.automix { Music.set-automix(true); } else { Pages.dialog = "automix"; }
+            } else if id.starts-with("bars-") {
+                Music.set-automix-bars(id == "bars-4" ? 4 : id == "bars-8" ? 8 : id == "bars-16" ? 16 : 32);
             } else {
                 Music.set-automix(false);
                 Music.set-crossfade(id.to-float());
@@ -133,6 +144,8 @@ export component MenuLayer inherits Rectangle {
             if id == "settings" { Pages.dialog = "lyrics"; } else { Lyric.pick(id); }
         } else if root.showing == "lyrics-offset" {
             if id == "back" { Menus.open = "song"; } else { Lyric.shift(id.to-float()); }
+        } else if id == "mix" {
+            Pages.dialog = "mix";
         } else if id == "lyrics-offset" {
             Menus.open = "lyrics-offset";
         } else if root.showing == "playlists" {
