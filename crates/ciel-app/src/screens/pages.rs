@@ -99,6 +99,7 @@ impl Pages {
         self.browse.show(page);
         self.radio.show(page);
         super::spotify::show(&self.screen, page);
+        super::replay::arrive(&self.screen, page);
     }
 
     /// From the start, or the part after what is there.

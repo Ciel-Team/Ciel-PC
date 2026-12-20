@@ -1,0 +1,341 @@
+// Replay: what was listened to on this computer, as a page of rankings and as a story of
+// cards, as in 2.x and on the phone.
+
+import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
+import { Button, IconButton } from "../pieces/buttons.slint";
+import { Artwork } from "../pieces/art.slint";
+import { Segments } from "../pieces/controls.slint";
+import { SongList } from "../pieces/song-list.slint";
+import { Item } from "../state.slint";
+import { PageBody, PageTitle } from "page.slint";
+import { Group } from "appearance.slint";
+import { Page } from "tokens.slint";
+
+export struct ReplayRank {
+    title: string,
+    detail: string,
+    art: string,
+    time: string,
+}
+
+export global Replay {
+    in-out property <string> period: "all";
+    // "This week", "December 2026", "2026" or "All time".
+    in property <string> label;
+    in property <bool> empty: true;
+    in property <string> minutes;
+    in property <string> plays;
+    in property <string> busiest;
+    in property <string> busiest-time;
+    in property <string> peak;
+    in property <[Item]> songs;
+    in property <[ReplayRank]> artists;
+    in property <[ReplayRank]> albums;
+    // The card of the story on screen, or -1.
+    in-out property <int> story: -1;
+    // Saves the summary card once the story has drawn it.
+    in-out property <bool> share-on-open;
+    callback set-period(string);
+    callback play(int);
+    callback play-artist(int);
+    callback play-album(int);
+    callback clear;
+    // Saves the card at this place in the window as a picture.
+    callback share(length, length, length, length);
+}
+
+component RankRow inherits Pressable {
+    in property <int> place;
+    in property <ReplayRank> rank;
+
+    height: Page.rank-row;
+    label: "Play " + root.rank.title;
+
+    HorizontalLayout {
+        padding-left: Page.group-inset;
+        padding-right: Page.group-inset;
+        spacing: Page.row-gap;
+        Label {
+            width: Page.rank-place;
+            text: root.place;
+            color: Colors.secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Artwork { width: Page.rank-art; height: self.width; source: root.rank.art; }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Label { text: root.rank.title; style: Fonts.body-bold; }
+
+            if root.rank.detail != "": Label { text: root.rank.detail; style: Fonts.callout; color: Colors.secondary; }
+        }
+
+        Label { text: root.rank.time; color: Colors.secondary; vertical-alignment: center; }
+    }
+}
+
+export component ReplayPage inherits PageBody {
+    property <length> inset: max(Sizes.margin, (root.width - Page.settings-width) / 2);
+
+    HorizontalLayout {
+        padding-left: root.inset - Sizes.margin;
+        PageTitle { title: "Replay"; back: true; }
+    }
+
+    VerticalLayout {
+        padding-left: root.inset;
+        padding-right: root.inset;
+        padding-top: Page.settings-top;
+        spacing: Page.group-gap;
+
+        HorizontalLayout {
+            alignment: start;
+            Segments {
+                label: "Replay period";
+                value: Replay.period;
+                choices: [
+                    { value: "week", label: "This week" },
+                    { value: "month", label: "This month" },
+                    { value: "year", label: "This year" },
+                    { value: "all", label: "All time" },
+                ];
+                chosen(period) => { Replay.set-period(period); }
+            }
+        }
+
+        if Replay.empty: Group {
+            VerticalLayout {
+                padding: Page.group-inset;
+                spacing: Page.row-text-gap;
+                Label { text: "No listening activity yet"; style: Fonts.title-2-bold; }
+
+                Paragraph { text: "Play music on this computer to build your Replay for this period."; }
+            }
+        }
+
+        if !Replay.empty: HorizontalLayout {
+            alignment: start;
+            spacing: Page.row-gap;
+            Button {
+                label: "Play your Replay";
+                kind: "primary";
+                clicked => { Replay.story = 0; }
+            }
+
+            Button {
+                label: "Share Summary";
+                clicked => {
+                    Replay.share-on-open = true;
+                    Replay.story = Replay.albums.length > 0 ? 6 : 5;
+                }
+            }
+        }
+
+        if !Replay.empty: Label { text: Replay.minutes + " minutes · " + Replay.plays; style: Fonts.title-3; color: Colors.secondary; }
+
+        if !Replay.empty: Label { text: "Top songs"; style: Fonts.title-2-bold; }
+
+        if !Replay.empty: SongList {
+            songs: Replay.songs;
+            room: self.height;
+            picked(at) => { Replay.play(at); }
+        }
+
+        if !Replay.empty: Label { text: "Top artists"; style: Fonts.title-2-bold; }
+
+        if !Replay.empty: Group {
+            VerticalLayout {
+                for rank[i] in Replay.artists: RankRow {
+                    place: i + 1;
+                    rank: rank;
+                    clicked => { Replay.play-artist(i); }
+                }
+            }
+        }
+
+        if Replay.albums.length > 0: Label { text: "Top albums"; style: Fonts.title-2-bold; }
+
+        if Replay.albums.length > 0: Group {
+            VerticalLayout {
+                for rank[i] in Replay.albums: RankRow {
+                    place: i + 1;
+                    rank: rank;
+                    clicked => { Replay.play-album(i); }
+                }
+            }
+        }
+
+        if !Replay.empty: HorizontalLayout {
+            alignment: start;
+            Button {
+                label: "Clear Replay History";
+                kind: "danger";
+                clicked => { Replay.clear(); }
+            }
+        }
+    }
+}
+
+// Words on a card: white over the dark of the picture.
+component Say inherits Text {
+    in property <length> size: Page.story-text;
+    color: white;
+    font-size: root.size;
+    font-weight: 700;
+    wrap: word-wrap;
+}
+
+component Ranked inherits VerticalLayout {
+    in property <[ReplayRank]> ranks;
+    spacing: Page.story-gap / 2;
+    for rank[i] in root.ranks: HorizontalLayout {
+        if i < 5: Say { text: (i + 1) + "  " + rank.title; size: Page.story-line; overflow: elide; wrap: no-wrap; }
+    }
+}
+
+export component ReplayStory inherits Rectangle {
+    property <[string]> pages: Replay.albums.length > 0 ? ["intro", "minutes", "artists", "songs", "albums", "habits", "summary"] : ["intro", "minutes", "artists", "songs", "habits", "summary"];
+    property <string> page: root.pages[Replay.story];
+    // How far through this card's time it is, 0 to 1.
+    property <float> shown;
+    property <string> art: root.page == "artists" ? Replay.artists[0].art : root.page == "albums" ? Replay.albums[0].art : Replay.songs[0].art;
+
+    function go(to: int) {
+        if to < 0 || to >= root.pages.length { return; }
+        Replay.story = to;
+        root.shown = 0;
+    }
+
+    background: Page.story-scrim;
+    init => { keys.focus(); }
+
+    TouchArea { scroll-event => { accept } }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { Replay.story = -1; }
+            if event.text == Key.RightArrow || event.text == " " { root.go(Replay.story + 1); }
+            if event.text == Key.LeftArrow { root.go(Replay.story - 1); }
+            accept
+        }
+    }
+
+    tick := Timer {
+        interval: Page.story-tick;
+        running: Replay.story < root.pages.length - 1;
+        triggered => {
+            root.shown += Page.story-tick / Page.story-card-time;
+            if root.shown >= 1 { root.go(Replay.story + 1); }
+        }
+    }
+
+    Timer {
+        interval: Page.story-share-wait;
+        running: Replay.share-on-open;
+        triggered => {
+            Replay.share-on-open = false;
+            Replay.share(card.absolute-position.x, card.absolute-position.y, card.width, card.height);
+        }
+    }
+
+    card := Rectangle {
+        height: min(root.height - 2 * Page.story-margin, Page.story-tallest);
+        width: self.height * 9 / 16;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2 - Page.story-margin / 3;
+        border-radius: Page.story-radius;
+        background: Page.story-card;
+        clip: true;
+
+        Artwork { width: 100%; height: 100%; border-radius: 0; source: root.art; }
+
+        Rectangle { background: Page.story-shade; }
+
+        HorizontalLayout {
+            y: Page.story-gap;
+            height: Page.story-bar;
+            padding-left: Page.story-gap;
+            padding-right: Page.story-gap;
+            spacing: Page.story-bar-gap;
+            for name[i] in root.pages: Rectangle {
+                border-radius: Page.story-bar / 2;
+                background: Page.story-track;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * (i < Replay.story ? 1 : i == Replay.story ? (i == root.pages.length - 1 ? 1 : root.shown) : 0);
+                    border-radius: Page.story-bar / 2;
+                    background: white;
+                }
+            }
+        }
+
+        VerticalLayout {
+            padding: Page.story-inset;
+            padding-top: Page.story-inset * 2;
+            spacing: Page.story-gap;
+            alignment: end;
+
+            Say { text: root.page == "intro" ? "Your Replay" : root.page == "minutes" ? "You listened for" : root.page == "artists" ? "Your top artist" : root.page == "songs" ? "Your top song" : root.page == "albums" ? "Your top album" : root.page == "habits" ? "When you listen" : "Your " + Replay.label; size: Page.story-line; color: Page.story-dim; }
+
+            if root.page == "intro": Say { text: Replay.label; size: Page.story-big; }
+
+            if root.page == "minutes": Say { text: Replay.minutes; size: Page.story-big; }
+
+            if root.page == "minutes": Say { text: "minutes · " + Replay.plays; }
+
+            if root.page == "artists": Say { text: Replay.artists[0].title; size: Page.story-big; }
+
+            if root.page == "artists": Ranked { ranks: Replay.artists; }
+
+            if root.page == "songs": Say { text: Replay.songs[0].title; size: Page.story-big; }
+
+            if root.page == "songs": Say { text: Replay.songs[0].detail; }
+
+            if root.page == "albums": Say { text: Replay.albums[0].title; size: Page.story-big; }
+
+            if root.page == "albums": Ranked { ranks: Replay.albums; }
+
+            if root.page == "habits": Say { text: Replay.busiest; size: Page.story-big; }
+
+            if root.page == "habits": Say { text: Replay.busiest-time + " that day. Most often at " + Replay.peak + "."; }
+
+            if root.page == "summary": Say { text: Replay.minutes + " minutes"; }
+
+            if root.page == "summary": Say { text: "Top artist: " + Replay.artists[0].title; }
+
+            if root.page == "summary": Say { text: "Top song: " + Replay.songs[0].title; }
+
+            if root.page == "summary" && Replay.albums.length > 0: Say { text: "Top album: " + Replay.albums[0].title; }
+
+            if root.page == "summary": Say { text: "Ciel Replay"; size: Page.story-line; color: Page.story-faint; }
+        }
+
+        HorizontalLayout {
+            TouchArea { width: parent.width / 3; clicked => { root.go(Replay.story - 1); } }
+            TouchArea { clicked => { root.go(Replay.story + 1); } }
+        }
+    }
+
+    IconButton {
+        x: root.width - self.width - Page.story-gap;
+        y: Page.story-gap;
+        icon: Icons.close;
+        label: "Close Replay";
+        clicked => { Replay.story = -1; }
+    }
+
+    Button {
+        x: (root.width - self.width) / 2;
+        y: card.y + card.height + Page.story-gap;
+        label: "Share";
+        clicked => { Replay.share(card.absolute-position.x, card.absolute-position.y, card.width, card.height); }
+    }
+}

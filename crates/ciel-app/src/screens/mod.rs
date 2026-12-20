@@ -16,9 +16,12 @@ mod moods;
 #[cfg(windows)]
 mod motion;
 mod music;
+#[cfg(windows)]
+mod outside;
 mod pages;
 mod picks;
 mod radio;
+mod replay;
 mod saved;
 mod search;
 mod song;
@@ -26,6 +29,7 @@ mod sound;
 mod spotify;
 mod stations;
 mod tint;
+mod updates;
 mod version;
 #[cfg(windows)]
 mod video;
@@ -41,7 +45,7 @@ use ciel_core::{
     model::{self, Kind, Track},
     youtube::YouTube,
 };
-use slint::{ComponentHandle, ModelRc, VecModel, Weak};
+use slint::{CloseRequestResponse, ComponentHandle, ModelRc, VecModel, Weak};
 
 use crate::{App, Item, Toast, online::Online, player::Player};
 
@@ -55,6 +59,7 @@ struct Screen {
     extras: apple::Extras,
     profile: discord::Profile,
     saved: saved::Shelf,
+    replay: replay::Replay,
 }
 
 /// Close the player at the end, so the place in the song is saved.
@@ -62,9 +67,10 @@ pub fn join(
     app: &App,
     online: &Online,
     downloads: ciel_core::downloads::Downloads,
-) -> Result<Arc<Player>> {
+) -> Result<(Arc<Player>, replay::Replay)> {
     let (songs, profile) = (Songs::default(), discord::Profile::default());
-    let player = Arc::new(music::start(app, online, &songs, &profile)?);
+    let replay = replay::Replay::open(online.profile());
+    let player = Arc::new(music::start(app, online, &songs, &profile, &replay)?);
     let screen = Screen {
         window: app.as_weak(),
         online: online.clone(),
@@ -73,6 +79,7 @@ pub fn join(
         extras: apple::Extras::default(),
         profile,
         saved: saved::Shelf::default(),
+        replay: replay.clone(),
     };
     music::join(app, &screen);
     pages::join(app, &screen);
@@ -89,9 +96,47 @@ pub fn join(
     sound::join(app, &screen);
     spotify::join(app, &screen);
     mood_art::join(app);
+    updates::join(app, &screen);
+    replay::join(app, &screen);
     #[cfg(windows)]
-    video::join(&screen);
-    Ok(player)
+    {
+        video::join(&screen);
+        outside::join(app, &screen);
+    }
+    Ok((player, replay))
+}
+
+/// Keeps everything outside the main window like it.
+pub fn follow(app: &App) {
+    #[cfg(windows)]
+    outside::follow(app);
+    #[cfg(not(windows))]
+    let _ = app;
+}
+
+pub fn come_forward(app: &App) {
+    #[cfg(windows)]
+    outside::open(app);
+    #[cfg(not(windows))]
+    app.window().set_minimized(false);
+}
+
+pub fn open_mini(app: &App) {
+    #[cfg(windows)]
+    outside::open_mini(app);
+    #[cfg(not(windows))]
+    let _ = app;
+}
+
+/// The window is being closed, which needn't be the end.
+pub fn closing(app: &App) -> CloseRequestResponse {
+    #[cfg(windows)]
+    return outside::closing(app);
+    #[cfg(not(windows))]
+    {
+        let _ = (app, slint::quit_event_loop());
+        CloseRequestResponse::HideWindow
+    }
 }
 
 impl Screen {

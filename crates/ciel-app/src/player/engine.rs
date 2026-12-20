@@ -1,9 +1,11 @@
 //! What the player does with each order, and each time it looks at the song.
 
 pub mod automix;
+mod fades;
 mod karaoke;
 mod notes;
 mod orders;
+pub mod sleep;
 pub mod sound;
 mod swap;
 
@@ -15,7 +17,7 @@ use std::{
 use anyhow::{Error, Result};
 use ciel_audio::{Song, Speaker};
 use ciel_core::{
-    player::{Move, Queue, Repeat, Resume, choose},
+    player::{Move, Queue, Resume, choose},
     youtube::{Library, State},
 };
 
@@ -86,6 +88,7 @@ pub struct Engine {
     sound: sound::Sound,
     automix: automix::AutoMix,
     karaoke: karaoke::Karaoke,
+    sleep: Option<sleep::Sleep>,
 }
 
 impl Engine {
@@ -107,6 +110,7 @@ impl Engine {
             loader: Loader::new(online.clone(), orders.clone()),
             karaoke: karaoke::Karaoke::new(analyser.clone(), settings.karaoke_level),
             automix: automix::AutoMix::new(analyser),
+            sleep: None,
             reporter: Reporter::new(online.clone(), orders),
             online,
             show,
@@ -248,18 +252,10 @@ impl Engine {
             (self.playing, self.finished) = (false, true);
             self.reporter.finish();
         }
-        self.follow(step, if ended { fade } else { 0.0 });
-    }
-
-    /// How long a fade into the next song can be right now; 0 when there can't be one.
-    fn fade(&self) -> f64 {
-        let left = self.duration() - self.position();
-        let fits = self.front.is_some() && left >= SHORTEST_FADE;
-        if fits {
-            self.crossfade().min(left)
-        } else {
-            0.0
+        if ended && self.sleep_after_song() {
+            self.playing = false;
         }
+        self.follow(step, if ended { fade } else { 0.0 });
     }
 
     fn play_pause(&mut self) {
@@ -306,6 +302,7 @@ impl Engine {
         self.follow_song();
         self.mix_ahead();
         self.sing_ahead();
+        self.sleep_ahead();
         if let Some(entry) = self.queue.current() {
             let moving = self.playing && self.front.is_some() && self.waiting_for.is_none();
             self.clock
@@ -346,37 +343,6 @@ impl Engine {
             self.failed(&Error::msg(problem));
         } else if !self.automix.holds() && (front.song.ended() || self.can_fade()) {
             self.advance(true);
-        }
-    }
-
-    fn can_fade(&self) -> bool {
-        let crossfade = self.crossfade();
-        let ready = self
-            .next
-            .as_ref()
-            .is_some_and(|next| matches!(next.loaded, Some(Ok(_))));
-        ready
-            && crossfade > 0.0
-            && self.queue.repeat() != Repeat::One
-            && self.fade() > 0.0
-            && self.duration() - self.position() <= crossfade
-    }
-
-    /// Fetches the next song shortly before its turn.
-    fn prepare_next(&mut self) {
-        let left = self.duration() - self.position();
-        if self.front.is_none() || left > EARLY + self.crossfade() {
-            return;
-        }
-        let Some(id) = self.queue.upcoming().map(|track| track.video_id.clone()) else {
-            return;
-        };
-        if self.next.as_ref().is_none_or(|next| next.id != id) {
-            self.next = Some(Next {
-                ticket: self.loader.load(&id, 0.0),
-                id,
-                loaded: None,
-            });
         }
     }
 

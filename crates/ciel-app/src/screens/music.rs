@@ -16,36 +16,46 @@ use slint::{ComponentHandle, SharedString};
 use super::{
     Screen, Songs,
     discord::Profile,
-    list, pages, song,
+    follow, list, pages, song,
     stations::{self, Station},
     tell, version,
 };
 use crate::{
-    App, Music, Now as Shows, QueueRow, Toast,
+    App, Music, Now as Shows, Outside, QueueRow, Toast,
     online::Online,
-    player::{Now, Player, Shown, local::is_youtube},
+    player::{Now, Player, Shown, SleepFor, countdown, local::is_youtube, sleep_length},
 };
 
-pub fn start(app: &App, online: &Online, songs: &Songs, profile: &Profile) -> Result<Player> {
+pub fn start(
+    app: &App,
+    online: &Online,
+    songs: &Songs,
+    profile: &Profile,
+    replay: &super::replay::Replay,
+) -> Result<Player> {
     let (window, asks, songs) = (app.as_weak(), online.clone(), songs.clone());
     let before = Arc::new(Mutex::new(Now::default()));
-    let profile = profile.clone();
+    let (profile, replay) = (profile.clone(), replay.clone());
     Player::start(online.clone(), move |shown| {
         if let Shown::Now(now) = &shown {
             profile.look(now);
+            replay.look(now);
         }
         let (songs, before, online) = (songs.clone(), before.clone(), asks.clone());
-        let _ = window.upgrade_in_event_loop(move |app| match shown {
-            Shown::Now(now) => {
-                let mut before = before.lock().unwrap_or_else(PoisonError::into_inner);
-                songs.know(now.track.clone());
-                show_now(&app, &online, &before, &now);
-                *before = *now;
+        let _ = window.upgrade_in_event_loop(move |app| {
+            match shown {
+                Shown::Now(now) => {
+                    let mut before = before.lock().unwrap_or_else(PoisonError::into_inner);
+                    songs.know(now.track.clone());
+                    show_now(&app, &online, &before, &now);
+                    *before = *now;
+                }
+                Shown::Queue(entries, at) => {
+                    songs.know(entries.iter().map(|entry| entry.track.clone()));
+                    show_queue(&app, &entries, at);
+                }
             }
-            Shown::Queue(entries, at) => {
-                songs.know(entries.iter().map(|entry| entry.track.clone()));
-                show_queue(&app, &entries, at);
-            }
+            follow(&app);
         });
     })
 }
@@ -70,6 +80,15 @@ fn show_now(app: &App, online: &Online, before: &Now, now: &Now) {
         karaoke: now.karaoke,
         karaoke_level: now.karaoke_level as f32,
         karaoke_status: now.karaoke_status.into(),
+        sleep: match (now.sleep_left, now.sleep_after_song) {
+            (Some(left), _) => format!("{} left", countdown(left)),
+            (None, true) => "after this song".into(),
+            (None, false) => String::new(),
+        }
+        .into(),
+        sleep_fade: now.sleep_fade_out,
+        sleep_minutes: now.sleep_minutes as i32,
+        sleep_custom: sleep_length(now.sleep_minutes).into(),
         mix_from: now.mix_window.map_or(0.0, |w| w.0 as f32),
         mix_to: now.mix_window.map_or(0.0, |w| w.1 as f32),
         problem: now.problem.clone().unwrap_or_default().into(),
@@ -118,6 +137,8 @@ fn show_queue(app: &App, entries: &[Entry], at: usize) {
     music.set_queue(list(rows(entries, at)));
     let source = entries.get(at).and_then(|entry| entry.source.as_ref());
     music.set_playing_from(source.map_or("", |source| &source.title).into());
+    let radio = source.is_some_and(|source| source.kind == SourceKind::Radio);
+    app.global::<Outside>().set_radio(radio);
     let mut upcoming = entries.iter().skip(at + 1);
     music.set_can_clear(upcoming.any(|entry| entry.tier == Tier::User));
 }
@@ -173,6 +194,17 @@ pub fn join(app: &App, screen: &Screen) {
     on!(on_set_automix_bars, |player, bars| player
         .set_automix_bars(bars.into()));
     on!(on_set_karaoke, |player, on| player.set_karaoke(on));
+    on!(on_set_sleep, |player, minutes| player.set_sleep(
+        match minutes {
+            -1 => SleepFor::AfterSong,
+            0 => SleepFor::Off,
+            m => SleepFor::Minutes(m.unsigned_abs()),
+        }
+    ));
+    on!(on_set_sleep_fade, |player, on| player
+        .set_sleep_fade_out(on));
+    on!(on_set_sleep_minutes, |player, m| player
+        .set_sleep_minutes(m.unsigned_abs()));
     on!(on_set_karaoke_level, |player, level| player
         .set_karaoke_level(level.into()));
     on!(on_set_crossfade, |player, to| player

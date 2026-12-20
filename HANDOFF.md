@@ -96,11 +96,11 @@ Each is marked `shortcut:` in the code with its limit. The ones a person would n
 - Lyrics use Segoe UI, since Ciel's own lyric font only exists in a web format.
 - Videos play at 720p, or lower when that is all there is; there is no quality to choose yet.
 - Add-ons that need 2.x's phone approval are refused, and songs sent in pieces (HLS, DASH) don't play.
-- Library leaves out Replay (phase 8).
+- Replay is under Settings, not in Library, as in 2.x.
 
 ## Next
 
 1. The owner signs in, tries what is under "Not checked", and approves phase 4.
 2. Automix and karaoke by ear, with the sound on.
-3. Phase 8 in `docs/plan.md`: phone, parties, Replay and the desktop extras.
+3. Phase 8 (`docs/phase-8.md`): the desktop extras, sleep timer, presence, updater, Settings and Replay are built; Ciel Connect and Listen Together are left, and need the owner's phone.
 4. Phase 5: the Spotify import (not tried yet, see `docs/phase-5.md`), Discord (seen on their profile) and artist signatures (need 2.x's add-on sign-in).

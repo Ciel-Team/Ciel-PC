@@ -19,7 +19,10 @@ aes-gcm = "0.11.1"
 base64 = "0.23.1"
 ciel-core = { path = "../ciel-core" }
 windows = { version = "0.62", features = [
+    "Foundation",
+    "Media",
     "Networking_Connectivity",
+    "Storage_Streams",
     "Win32_Devices_FunctionDiscovery",
     "Win32_Foundation",
     "Win32_Media_Audio",
@@ -32,15 +35,21 @@ windows = { version = "0.62", features = [
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Variant",
+    "Win32_System_WinRT",
+    "Win32_UI_Controls",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 windows-registry = "0.101"
 windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Globalization",
+    "Win32_Graphics_Gdi",
     "Win32_Security_Cryptography",
+    "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_SystemInformation",
     "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }

@@ -2,11 +2,13 @@
 
 import { Motion } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Account, Artist, Browse, Lists, MenuRow, Menus, Music, Pages, Toast } from "../state.slint";
+import { Account, Artist, Lists, MenuRow, Menus, Music, Pages, Toast } from "../state.slint";
+import { Browse } from "../explore.slint";
 import { Song } from "../song.slint";
 import { Lyric } from "../lyrics/state.slint";
 import { Mix } from "../mix/state.slint";
 import { Saved } from "../saved.slint";
+import { Outside } from "../outside/state.slint";
 import { MenuPanel } from "../pieces/menu.slint";
 import { Piece } from "../pieces/tokens.slint";
 import { Frame } from "tokens.slint";
@@ -63,9 +65,30 @@ export component MenuLayer inherits Rectangle {
         { kind: Saved.state == "saved" ? "" : "hidden", id: "unsave", text: "Remove download", icon: Icons.close },
         { kind: Saved.state == "saved" || Saved.state == "file" ? "" : "hidden", id: "reveal", text: "Show in folder", icon: Icons.layers },
         { kind: root.playing ? "line" : "hidden" },
+        { kind: root.playing && Outside.here ? "" : "hidden", id: "mini", text: "Open mini player", icon: Icons.mini },
+        { kind: root.playing ? "" : "hidden", id: "sleep", text: "Sleep timer", icon: Icons.clock, trailing: Music.now.sleep, leads: true },
         { kind: root.playing ? "" : "hidden", id: "lyrics-offset", text: "Lyrics offset", icon: Icons.sliders, trailing: Lyric.offset, leads: true },
         { kind: root.playing && Music.now.automix ? "" : "hidden", id: "mix", text: "Automix overview", icon: Icons.waveform },
         { kind: root.playing ? "" : "hidden", id: "convert", text: Music.converting ? "Converting…" : Music.only-version ? (Music.version == "video" ? "No Audio Version" : "No Video Version") : Music.version == "video" ? "Convert to Audio" : "Convert to Video", icon: Music.version == "video" ? Icons.note : Icons.video, disabled: Music.version == "" || Music.converting || Music.only-version },
+    ];
+    // Android's SleepTimerPicker.
+    // shortcut: Custom moves 15 minutes a step where 2.x has a slider; draw one if people ask.
+    property <[MenuRow]> sleep: [
+        { id: "back", text: "Back", icon: Icons.chevron-left },
+        { kind: "line" },
+        { kind: "heading", text: Music.now.sleep == "" ? "Sleep timer" : "Sleep timer · " + Music.now.sleep },
+        { id: "-1", text: "After this song", checked: Music.now.sleep == "after this song" },
+        { id: "5", text: "5 min" },
+        { id: "15", text: "15 min" },
+        { id: "30", text: "30 min" },
+        { id: "45", text: "45 min" },
+        { id: "60", text: "1 hour" },
+        { id: "custom", text: "Custom · " + Music.now.sleep-custom },
+        { id: "longer", text: "Custom 15 min longer", disabled: Music.now.sleep-minutes >= 240 },
+        { id: "shorter", text: "Custom 15 min shorter", disabled: Music.now.sleep-minutes <= 5 },
+        { kind: "line" },
+        { id: "fade", text: "Fade out", checked: Music.now.sleep-fade, trailing: "Last 30 s" },
+        { kind: Music.now.sleep == "" ? "hidden" : "", id: "off", text: "Turn off timer", danger: true },
     ];
     // shortcut: steps of 0.1 and 0.5 s where 2.x has a slider; draw one if people move it far.
     property <[MenuRow]> lyrics-offset: [
@@ -142,6 +165,22 @@ export component MenuLayer inherits Rectangle {
             Lists.arrange();
         } else if root.showing == "lyrics" {
             if id == "settings" { Pages.dialog = "lyrics"; } else { Lyric.pick(id); }
+        } else if root.showing == "sleep" {
+            if id == "back" {
+                Menus.open = "song";
+            } else if id == "fade" {
+                Music.set-sleep-fade(!Music.now.sleep-fade);
+            } else if id == "longer" || id == "shorter" {
+                Music.set-sleep-minutes(Music.now.sleep-minutes + (id == "longer" ? 15 : -15));
+            } else if id == "off" {
+                Music.set-sleep(0);
+                Toast.say("Sleep timer off");
+            } else {
+                Music.set-sleep(id == "custom" ? Music.now.sleep-minutes : id.to-float());
+                Toast.say(id == "-1" ? "Sleep timer set for the end of this song" : "Sleep timer set for " + (id == "custom" ? Music.now.sleep-custom : id == "60" ? "1 hour" : id + " min"));
+            }
+        } else if id == "sleep" {
+            Menus.open = "sleep";
         } else if root.showing == "lyrics-offset" {
             if id == "back" { Menus.open = "song"; } else { Lyric.shift(id.to-float()); }
         } else if id == "mix" {
@@ -184,6 +223,8 @@ export component MenuLayer inherits Rectangle {
         } else if id == "info" {
             Song.load-info(Menus.item.id);
             Pages.dialog = "song-info";
+        } else if id == "mini" {
+            Outside.open-mini();
         } else if id == "convert" {
             Music.convert();
         } else if id == "download" {
@@ -215,7 +256,7 @@ export component MenuLayer inherits Rectangle {
 
         x: clamp(root.showing == "account" || root.showing == "activity" || root.showing == "lyrics" ? Menus.x : Menus.x + Menus.anchor-width - self.width, Piece.menu-edge, root.width - self.width - Piece.menu-edge);
         y: max(Piece.menu-edge, self.goes-over ? self.over : self.under);
-        width: root.showing == "account" ? Piece.menu-wide : root.showing == "crossfade" ? Frame.crossfade-width : root.showing == "song" || root.showing == "playlists" || root.showing == "lyrics-offset" ? Piece.menu-song : Piece.menu-width;
+        width: root.showing == "account" ? Piece.menu-wide : root.showing == "crossfade" ? Frame.crossfade-width : root.showing == "song" || root.showing == "playlists" || root.showing == "lyrics-offset" || root.showing == "sleep" ? Piece.menu-song : Piece.menu-width;
         most: root.height - 2 * Piece.menu-edge;
         tiles-from: Account.signed-in ? 0 : 2;
         tiles-to: root.showing == "song" && !root.file ? 3 : self.tiles-from;
@@ -223,10 +264,10 @@ export component MenuLayer inherits Rectangle {
         opacity: root.openness;
         transform-scale: 0.94 + 0.06 * root.openness;
         transform-origin: { x: root.showing == "account" || root.showing == "activity" || root.showing == "lyrics" ? 0px : self.width, y: self.goes-over ? self.height : 0px };
-        rows: root.showing == "lyrics" ? Lyric.sources : root.showing == "lyrics-offset" ? root.lyrics-offset : root.showing == "account" ? Account.menu : root.showing == "activity" ? Browse.activities : root.showing == "crossfade" ? root.crossfade : root.showing == "up-next" ? root.up-next : root.showing == "album-order" ? root.album-order : root.showing == "album-more" || root.showing == "artist-more" ? root.page-more : root.showing == "playlists" ? Song.playlists : root.song;
+        rows: root.showing == "lyrics" ? Lyric.sources : root.showing == "lyrics-offset" ? root.lyrics-offset : root.showing == "sleep" ? root.sleep : root.showing == "account" ? Account.menu : root.showing == "activity" ? Browse.activities : root.showing == "crossfade" ? root.crossfade : root.showing == "up-next" ? root.up-next : root.showing == "album-order" ? root.album-order : root.showing == "album-more" || root.showing == "artist-more" ? root.page-more : root.showing == "playlists" ? Song.playlists : root.song;
         picked(id) => {
-            // A rating shows on its tile and the offset in its heading, so the menu stays.
-            if id != "like" && id != "dislike" && (root.showing != "lyrics-offset" || id == "back") { Menus.open = ""; }
+            // A rating shows on its tile, the offset in its heading and the sleep timer's switches on their rows, so the menu stays.
+            if id != "like" && id != "dislike" && (root.showing == "lyrics-offset" ? id == "back" : root.showing == "sleep" ? id != "fade" && id != "longer" && id != "shorter" : true) { Menus.open = ""; }
             root.pick(id);
         }
         close => { Menus.open = ""; }

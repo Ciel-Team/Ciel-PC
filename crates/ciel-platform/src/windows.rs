@@ -90,7 +90,7 @@ pub(crate) fn show_problem(text: &str) {
     };
 }
 
-fn wide(text: &str) -> Vec<u16> {
+pub(crate) fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 

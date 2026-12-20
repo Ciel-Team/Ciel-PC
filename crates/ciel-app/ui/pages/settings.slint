@@ -1,0 +1,274 @@
+// Settings, laid out as on the phone and in 2.x: a list of pages, then Playback and
+// Desktop, which had no page of their own until now.
+
+import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Label, Pressable } from "../pieces/basics.slint";
+import { Segments, Switch } from "../pieces/controls.slint";
+import { Music, Pages } from "../state.slint";
+import { Outside } from "../outside/state.slint";
+import { SoftwareUpdate } from "../update.slint";
+import { PageBody, PageTitle } from "page.slint";
+import { Group, Line, SettingRow } from "appearance.slint";
+import { Page } from "tokens.slint";
+
+component LinkRow inherits Pressable {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> detail;
+    callback opened;
+
+    accessible-role: button;
+    accessible-label: root.title;
+    height: row.preferred-height;
+    clicked => { root.opened(); }
+
+    row := SettingRow {
+        icon: root.icon;
+        title: root.title;
+        detail: root.detail;
+        Image {
+            width: Page.row-icon * 0.6;
+            source: Icons.chevron-right;
+            colorize: Colors.tertiary;
+        }
+    }
+}
+
+component Heading inherits Label {
+    style: Fonts.subhead;
+    color: Colors.secondary;
+}
+
+// The frame every settings page shares: a title, then groups down the middle.
+component SettingsBody inherits PageBody {
+    in property <string> title;
+    in property <bool> back: true;
+    property <length> inset: max(Sizes.margin, (root.width - Page.settings-width) / 2);
+
+    HorizontalLayout {
+        padding-left: root.inset - Sizes.margin;
+        PageTitle { title: root.title; back: root.back; }
+    }
+
+    VerticalLayout {
+        padding-left: root.inset;
+        padding-right: root.inset;
+        padding-top: Page.settings-top;
+        spacing: Page.group-gap;
+        @children
+    }
+}
+
+export component SettingsPage inherits SettingsBody {
+    title: "Settings";
+    back: false;
+
+    if SoftwareUpdate.version != "": Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            LinkRow {
+                icon: Icons.arrow-down;
+                title: "Software Update";
+                detail: "Ciel " + SoftwareUpdate.version + " is available.";
+                opened => { Pages.dialog = "update"; }
+            }
+        }
+    }
+
+    Heading { text: "General"; }
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            LinkRow {
+                icon: Icons.layers;
+                title: "Addons";
+                detail: "Where songs come from";
+                opened => { Pages.dialog = "addons"; }
+            }
+
+            Line { }
+
+            LinkRow {
+                icon: Icons.play;
+                title: "Playback";
+                detail: "AutoPlay, crossfade, Automix";
+                opened => { Pages.open("/settings/playback"); }
+            }
+
+            Line { }
+
+            LinkRow {
+                icon: Icons.waveform;
+                title: "Sound and Downloads";
+                detail: "Exclusive output, downloads, Audio Lab";
+                opened => { Pages.open("/settings/sound"); }
+            }
+
+            Line { }
+
+            LinkRow {
+                icon: Icons.palette;
+                title: "Appearance";
+                detail: "Theme, artwork, lyrics and Discord";
+                opened => { Pages.open("/settings/appearance"); }
+            }
+
+            if Outside.here: Line { }
+
+            if Outside.here: LinkRow {
+                icon: Icons.mini;
+                title: "Desktop";
+                detail: "System tray and taskbar";
+                opened => { Pages.open("/settings/desktop"); }
+            }
+        }
+    }
+
+    Heading { text: "Your Data"; }
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            LinkRow {
+                icon: Icons.history;
+                title: "Replay";
+                detail: "Your listening history and statistics";
+                opened => { Pages.open("/replay"); }
+            }
+        }
+    }
+
+    Label {
+        text: "Ciel " + SoftwareUpdate.current;
+        style: Fonts.callout;
+        color: Colors.secondary;
+        horizontal-alignment: center;
+    }
+}
+
+export component PlaybackSettings inherits SettingsBody {
+    title: "Playback";
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            SettingRow {
+                icon: Icons.infinity;
+                title: "AutoPlay";
+                detail: "When the queue ends, keep playing similar music.";
+                Switch {
+                    label: "AutoPlay";
+                    checked: Music.now.autoplay;
+                    clicked => { Music.autoplay(); }
+                }
+            }
+        }
+    }
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            SettingRow {
+                icon: Icons.sparkles;
+                title: "Automix";
+                detail: "Blends songs on the beat, as a DJ would.";
+                Switch {
+                    label: "Automix";
+                    checked: Music.now.automix;
+                    // The warning about memory comes first, as from the menu.
+                    clicked => {
+                        if Music.now.automix { Music.set-automix(false); } else { Pages.dialog = "automix"; }
+                    }
+                }
+            }
+
+            Line { }
+
+            if Music.now.automix: SettingRow {
+                icon: Icons.sliders;
+                title: "Blend Length";
+                Segments {
+                    label: "Blend Length";
+                    value: Music.now.automix-bars;
+                    choices: [
+                        { value: "4", label: "4 bars" },
+                        { value: "8", label: "8" },
+                        { value: "16", label: "16" },
+                        { value: "32", label: "32" },
+                    ];
+                    chosen(bars) => { Music.set-automix-bars(bars.to-float()); }
+                }
+            }
+
+            if !Music.now.automix: SettingRow {
+                icon: Icons.sliders;
+                title: "Crossfade";
+                Segments {
+                    label: "Crossfade";
+                    value: Music.now.crossfade;
+                    choices: [
+                        { value: "0", label: "Off" },
+                        { value: "3", label: "3 s" },
+                        { value: "6", label: "6 s" },
+                        { value: "9", label: "9 s" },
+                        { value: "12", label: "12 s" },
+                    ];
+                    chosen(seconds) => { Music.set-crossfade(seconds.to-float()); }
+                }
+            }
+        }
+    }
+}
+
+export component DesktopSettings inherits SettingsBody {
+    title: "Desktop";
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            SettingRow {
+                icon: Icons.mini;
+                title: "Taskbar Player";
+                detail: "Show playback controls directly on the Windows taskbar.";
+                Switch {
+                    label: "Taskbar Player";
+                    checked: Outside.taskbar;
+                    clicked => { Outside.set-taskbar(!Outside.taskbar); }
+                }
+            }
+
+            Line { }
+
+            SettingRow {
+                icon: Icons.ciel;
+                title: "Keep in System Tray When Closed";
+                detail: "Closing the window keeps the music playing.";
+                Switch {
+                    label: "Keep in System Tray When Closed";
+                    checked: Outside.keeps;
+                    clicked => { Outside.set-keeps(!Outside.keeps); }
+                }
+            }
+
+            Line { }
+
+            SettingRow {
+                icon: Icons.image;
+                title: "Ciel Icon";
+                Segments {
+                    label: "Ciel Icon";
+                    value: Outside.brand;
+                    choices: [
+                        { value: "black-on-white-rounded", label: "Light" },
+                        { value: "white-on-black-rounded", label: "Dark" },
+                        { value: "black-transparent", label: "Black" },
+                        { value: "white-transparent", label: "White" },
+                    ];
+                    chosen(brand) => { Outside.set-brand(brand); }
+                }
+            }
+        }
+    }
+}

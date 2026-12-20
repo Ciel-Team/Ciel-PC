@@ -174,6 +174,9 @@ fn arrived(app: &App, address: String, pixels: Option<Pixels>) {
     ALBUM.with_borrow_mut(|album| album.keep(address, pixels, now));
     // Not after a failure, or a missing picture would be asked for without end.
     pictures.set_loaded(now + i32::from(came));
+    if came {
+        crate::screens::follow(app);
+    }
 }
 
 impl Album {

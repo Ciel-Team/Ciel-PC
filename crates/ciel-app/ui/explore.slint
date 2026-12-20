@@ -1,0 +1,39 @@
+// Explore, Moods, See All pages and the moods on Home.
+
+import { Item, MenuRow, MoodTile, Shelf } from "state.slint";
+
+// A mood or genre on Explore.
+export struct Category {
+    title: string,
+    tint: color,
+    page: string,
+}
+
+// Explore, Moods and every See All page.
+export global Browse {
+    in property <string> title;
+    in property <[Shelf]> shelves;
+    // A See All page's cards, all wide when its videos are.
+    in property <[Item]> grid;
+    in property <bool> grid-wide;
+    in property <[Item]> tracks;
+    in property <[Category]> categories;
+    in property <bool> loading;
+    in property <string> problem;
+    in property <[MoodTile]> moods;
+    // The same ones as a shelf on Home.
+    in property <Shelf> mood-shelf;
+    // The moving line of a mood at a moment of its round.
+    pure callback mood-line(string, float) -> string;
+    in property <string> activity;
+    in property <[MenuRow]> activities;
+    // The mood whose mix is on its way.
+    in property <string> starting;
+    callback play(int);
+    callback play-mood(string);
+    callback set-activity(string);
+    // A library section has more to show as the page nears its end.
+    in property <bool> has-more;
+    callback load-more;
+    callback retry;
+}

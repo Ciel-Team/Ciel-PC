@@ -28,6 +28,7 @@ use ciel_core::{
 use engine::Engine;
 pub use engine::{
     automix::{Overview, Side},
+    sleep::{SleepFor, countdown, sleep_length},
     sound::{read_exclusive, read_lab},
 };
 use loading::Loaded;
@@ -55,6 +56,9 @@ enum Order {
     /// What the Automix overview shows.
     Overview(Box<dyn FnOnce(Option<Overview>) + Send>),
     Karaoke(bool),
+    Sleep(SleepFor),
+    SleepFadeOut(bool),
+    SleepMinutes(u32),
     KaraokeLevel(f64),
     /// The song whose lyrics are timed word by word, for Karaoke.
     Singable(Option<String>),
@@ -104,6 +108,11 @@ pub struct Now {
     /// How the coming mix goes: blend, filter, crossfade or loop.
     pub mix_style: Option<String>,
     pub karaoke: bool,
+    /// Seconds until the sleep timer pauses, while one of minutes runs.
+    pub sleep_left: Option<u32>,
+    pub sleep_after_song: bool,
+    pub sleep_fade_out: bool,
+    pub sleep_minutes: u32,
     pub karaoke_level: f64,
     /// "", "preparing", "singing" or "failed".
     pub karaoke_status: &'static str,
@@ -194,6 +203,18 @@ impl Player {
 
     pub fn mute(&self) {
         self.order(Order::Mute);
+    }
+
+    pub fn set_sleep(&self, wanted: SleepFor) {
+        self.order(Order::Sleep(wanted));
+    }
+
+    pub fn set_sleep_fade_out(&self, on: bool) {
+        self.order(Order::SleepFadeOut(on));
+    }
+
+    pub fn set_sleep_minutes(&self, minutes: u32) {
+        self.order(Order::SleepMinutes(minutes));
     }
 
     pub fn set_karaoke(&self, on: bool) {

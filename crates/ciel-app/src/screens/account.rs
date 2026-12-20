@@ -11,7 +11,7 @@ use slint::ComponentHandle;
 use super::{Screen, list, tell};
 use crate::{Account, App, Icons, MenuRow, Pages};
 
-const SETTINGS: &str = "/settings/appearance";
+const SETTINGS: &str = "/settings";
 
 /// The channels the menu's rows stand for.
 type Channels = Arc<Mutex<Vec<Channel>>>;

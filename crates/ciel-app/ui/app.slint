@@ -1,6 +1,7 @@
 import { Colors, Fonts, Look, Motion, Sizes } from "tokens.slint";
 import { Icons } from "icons.slint";
-import { Account, Artist, Browse, Lists, Menus, Music, Pages, Pictures, Toast } from "state.slint";
+import { Account, Artist, Lists, Menus, Music, Pages, Pictures, Toast } from "state.slint";
+import { Browse } from "explore.slint";
 import { Find, Radio } from "finding.slint";
 import { Song } from "song.slint";
 import { Button } from "pieces/buttons.slint";
@@ -10,6 +11,7 @@ import { Backdrop } from "frame/backdrop.slint";
 import { MenuLayer } from "frame/menus.slint";
 import { PlayerBar } from "frame/player-bar.slint";
 import { SidePanel } from "frame/side-panel.slint";
+import { SoftwareUpdate, UpdateDialog } from "update.slint";
 import { Sidebar } from "frame/sidebar.slint";
 import { Frame } from "frame/tokens.slint";
 import { WelcomeScreen } from "frame/welcome.slint";
@@ -17,6 +19,8 @@ import { WindowControls } from "frame/window-controls.slint";
 import { ListPageView } from "pages/list.slint";
 import { Appearance } from "pages/appearance.slint";
 import { SoundSettings } from "pages/sound.slint";
+import { DesktopSettings, PlaybackSettings, SettingsPage } from "pages/settings.slint";
+import { Replay, ReplayPage, ReplayStory } from "pages/replay.slint";
 import { ArtistPage } from "pages/artist.slint";
 import { BrowsePage, MoodsPage } from "pages/browse.slint";
 import { LibraryPage, NotFoundPage, WatchPage } from "pages/library.slint";
@@ -38,8 +42,13 @@ import { LyricSettings } from "lyrics/settings.slint";
 import { AddonSettings } from "pages/addons.slint";
 import { ImportDialog, SpotifyPage } from "pages/spotify.slint";
 import { Spotify } from "spotify.slint";
+import { Outside } from "outside/state.slint";
+import { TrayMenu } from "outside/tray.slint";
+import { TaskbarPlayer } from "outside/taskbar.slint";
+import { MiniPlayer } from "outside/mini.slint";
 
-export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Lyric, Menus, Mix, Moving, Music, Pages, Pictures, Saved, SignIn, Song, Sound, Spotify, Toast }
+export { MiniPlayer, Outside, TaskbarPlayer, TrayMenu }
+export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Lyric, Menus, Mix, Moving, Music, Pages, Pictures, Replay, Saved, SignIn, SoftwareUpdate, Song, Sound, Spotify, Toast }
 
 component SupportDialog inherits Dialog {
     title: "Support Ciel";
@@ -64,7 +73,7 @@ component SupportDialog inherits Dialog {
 }
 
 export component App inherits Window {
-    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || Pages.page == "/settings/sound" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library" || Pages.page == "/spotify" || Pages.page == "/radio" || Pages.page.starts-with("/watch");
+    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || Pages.page == "/settings/sound" || Pages.page == "/settings" || Pages.page == "/settings/playback" || Pages.page == "/settings/desktop" || Pages.page == "/replay" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library" || Pages.page == "/spotify" || Pages.page == "/radio" || Pages.page.starts-with("/watch");
     property <bool> artist: Pages.page.starts-with("/artist/");
     property <bool> browse: Pages.page == "/explore" || Pages.page.starts-with("/browse/") || Pages.page.starts-with("/library/");
     property <bool> list: Pages.page.starts-with("/album/") || Pages.page.starts-with("/playlist/") || Pages.page.starts-with("/spotify/playlist/");
@@ -138,7 +147,7 @@ export component App inherits Window {
     }
 
     title: "Ciel";
-    icon: @image-url("../assets/icon.png");
+    icon: Outside.brand == "white-on-black-rounded" ? @image-url("../assets/brand/white-on-black-rounded.png") : Outside.brand == "black-transparent" ? @image-url("../assets/brand/black-transparent.png") : Outside.brand == "white-transparent" ? @image-url("../assets/brand/white-transparent.png") : @image-url("../assets/brand/black-on-white-rounded.png");
     background: Colors.page;
     default-font-family: Fonts.family;
     no-frame: true;
@@ -205,6 +214,10 @@ export component App inherits Window {
 
                 if Pages.page == "/settings/appearance": Appearance { }
                 if Pages.page == "/settings/sound": SoundSettings { }
+                if Pages.page == "/settings": SettingsPage { }
+                if Pages.page == "/settings/playback": PlaybackSettings { }
+                if Pages.page == "/settings/desktop": DesktopSettings { }
+                if Pages.page == "/replay": ReplayPage { }
 
                 if root.list: ListPageView { }
 
@@ -321,6 +334,22 @@ export component App inherits Window {
         if Pages.dialog == "lyrics": LyricSettings {
             opacity: root.asking;
             accepted => { self.cancelled(); }
+            cancelled => {
+                Pages.dialog = "";
+                keys.focus();
+            }
+        }
+
+        if Replay.story >= 0: ReplayStory { }
+
+        if Pages.dialog == "update": UpdateDialog {
+            opacity: root.asking;
+            accepted => {
+                if SoftwareUpdate.state == "downloading" { SoftwareUpdate.cancel(); }
+                else if SoftwareUpdate.state == "ready" { SoftwareUpdate.install(); }
+                else if SoftwareUpdate.has-installer { SoftwareUpdate.download(); }
+                else { SoftwareUpdate.open-releases(); self.cancelled(); }
+            }
             cancelled => {
                 Pages.dialog = "";
                 keys.focus();

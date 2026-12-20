@@ -54,6 +54,16 @@ impl Engine {
             }
             Order::Overview(show) => show(self.overview()),
             Order::Analysed => {}
+            Order::Sleep(wanted) => self.set_sleep(wanted),
+            Order::SleepFadeOut(on) => {
+                self.settings.sleep_fade_out = on;
+                self.settings.keep(&mut self.online.store().settings);
+            }
+            Order::SleepMinutes(minutes) => {
+                // Custom goes from 5 minutes to 4 hours, 5 at a time.
+                self.settings.sleep_minutes = (minutes.clamp(5, 240) + 2) / 5 * 5;
+                self.settings.keep(&mut self.online.store().settings);
+            }
             Order::Karaoke(on) => {
                 self.leave_mix();
                 (self.karaoke.on, self.karaoke.song) = (on, None);

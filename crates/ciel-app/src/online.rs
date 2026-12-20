@@ -3,6 +3,7 @@
 use std::{
     path::Path,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
 };
 
 use anyhow::Result;
@@ -11,6 +12,7 @@ use ciel_core::{
     lyrics::{self, Finder, Found, Query},
     model::Track,
     player::ANONYMOUS,
+    presence,
     store::Store,
     youtube::{Accounts, Channel, Cookies, Login, YouTube},
 };
@@ -50,6 +52,31 @@ impl Online {
 
     pub fn store(&self) -> MutexGuard<'_, Store> {
         self.store.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Tells the Ciel server, every few minutes from now on, that this app is open; the
+    /// id it goes by is kept, and given back for saying goodbye with.
+    pub fn presence(&self) -> String {
+        let mut store = self.store();
+        let kept = store
+            .settings
+            .get("presenceId")
+            .and_then(|id| id.as_str())
+            .map(str::to_owned);
+        let id = kept.unwrap_or_else(|| {
+            let id = presence::new_id();
+            store.settings.set("presenceId", json!(id));
+            id
+        });
+        let pinging = id.clone();
+        std::thread::spawn(move || {
+            loop {
+                // Offline or the server is down: the next ping is soon enough.
+                let wait = presence::ping(&pinging, true).unwrap_or(Duration::from_secs(300));
+                std::thread::sleep(wait);
+            }
+        });
+        id
     }
 
     /// Connects the first time, so call this away from the window.

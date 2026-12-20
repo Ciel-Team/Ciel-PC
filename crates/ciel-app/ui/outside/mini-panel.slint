@@ -1,0 +1,172 @@
+// The queue and the lyrics above the mini player.
+
+import { Colors, Fonts, Motion } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Music } from "../state.slint";
+import { Lyric } from "../lyrics/state.slint";
+import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
+import { Scroller } from "../pieces/scroller.slint";
+import { Out } from "tokens.slint";
+
+component Entry inherits Rectangle {
+    in property <string> title;
+    in property <string> artist;
+
+    Label {
+        x: Out.queue-number + Out.list-inset + Out.head-gap;
+        y: parent.height / 2 - self.height;
+        width: parent.width - self.x - Out.list-inset;
+        text: root.title;
+        style: Fonts.callout-medium;
+        color: Colors.on-color;
+    }
+
+    Label {
+        x: Out.queue-number + Out.list-inset + Out.head-gap;
+        y: parent.height / 2;
+        width: parent.width - self.x - Out.list-inset;
+        text: root.artist;
+        style: { size: Fonts.subhead.size, line: Fonts.subhead.line, weight: Fonts.body.weight };
+        color: Out.soft;
+    }
+}
+
+export component MiniQueue inherits Rectangle {
+    if Music.has-song: Scroller {
+        bottom: 0px;
+        VerticalLayout {
+            Rectangle {
+                height: Out.queue-row;
+                border-radius: Out.row-radius;
+                background: Out.queue-now;
+                Image {
+                    x: Out.list-inset + (Out.queue-number - self.width) / 2;
+                    width: Out.mini-tool-icon;
+                    source: Icons.play;
+                    colorize: Out.soft;
+                }
+
+                Entry {
+                    title: Music.now.item.title;
+                    artist: Music.now.item.detail;
+                }
+            }
+
+            for row in Music.queue: line := Pressable {
+                height: row.heading ? 0px : Out.queue-row;
+                visible: !row.heading;
+                enabled: !row.heading;
+                radius: Out.row-radius;
+                label: "Play " + row.item.title;
+                clicked => { Music.jump(row.place); }
+
+                Rectangle {
+                    border-radius: line.radius;
+                    background: line.hovered ? Out.hover : transparent;
+                }
+
+                Label {
+                    x: Out.list-inset;
+                    width: Out.queue-number;
+                    text: row.place + 1;
+                    horizontal-alignment: center;
+                    style: Fonts.subhead;
+                    color: Out.soft;
+                }
+
+                Entry {
+                    title: row.item.title;
+                    artist: row.item.detail;
+                }
+            }
+        }
+    }
+
+    if !Music.has-song: Label {
+        text: "Your queue is empty";
+        style: Fonts.callout;
+        color: Out.soft;
+    }
+}
+
+export component MiniLyrics inherits Rectangle {
+    property <string> say: !Music.has-song || Lyric.state == "missing" || Lyric.state == "not-here" ? "No lyrics found for this song" : Lyric.state != "found" ? "Loading lyrics…" : "";
+    // The middle of the line being sung, or where the person has scrolled to.
+    property <length> aim;
+    property <length> browsed;
+    property <bool> browsing;
+    property <string> song: Music.now.item.id;
+    property <duration> beat: Music.now.playing || Lyric.state == "loading" || Lyric.state == "" ? animation-tick() : 0ms;
+    property <int> second: Music.now.position;
+    property <length> shift: root.browsing ? -root.browsed : Lyric.focus < 0 ? 0px : min(0px, root.height / 2 - root.aim);
+
+    clip: true;
+    animate shift {
+        duration: root.browsing ? 0ms : Motion.panel;
+        easing: Motion.settle;
+    }
+    init => {
+        Lyric.load();
+        Lyric.step();
+    }
+    changed song => { Lyric.load(); }
+    changed beat => { Lyric.step(); }
+    changed second => { Lyric.step(); }
+
+    Timer {
+        property <length> seen: root.browsed;
+        interval: Out.follow;
+        running: root.browsing && Lyric.timed;
+        triggered => { root.browsing = false; }
+    }
+
+    if root.say != "": Label {
+        text: root.say;
+        style: Fonts.callout;
+        color: Out.soft;
+    }
+
+    TouchArea {
+        scroll-event(event) => {
+            root.browsed = clamp(-root.shift - event.delta-y, 0px, max(0px, all.preferred-height - root.height));
+            root.browsing = true;
+            accept
+        }
+
+        all := VerticalLayout {
+            y: root.shift;
+            width: 100%;
+            height: self.preferred-height;
+            for verse[i] in root.say == "" ? Lyric.verses : []: line := Rectangle {
+                property <bool> here: Lyric.timed && Lyric.focus == i;
+                function keep() {
+                    if self.here { root.aim = self.y + self.height / 2; }
+                }
+                changed here => { self.keep(); }
+                init => { self.keep(); }
+
+                height: verse.gap ? 0px : words.preferred-height + 2 * Out.verse-inset;
+                visible: !verse.gap;
+                border-radius: Out.list-inset;
+                background: touch.has-hover ? Out.hover : transparent;
+                touch := TouchArea {
+                    enabled: Lyric.timed;
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.browsing = false;
+                        Lyric.seek(verse.from);
+                    }
+                }
+
+                words := Paragraph {
+                    x: Out.verse-inset;
+                    width: parent.width - 2 * self.x;
+                    text: verse.text;
+                    font-size: Out.verse-size;
+                    font-weight: Fonts.body-bold.weight;
+                    color: line.here ? Colors.on-color : Out.verse;
+                }
+            }
+        }
+    }
+}

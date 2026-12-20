@@ -13,6 +13,9 @@ pub mod remux;
 #[allow(unsafe_code)] // Windows is only reachable through it.
 pub mod secrets;
 #[cfg(windows)]
+#[allow(unsafe_code)] // Windows is only reachable through it.
+pub mod shell;
+#[cfg(windows)]
 #[allow(unsafe_code)] // Media Foundation is only reachable through it.
 pub mod video;
 #[cfg(windows)]

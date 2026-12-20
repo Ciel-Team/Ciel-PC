@@ -1,0 +1,312 @@
+// The mini player: a small window over everything else, with the queue or the lyrics above.
+
+import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Music, Pictures } from "../state.slint";
+import { Label } from "../pieces/basics.slint";
+import { Artwork } from "../pieces/art.slint";
+import { IconButton } from "../pieces/buttons.slint";
+import { Slider } from "../pieces/controls.slint";
+import { MiniLyrics, MiniQueue } from "mini-panel.slint";
+import { Outside } from "state.slint";
+import { Out } from "tokens.slint";
+
+component Tool inherits IconButton {
+    width: Out.mini-small;
+    height: Out.mini-small;
+    icon-size: Out.row-icon;
+    tint: Out.soft;
+    hover-tint: Colors.on-color;
+    hover-fill: Out.hover;
+}
+
+component Small inherits Label {
+    style: { size: Out.strip-artist, line: Out.strip-line, weight: Fonts.body.weight };
+    color: Out.soft;
+}
+
+// Everything beside the cover.
+component Controls inherits Rectangle {
+    in property <string> panel;
+    callback toggle(string);
+
+    Label {
+        x: 0px;
+        y: 0px;
+        width: parent.width - Out.mini-words-gap;
+        text: Music.has-song ? Music.now.item.title : "Nothing playing";
+        style: Fonts.body-bold;
+        color: Colors.on-color;
+    }
+
+    Label {
+        x: 0px;
+        y: Out.mini-title;
+        width: parent.width - Out.mini-words-gap;
+        text: Music.has-song ? Music.now.item.detail : "Ciel";
+        style: { size: Fonts.subhead.size, line: Fonts.subhead.line, weight: Fonts.body.weight };
+        color: Out.soft;
+    }
+
+    HorizontalLayout {
+        x: parent.width - self.width;
+        y: 0px;
+        width: self.preferred-width;
+        height: Out.mini-tool;
+        Tool {
+            width: Out.mini-tool;
+            height: Out.mini-tool;
+            icon-size: Out.mini-tool-icon;
+            label: "Open Ciel";
+            icon: Icons.expand;
+            clicked => { Outside.open(); }
+        }
+
+        Tool {
+            width: Out.mini-tool;
+            height: Out.mini-tool;
+            icon-size: Out.mini-tool-icon;
+            label: "Close mini player";
+            icon: Icons.close;
+            clicked => { Outside.close(); }
+        }
+    }
+
+    seek := Slider {
+        y: Out.mini-seek;
+        width: 100%;
+        label: "Playback position";
+        value: Music.now.duration > 0 ? Music.now.position / Music.now.duration : 0;
+        value-text: Music.clock(Music.now.position);
+        enabled: Music.now.duration > 0;
+        set(to) => { Music.seek(to * Music.now.duration); }
+    }
+
+    Small {
+        x: 0px;
+        y: Out.mini-times;
+        text: Music.clock(round(seek.shown * Music.now.duration));
+    }
+
+    Small {
+        x: parent.width - self.width;
+        y: Out.mini-times;
+        text: Music.now.duration > 0 ? "−" + Music.clock(round((1 - seek.shown) * Music.now.duration)) : "0:00";
+    }
+
+    HorizontalLayout {
+        y: Out.mini-transport;
+        height: Out.mini-play;
+        alignment: center;
+        spacing: Out.mini-between;
+        VerticalLayout {
+            alignment: center;
+            Tool {
+                width: Out.mini-button;
+                height: Out.mini-button;
+                icon-size: Out.symbol;
+                tint: Colors.on-color;
+                label: "Previous";
+                icon: Icons.previous;
+                enabled: Music.has-song;
+                clicked => { Music.back(); }
+            }
+        }
+
+        Tool {
+            width: Out.mini-play;
+            height: Out.mini-play;
+            icon-size: Out.symbol-wide;
+            tint: Colors.on-color;
+            label: Music.now.playing ? "Pause" : "Play";
+            icon: Music.now.playing ? Icons.pause : Icons.play;
+            enabled: Music.has-song;
+            clicked => { Music.play-pause(); }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Tool {
+                width: Out.mini-button;
+                height: Out.mini-button;
+                icon-size: Out.symbol;
+                tint: Colors.on-color;
+                label: "Next";
+                icon: Icons.next;
+                enabled: Outside.has-next;
+                clicked => { Music.next(); }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        y: Out.mini-volume;
+        height: Out.mini-small;
+        spacing: Out.mini-foot-gap;
+        Tool {
+            label: Music.level > 0 ? "Mute" : "Unmute";
+            icon: Music.level == 0 ? Icons.volume-off : Music.level < 0.5 ? Icons.volume-low : Icons.volume;
+            clicked => { Music.mute(); }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            Slider {
+                width: 100%;
+                label: "Volume";
+                value: Music.level;
+                value-text: round(Music.level * 100) + "%";
+                live: true;
+                set(to) => { Music.set-volume(to); }
+            }
+        }
+
+        Tool {
+            label: "Queue";
+            icon: Icons.up-next;
+            on: root.panel == "queue";
+            clicked => { root.toggle("queue"); }
+        }
+
+        Tool {
+            label: "Lyrics";
+            icon: root.panel == "lyrics" ? Icons.lyrics-fill : Icons.lyrics;
+            on: root.panel == "lyrics";
+            clicked => { root.toggle("lyrics"); }
+        }
+    }
+}
+
+export component MiniPlayer inherits Window {
+    // "queue", "lyrics" or nothing; the last one stays while it slides away.
+    property <string> panel;
+    property <string> shown;
+    property <float> openness: root.panel == "" ? 0 : 1;
+    out property <length> wide: Out.mini;
+    out property <length> high: Out.mini-high;
+    // Without the panel.
+    out property <length> low: Out.mini-low;
+
+    function toggle(which: string) {
+        if root.panel == which {
+            root.panel = "";
+            away.running = true;
+        } else {
+            away.running = false;
+            if root.panel == "" { Outside.sized(true); }
+            root.panel = which;
+            root.shown = which;
+        }
+    }
+
+    title: "Ciel Mini Player";
+    icon: @image-url("../../assets/icon.png");
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Fonts.family;
+    width: root.wide;
+    height: root.high;
+    animate openness {
+        duration: Motion.unless-still(Out.grow);
+        easing: Motion.glide;
+    }
+
+    away := Timer {
+        interval: Out.grow;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.shown = "";
+            Outside.sized(false);
+        }
+    }
+
+    Rectangle {
+        y: root.height - self.height;
+        height: Out.mini-low + (Out.mini-high - Out.mini-low) * root.openness;
+        border-radius: Out.mini-radius;
+        background: Out.mini-fill;
+        clip: true;
+
+        if Music.now.item.art != "": Image {
+            width: 100%;
+            height: 100%;
+            image-fit: cover;
+            opacity: Out.mini-glow;
+            source: Pictures.find(Music.now.item.art, Out.mini-cover, Pictures.loaded);
+        }
+
+        Rectangle { backdrop-blur: Out.mini-blur; }
+
+        Rectangle { background: Out.mini-shade; }
+
+        WindowMoveArea { }
+
+        if root.shown != "": Rectangle {
+            x: Out.panel-inset;
+            y: Out.panel-top + Out.panel-slide * (1 - root.openness);
+            width: parent.width - 2 * self.x;
+            height: Out.panel;
+            border-radius: Out.panel-radius;
+            background: Out.panel-fill;
+            opacity: root.openness;
+            clip: true;
+            Label {
+                x: Out.panel-inset;
+                y: Out.panel-top;
+                text: root.shown == "queue" ? "Up next" : "Lyrics";
+                style: Fonts.card-title;
+                color: Colors.on-color;
+            }
+
+            if root.shown == "queue": MiniQueue {
+                x: Out.panel-inset;
+                y: Out.panel-head;
+                width: parent.width - 2 * self.x;
+                height: parent.height - self.y - Out.panel-top;
+            }
+
+            if root.shown == "lyrics": MiniLyrics {
+                x: Out.panel-inset;
+                y: Out.panel-head;
+                width: parent.width - 2 * self.x;
+                height: parent.height - self.y - Out.panel-top;
+            }
+        }
+
+        Rectangle {
+            y: parent.height - self.height;
+            height: Out.mini-low;
+
+            Artwork {
+                x: Out.mini-inset;
+                width: Out.mini-cover;
+                height: Out.mini-cover;
+                border-radius: Out.mini-cover-radius;
+                background: Out.card-fill;
+                source: Music.now.item.art;
+                if Music.now.item.art == "": Image {
+                    width: parent.width / 2;
+                    source: Icons.ciel;
+                    colorize: Out.soft;
+                }
+            }
+
+            Controls {
+                x: Out.mini-inset + Out.mini-cover + Out.mini-gap;
+                y: Out.mini-top;
+                width: parent.width - self.x - Out.mini-inset;
+                height: Out.mini-cover;
+                panel: root.panel;
+                toggle(which) => { root.toggle(which); }
+            }
+        }
+
+        Rectangle {
+            border-radius: Out.mini-radius;
+            border-width: Sizes.hairline;
+            border-color: Out.mini-edge;
+        }
+    }
+}

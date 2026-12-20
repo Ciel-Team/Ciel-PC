@@ -24,7 +24,7 @@ use ciel_core::{
 };
 use ciel_platform::one_copy::{self, Copy};
 use online::Online;
-use slint::{CloseRequestResponse, ComponentHandle, winit_030::WinitWindowAccessor};
+use slint::ComponentHandle;
 
 slint::include_modules!();
 
@@ -60,12 +60,12 @@ fn run() -> Result<()> {
     let app = App::new()?;
     look::join(&app, &online);
     pictures::join(&app);
-    let player = screens::join(
+    let (player, replay) = screens::join(
         &app,
         &online,
         ciel_core::downloads::Downloads::new(&library),
     )?;
-    open_link(&app, &args);
+    open_asked(&app, &args);
     // Today's odds of asking for support when Ciel opens.
     if RandomState::new().hash_one(0).is_multiple_of(20) {
         app.global::<Pages>().set_dialog("support".into());
@@ -74,33 +74,32 @@ fn run() -> Result<()> {
     let window = app.as_weak();
     waiting.listen(move |args| {
         let _ = window.upgrade_in_event_loop(move |app| {
-            open_link(&app, &args);
-            come_forward(&app);
+            screens::come_forward(&app);
+            open_asked(&app, &args);
         });
     });
-    // Even if the sign-in window is still open.
-    app.window().on_close_requested(|| {
-        let _ = slint::quit_event_loop();
-        CloseRequestResponse::HideWindow
-    });
+    let window = app.as_weak();
+    app.window()
+        .on_close_requested(move || screens::closing(&window.unwrap()));
+    let presence = online.presence();
     app.run()?;
+    let _ = ciel_core::presence::ping(&presence, false);
     // Saves the place in the song, which the files below then hold.
     player.close();
+    replay.finish();
     let session = online.save_session();
     online.store().save().and(session)
 }
 
-/// Opens the first argument that is one of Ciel's links, if any.
-fn open_link(app: &App, args: &[String]) {
+/// Opens the first argument that is one of Ciel's links, if any, and the mini player if
+/// that is asked for.
+fn open_asked(app: &App, args: &[String]) {
     if let Some(page) = args.iter().find_map(|arg| links::resolve(arg)) {
         app.global::<Pages>().invoke_open(page.into());
     }
-}
-
-fn come_forward(app: &App) {
-    app.window().set_minimized(false);
-    app.window()
-        .with_winit_window(|window| window.focus_window());
+    if args.iter().any(|arg| arg == "--mini-player") {
+        screens::open_mini(app);
+    }
 }
 
 #[cfg(windows)]

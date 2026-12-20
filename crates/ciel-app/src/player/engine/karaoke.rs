@@ -157,9 +157,10 @@ impl Karaoke {
 }
 
 impl Engine {
-    /// The crossfade setting, unless Karaoke is on: mixes wait while it is.
+    /// The crossfade setting, unless Karaoke is on or the sleep timer waits for the song to end.
     pub(super) fn crossfade(&self) -> f64 {
-        if self.karaoke.on {
+        let after_song = self.sleep == Some(super::sleep::Sleep::AfterSong);
+        if self.karaoke.on || after_song {
             0.0
         } else {
             self.settings.crossfade_sec

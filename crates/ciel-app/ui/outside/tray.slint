@@ -1,0 +1,389 @@
+// The menu of Ciel's picture beside the clock.
+
+import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Music, Pictures } from "../state.slint";
+import { Label, Pressable } from "../pieces/basics.slint";
+import { Artwork, PlayingBars } from "../pieces/art.slint";
+import { Scroller } from "../pieces/scroller.slint";
+import { Outside } from "state.slint";
+import { Out } from "tokens.slint";
+
+component Round inherits Pressable {
+    in property <image> icon;
+    in property <length> symbol: Out.symbol;
+    in property <bool> on;
+
+    width: Out.round;
+    height: self.width;
+    radius: self.width / 2;
+    opacity: root.enabled ? 1 : 0.32;
+
+    Rectangle {
+        border-radius: root.radius;
+        background: root.on ? Out.on-fill : root.hovered ? Out.hover : transparent;
+    }
+
+    Image {
+        width: root.symbol;
+        source: root.icon;
+        colorize: root.on ? (root.hovered ? Out.on-hover : Out.on) : root.hovered ? Colors.on-color : Out.soft;
+    }
+}
+
+component Choice inherits Pressable {
+    in property <image> icon;
+    in property <string> trailing;
+    in property <bool> leads;
+    in property <bool> on;
+    in property <bool> danger;
+
+    height: Out.row;
+    radius: Out.row-radius;
+    opacity: root.enabled ? 1 : 0.35;
+
+    Rectangle {
+        border-radius: root.radius;
+        background: !root.hovered ? transparent : root.danger ? Out.danger-fill : Out.hover;
+    }
+
+    HorizontalLayout {
+        padding-left: Out.row-inset;
+        padding-right: Out.row-inset;
+        spacing: Out.row-inset;
+        Image {
+            width: Out.row-icon;
+            source: root.icon;
+            colorize: root.on ? Out.on : root.danger && root.hovered ? Out.danger : Out.soft;
+        }
+
+        Label {
+            horizontal-stretch: 1;
+            height: Out.row;
+            text: root.label;
+            style: Fonts.body-bold;
+            color: root.danger && root.hovered ? Out.danger : Out.text;
+        }
+
+        if root.trailing != "": Label {
+            height: Out.row;
+            text: root.trailing;
+            style: Fonts.subhead;
+            color: Out.on;
+        }
+
+        if root.leads: Image {
+            width: Out.row-icon;
+            source: Icons.chevron-right;
+            colorize: Out.faint;
+        }
+    }
+}
+
+component Divider inherits Rectangle {
+    height: Sizes.hairline;
+    background: Out.line;
+}
+
+component Main inherits VerticalLayout {
+    callback playlists;
+
+    Rectangle {
+        height: Out.head;
+        Pressable {
+            x: Out.head-inset;
+            y: Out.head-inset;
+            width: Out.cover;
+            height: Out.cover;
+            enabled: Music.has-song;
+            label: "Open song";
+            clicked => {
+                Music.open-song-page(Music.now.item.id, "album");
+                Outside.open();
+            }
+
+            Artwork {
+                border-radius: Out.cover-radius;
+                background: Out.hover;
+                source: Music.now.item.art;
+                if !Music.has-song: Image {
+                    width: Out.symbol;
+                    source: Icons.note;
+                    colorize: Out.faint;
+                }
+            }
+        }
+
+        Label {
+            x: Out.words-x;
+            y: Out.title-y;
+            width: parent.width - self.x - Out.bars-room - Out.head-inset;
+            text: Music.has-song ? Music.now.item.title : "Ciel";
+            style: Fonts.card-title;
+            color: Out.text;
+        }
+
+        artist := Pressable {
+            x: Out.words-x;
+            y: Out.artist-y;
+            width: parent.width - self.x - Out.bars-room - Out.head-inset;
+            height: Fonts.callout.line;
+            enabled: Music.has-song && Music.now.item.detail != "";
+            label: Music.has-song ? Music.now.item.detail : "Nothing playing";
+            clicked => {
+                Music.open-song-page(Music.now.item.id, "artist");
+                Outside.open();
+            }
+
+            Label {
+                width: 100%;
+                text: artist.label;
+                style: Fonts.callout;
+                color: artist.hovered ? Out.text : Out.soft;
+            }
+        }
+
+        if Music.has-song: PlayingBars {
+            x: parent.width - self.width - Out.head-inset;
+            plate: false;
+            opacity: Music.now.playing ? 1 : 0.42;
+        }
+    }
+
+    HorizontalLayout {
+        height: Out.transport;
+        padding-left: Out.transport-inset;
+        padding-right: Out.transport-inset;
+        padding-bottom: Out.transport-bottom;
+        alignment: space-between;
+        VerticalLayout {
+            alignment: center;
+            Round {
+                label: Music.now.shuffle ? "Shuffle: On" : "Shuffle: Off";
+                icon: Icons.shuffle;
+                on: Music.now.shuffle;
+                clicked => { Music.shuffle(); }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Round {
+                label: "Previous";
+                icon: Icons.previous;
+                enabled: Music.has-song;
+                clicked => { Music.back(); }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Round {
+                width: Out.round-wide;
+                symbol: Out.symbol-wide;
+                label: Music.now.playing ? "Pause" : "Play";
+                icon: Music.now.playing ? Icons.pause : Icons.play;
+                enabled: Music.has-song;
+                clicked => { Music.play-pause(); }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Round {
+                label: "Next";
+                icon: Icons.next;
+                enabled: Outside.has-next;
+                clicked => { Music.next(); }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Round {
+                label: Music.now.repeat == "one" ? "Repeat: One" : Music.now.repeat == "all" ? "Repeat: All" : "Repeat: Off";
+                icon: Music.now.repeat == "one" ? Icons.repeat-one : Icons.repeat;
+                on: Music.now.repeat == "one" || Music.now.repeat == "all";
+                clicked => { Music.repeat(); }
+            }
+        }
+    }
+
+    Divider { }
+
+    VerticalLayout {
+        padding: Out.list-inset;
+        spacing: Out.row-gap;
+        Choice {
+            label: Outside.can-rate && Music.liked ? "Unlike" : "Like";
+            icon: Outside.can-rate && Music.liked ? Icons.star-fill : Icons.star;
+            on: Outside.can-rate && Music.liked;
+            enabled: Outside.can-rate;
+            clicked => { Music.like(); }
+        }
+
+        Choice {
+            label: "Add to Playlist";
+            icon: Icons.playlist-add;
+            leads: true;
+            enabled: Outside.can-rate;
+            clicked => {
+                root.playlists();
+                Outside.load-playlists();
+            }
+        }
+
+        Choice {
+            label: "Start Radio";
+            icon: Icons.radio;
+            on: Outside.can-radio && Outside.radio;
+            enabled: Outside.can-radio;
+            clicked => { Music.start-radio(Music.now.item.id); }
+        }
+
+        Choice {
+            label: Music.now.muted ? "Unmute" : "Mute";
+            trailing: Music.now.muted ? "Muted" : "";
+            icon: Music.now.muted ? Icons.volume-off : Icons.volume;
+            clicked => { Music.mute(); }
+        }
+
+        Choice {
+            label: Outside.hidden ? "Open Ciel" : "Minimize to Tray";
+            icon: Outside.hidden ? Icons.expand : Icons.shrink;
+            clicked => {
+                if Outside.hidden { Outside.open(); } else { Outside.hide(); }
+            }
+        }
+
+        Divider { }
+
+        Choice {
+            label: "Quit Ciel";
+            icon: Icons.close;
+            danger: true;
+            clicked => { Outside.quit(); }
+        }
+    }
+}
+
+component Playlists inherits VerticalLayout {
+    callback back;
+
+    HorizontalLayout {
+        height: Out.playlists-head;
+        padding-left: Out.list-inset;
+        padding-right: Out.list-inset;
+        spacing: Out.list-inset;
+        VerticalLayout {
+            alignment: center;
+            Round {
+                label: "Back";
+                icon: Icons.chevron-left;
+                symbol: Out.row-icon;
+                clicked => { root.back(); }
+            }
+        }
+
+        Label {
+            horizontal-stretch: 1;
+            height: parent.height;
+            text: "Add to Playlist";
+            style: Fonts.card-title;
+            color: Out.text;
+        }
+    }
+
+    Divider { }
+
+    if Outside.playlists-say != "": Label {
+        height: Out.playlists-say;
+        text: Outside.playlists-say;
+        horizontal-alignment: center;
+        style: Fonts.callout;
+        color: Out.faint;
+    }
+
+    if Outside.playlists-say == "": Scroller {
+        height: min(Out.playlists-most, Outside.playlists.length * (Out.row + Out.row-gap) + 2 * Out.list-inset);
+        bottom: 0px;
+        VerticalLayout {
+            padding: Out.list-inset;
+            spacing: Out.row-gap;
+            for playlist[i] in Outside.playlists: Choice {
+                label: playlist.text;
+                icon: Icons.list-music;
+                trailing: playlist.trailing;
+                enabled: !playlist.disabled;
+                clicked => { Outside.add-to-playlist(i); }
+            }
+        }
+    }
+}
+
+export component TrayMenu inherits Window {
+    in-out property <bool> playlists;
+    out property <length> wide: Out.card;
+    out property <length> high: root.playlists ? list.preferred-height : menu.preferred-height;
+
+    title: "Ciel Tray";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Fonts.family;
+    width: root.wide;
+    height: root.high;
+    forward-focus: keys;
+    changed high => { Outside.sized(true); }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text != Key.Escape { return reject; }
+            if root.playlists { root.playlists = false; } else { Outside.close(); }
+            accept
+        }
+
+        Rectangle {
+            border-radius: Out.card-radius;
+            background: Out.card-fill;
+            clip: true;
+
+            if Music.now.item.art != "": Rectangle {
+                y: 0px;
+                height: Out.glow;
+                clip: true;
+                opacity: Out.glow-strength;
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    image-fit: cover;
+                    source: Pictures.find(Music.now.item.art, Out.cover, Pictures.loaded);
+                }
+
+                Rectangle { backdrop-blur: Out.glow-blur; }
+
+                Rectangle { background: Out.glow-fade; }
+            }
+
+            menu := Main {
+                y: 0px;
+                height: self.preferred-height;
+                visible: !root.playlists;
+                playlists => { root.playlists = true; }
+            }
+
+            list := Playlists {
+                y: 0px;
+                height: self.preferred-height;
+                visible: root.playlists;
+                back => { root.playlists = false; }
+            }
+        }
+
+        Rectangle {
+            border-radius: Out.card-radius;
+            border-width: Sizes.hairline;
+            border-color: Out.card-edge;
+        }
+    }
+}
