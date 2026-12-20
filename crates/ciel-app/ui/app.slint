@@ -33,8 +33,10 @@ import { Saved, Sound } from "saved.slint";
 import { Discord } from "discord.slint";
 import { LyricSettings } from "lyrics/settings.slint";
 import { AddonSettings } from "pages/addons.slint";
+import { ImportDialog, SpotifyPage } from "pages/spotify.slint";
+import { Spotify } from "spotify.slint";
 
-export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Lyric, Menus, Moving, Music, Pages, Pictures, Saved, SignIn, Song, Sound, Toast }
+export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Lyric, Menus, Moving, Music, Pages, Pictures, Saved, SignIn, Song, Sound, Spotify, Toast }
 
 component SupportDialog inherits Dialog {
     title: "Support Ciel";
@@ -59,10 +61,10 @@ component SupportDialog inherits Dialog {
 }
 
 export component App inherits Window {
-    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || Pages.page == "/settings/sound" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library" || Pages.page == "/radio" || Pages.page.starts-with("/watch");
+    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || Pages.page == "/settings/sound" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library" || Pages.page == "/spotify" || Pages.page == "/radio" || Pages.page.starts-with("/watch");
     property <bool> artist: Pages.page.starts-with("/artist/");
     property <bool> browse: Pages.page == "/explore" || Pages.page.starts-with("/browse/") || Pages.page.starts-with("/library/");
-    property <bool> list: Pages.page.starts-with("/album/") || Pages.page.starts-with("/playlist/");
+    property <bool> list: Pages.page.starts-with("/album/") || Pages.page.starts-with("/playlist/") || Pages.page.starts-with("/spotify/playlist/");
     property <bool> busy: !Look.welcomed || Pages.dialog != "";
     property <float> asking: Pages.dialog != "" ? 1 : 0;
     // Go up to ask the open page for something.
@@ -211,6 +213,8 @@ export component App inherits Window {
 
                 if Pages.page == "/library": LibraryPage { }
 
+                if Pages.page == "/spotify": SpotifyPage { }
+
                 if !root.known-page: NotFoundPage { }
 
                 if Pages.page == "/radio": RadioPage { }
@@ -261,6 +265,18 @@ export component App inherits Window {
 
         if Pages.dialog == "song-info": SongInfo {
             opacity: root.asking;
+            cancelled => {
+                Pages.dialog = "";
+                keys.focus();
+            }
+        }
+
+        if Pages.dialog == "import": ImportDialog {
+            opacity: root.asking;
+            accepted => {
+                self.cancelled();
+                Lists.import();
+            }
             cancelled => {
                 Pages.dialog = "";
                 keys.focus();

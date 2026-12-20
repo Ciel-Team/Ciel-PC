@@ -87,4 +87,4 @@ Each is marked `shortcut:` in the code with its limit. The ones a person would n
 ## Next
 
 1. The owner signs in, tries what is under "Not checked", and approves phase 4.
-2. Phase 5: Spotify (the owner signs in), Discord (seen on their profile) and artist signatures (need 2.x's add-on sign-in).
+2. Phase 5: the Spotify import (not tried yet, see `docs/phase-5.md`), Discord (seen on their profile) and artist signatures (need 2.x's add-on sign-in).

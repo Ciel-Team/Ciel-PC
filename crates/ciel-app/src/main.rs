@@ -8,6 +8,8 @@ mod player;
 mod screens;
 #[cfg(windows)]
 mod sign_in;
+#[cfg(windows)]
+mod spotify_page;
 
 use std::{
     env,

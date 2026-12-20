@@ -13,5 +13,6 @@ pub mod moods;
 pub mod picks;
 pub mod pictures;
 pub mod player;
+pub mod spotify;
 pub mod store;
 pub mod youtube;

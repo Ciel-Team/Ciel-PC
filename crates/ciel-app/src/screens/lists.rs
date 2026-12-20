@@ -1,34 +1,51 @@
 //! Album and playlist pages: what they show and what their buttons play.
 
-use std::sync::{
-    Arc, Mutex, PoisonError,
-    atomic::{AtomicU32, Ordering::Relaxed},
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicU32, Ordering::Relaxed},
+    },
 };
 
 use anyhow::Result;
 use ciel_core::{
     model::{ListPage, Named, Track},
     player::{Move, Queue, Source, SourceKind},
-    youtube::{Part, YouTube},
+    spotify::{self, MARK},
+    youtube::Part,
 };
 use slint::{ComponentHandle, Model, VecModel};
 
-use super::{Screen, list, list_info::info, pages::shelf, song, tint};
-use crate::{App, Item, ListInfo, Lists as View, Pages};
+use super::{
+    Screen, list,
+    list_info::info,
+    pages::shelf,
+    song,
+    spotify::{ask, playable},
+    tint,
+};
+use crate::{App, Item, ListInfo, Lists as View, Pages, online::Online};
 
-struct Open {
-    page: ListPage,
+pub(super) struct Open {
+    pub(super) page: ListPage,
     kind: SourceKind,
     /// Where the rest of a long playlist starts.
-    next: Option<String>,
+    pub(super) next: Option<String>,
+    /// For Spotify’s: how many songs were looked up and settled, and who is looking.
+    pub(super) looked: usize,
+    pub(super) settled: usize,
+    pub(super) finders: usize,
 }
 
 #[derive(Clone)]
 pub struct Lists {
-    screen: Screen,
+    pub(super) screen: Screen,
     open: Arc<Mutex<Option<Open>>>,
     /// Counts pages asked for, so a slow answer never covers a newer page.
     asked: Arc<AtomicU32>,
+    /// Spotify’s songs and what they are on YouTube Music.
+    pub(super) matched: Arc<Mutex<HashMap<String, Track>>>,
 }
 
 impl Lists {
@@ -37,14 +54,19 @@ impl Lists {
             screen: screen.clone(),
             open: Arc::default(),
             asked: Arc::default(),
+            matched: Arc::default(),
         };
         let view = app.global::<View>();
         let on = lists.clone();
-        view.on_play(move |at| {
-            on.play(move |queue, tracks, source| queue.play_list(tracks, at as usize, source))
+        view.on_play(move |at| on.play(at as usize, Queue::play_list));
+        let on = lists.clone();
+        view.on_shuffle(move || {
+            on.play(0, |queue, tracks, _, source| {
+                queue.shuffle_list(tracks, source)
+            })
         });
         let on = lists.clone();
-        view.on_shuffle(move || on.play(Queue::shuffle_list));
+        view.on_import(move || on.import());
         let on = lists.clone();
         view.on_save(move || on.save());
         let on = lists.clone();
@@ -53,7 +75,9 @@ impl Lists {
         view.on_arrange(move || on.arrange());
         let on = lists.clone();
         view.on_add_all(move |next| {
-            on.play(move |queue, tracks, source| queue.add(tracks, Some(source), next))
+            on.play(0, move |queue, tracks, _, source| {
+                queue.add(tracks, Some(source), next)
+            })
         });
         let on = lists.clone();
         view.on_retry(move || {
@@ -65,12 +89,12 @@ impl Lists {
 
     /// Loads the album or playlist a page address names, if it names one.
     pub fn show(&self, page: &str) {
-        let (kind, id) = match (
-            page.strip_prefix("/album/"),
-            page.strip_prefix("/playlist/"),
-        ) {
-            (Some(id), _) => (SourceKind::Album, id.to_owned()),
-            (_, Some(id)) => (SourceKind::Playlist, id.to_owned()),
+        // Also for other pages, so nothing goes on loading behind them.
+        let number = self.asked.fetch_add(1, Relaxed) + 1;
+        let (kind, id) = match page.rsplit_once('/') {
+            Some(("/album", id)) => (SourceKind::Album, id.to_owned()),
+            Some(("/playlist", id)) => (SourceKind::Playlist, id.to_owned()),
+            Some(("/spotify/playlist", id)) => (SourceKind::Playlist, format!("{MARK}{id}")),
             _ => return,
         };
         let app = self.screen.window.unwrap();
@@ -85,32 +109,51 @@ impl Lists {
         view.set_order("default".into());
         view.set_words("".into());
         view.set_searching(false);
+        view.set_finding(false);
         *self.lock() = None;
-        let number = self.asked.fetch_add(1, Relaxed) + 1;
         let lists = self.clone();
-        let read = move |youtube: &YouTube| -> Result<Part<ListPage>> {
+        let read = move |online: &Online| -> Result<Part<ListPage>> {
+            if let Some(id) = id.strip_prefix(MARK) {
+                return spotify::playlist(ask, id);
+            }
             match kind {
                 SourceKind::Album => Ok(Part {
-                    data: with_album_credits(youtube.album(&id)?),
+                    data: with_album_credits(online.youtube()?.album(&id)?),
                     next: None,
                 }),
-                _ => youtube.playlist(&id),
+                _ => online.youtube()?.playlist(&id),
             }
         };
-        self.screen.ask(read, move |app, part| {
+        self.screen.away(read, move |app, part| {
             if lists.asked.load(Relaxed) != number {
                 return;
             }
             let view = app.global::<View>();
             view.set_loading(false);
             match part {
-                Ok(part) => lists.fill(&view, kind, part),
+                Ok(part) => {
+                    lists.fill(&view, kind, part);
+                    lists.go_on(app, number);
+                }
                 Err(problem) => view.set_problem(format!("{problem:#}").into()),
             }
         });
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Option<Open>> {
+    /// Spotify’s lists are read to their end and looked up, since importing takes them whole.
+    fn go_on(&self, app: &App, number: u32) {
+        let spotify = |open: &Open| open.page.id.starts_with(MARK);
+        if self.lock().as_ref().is_some_and(spotify) {
+            self.find_songs(app, number);
+            self.load_more();
+        }
+    }
+
+    pub(super) fn is_open(&self, number: u32) -> bool {
+        self.asked.load(Relaxed) == number
+    }
+
+    pub(super) fn lock(&self) -> std::sync::MutexGuard<'_, Option<Open>> {
         self.open.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -130,6 +173,9 @@ impl Lists {
             page,
             kind,
             next: part.next,
+            looked: 0,
+            settled: 0,
+            finders: 0,
         });
     }
 
@@ -144,16 +190,19 @@ impl Lists {
         view.set_more_problem("".into());
         let (number, lists) = (self.asked.load(Relaxed), self.clone());
         let asked = token.clone();
-        self.screen.ask(
-            move |youtube| youtube.more_tracks(&asked),
+        self.screen.away(
+            move |online| match asked.starts_with(MARK) {
+                true => spotify::more(ask, &asked),
+                false => online.youtube()?.more_tracks(&asked),
+            },
             move |app, part| {
                 if lists.asked.load(Relaxed) != number {
                     return;
                 }
                 let view = app.global::<View>();
                 view.set_loading_more(false);
-                let mut open = lists.lock();
-                let Some(open) = open.as_mut() else { return };
+                let mut held = lists.lock();
+                let Some(open) = held.as_mut() else { return };
                 match part {
                     Ok(part) => {
                         lists.screen.songs.know(part.data.clone());
@@ -164,6 +213,8 @@ impl Lists {
                         open.page.tracks.extend(part.data);
                         view.set_has_more(part.next.is_some());
                         open.next = part.next;
+                        drop(held);
+                        lists.go_on(app, number);
                     }
                     Err(problem) => {
                         // Kept, so Try Again asks for the same part.
@@ -175,16 +226,25 @@ impl Lists {
         );
     }
 
-    fn play(&self, start: impl FnOnce(&mut Queue, Vec<Track>, &Source) -> Move + Send + 'static) {
+    /// From a row, without Spotify’s songs that weren’t found.
+    fn play(
+        &self,
+        at: usize,
+        start: impl FnOnce(&mut Queue, Vec<Track>, usize, &Source) -> Move + Send + 'static,
+    ) {
         let open = self.lock();
         let Some(open) = open.as_ref() else { return };
         let app = self.screen.window.unwrap();
         let view = app.global::<View>();
         let tracks = arranged(&open.page.tracks, &view.get_order(), &view.get_words());
+        let (tracks, at) = playable(tracks, at);
+        if tracks.is_empty() {
+            return;
+        }
         let source = source(open);
         self.screen
             .player
-            .edit(move |queue, _| start(queue, tracks, &source));
+            .edit(move |queue, _| start(queue, tracks, at, &source));
     }
 
     /// Shows the songs in the order and with the words picked.

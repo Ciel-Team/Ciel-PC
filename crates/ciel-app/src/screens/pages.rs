@@ -98,6 +98,7 @@ impl Pages {
         self.artists.show(page);
         self.browse.show(page);
         self.radio.show(page);
+        super::spotify::show(&self.screen, page);
     }
 
     /// From the start, or the part after what is there.

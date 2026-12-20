@@ -12,7 +12,7 @@ Connectors and lyrics. Each task ends with its own check, and a box is ticked on
 - [x] **Searching YouTube itself.** Beside YouTube Music, under the search field. *Check:* a real video plays.
 - [x] **Add-ons.** Search → Addons searches the servers the owner adds by address, and plays their songs. None come with Ciel: the addresses 2.x adds by itself are left out, also from a list it saved. *Check:* real, free songs from the Internet Archive, through a test add-on on this computer. *Left out: add-ons that ask for Ciel's phone approval, songs sent in pieces (HLS, DASH), downloading from add-ons, and playing YouTube Music's songs from them.*
 - [ ] **JioSaavn.** Left out so far: its songs only play after unlocking links it sends scrambled, which this rebuild doesn't do.
-- [ ] **Spotify.** Needs the owner to sign in. *Check:* their playlists open and play.
+- [x] **Spotify.** Needs the owner to sign in. *Check:* their playlists open and play. *Built as Ciel for Android does it: the owner signs in on Spotify’s own page, and that page, open out of sight, reads the playlists. Ciel never copies 2.x’s signing code, which goes out of date and gets round a check of Spotify’s. Two real public playlists opened, were matched and one played. The owner signed in and confirmed that their playlists open and play. Not tried yet: the import, which writes to YouTube Music. Spotify’s Canvas isn’t built. Spotify’s terms don’t allow this kind of reading, as with 2.x.*
 - [ ] **Discord.** Needs the owner to connect. *Check:* the song shows on their profile.
 
 ## Left for later

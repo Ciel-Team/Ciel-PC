@@ -20,8 +20,12 @@ component Row inherits Pressable {
     in property <float> artist-at;
     in property <float> album-at;
     property <bool> current: Music.now.item.id == root.item.id;
-    property <bool> pointed: root.hovered || more.hovered || more.focused;
+    // One of Spotify's that isn't found on YouTube Music, so far at least.
+    property <bool> lost: root.item.id.starts-with("spotify:");
+    property <bool> pointed: !root.lost && (root.hovered || more.hovered || more.focused);
 
+    enabled: !root.lost;
+    opacity: root.lost ? Piece.list-lost : 1;
     radius: Piece.list-radius;
     label: "Play " + root.item.title;
 
@@ -82,6 +86,7 @@ component Row inherits Pressable {
         tint: Colors.key;
         hover-tint: Colors.key;
         opacity: root.pointed ? 1 : 0;
+        enabled: !root.lost;
         clicked => { Menus.show-song("song", root.item, 0, self.absolute-position, self.width); }
     }
 }

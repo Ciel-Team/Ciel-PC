@@ -207,8 +207,9 @@ export struct ListInfo {
     // Whether Add to Library shows, and whether it is in there.
     can-save: bool,
     saved: bool,
-    // Its ciel.party link.
+    // Its ciel.party link, or Spotify's.
     share: string,
+    spotify: bool,
 }
 
 export global Lists {
@@ -233,6 +234,9 @@ export global Lists {
     // Every song shown, next or last in the queue.
     callback add-all(bool);
     callback load-more;
+    // Spotify's songs are being looked up; then they can become a YouTube Music playlist.
+    in property <bool> finding;
+    callback import;
 }
 
 // The artist open now.

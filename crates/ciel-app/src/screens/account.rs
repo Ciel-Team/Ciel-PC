@@ -155,7 +155,7 @@ fn sign_in(screen: &Screen, channels: &Channels) -> impl Fn() + 'static {
 
     use crate::{
         Toast,
-        sign_in::{SignInWindow, empty_folder},
+        sign_in::{GOOGLE, SignInWindow, empty_folder},
     };
 
     let open: Rc<RefCell<Option<SignInWindow>>> = Rc::default();
@@ -163,7 +163,7 @@ fn sign_in(screen: &Screen, channels: &Channels) -> impl Fn() + 'static {
     let (screen, channels) = (screen.clone(), channels.clone());
     move || {
         let (here, asks, lists) = (open.clone(), screen.clone(), channels.clone());
-        let opened = SignInWindow::open(folder.clone(), move |cookies| {
+        let opened = SignInWindow::open(GOOGLE, folder.clone(), move |cookies| {
             // Later, since this window's own timer is running right now.
             let Some(sign_in) = here.take() else { return };
             let _ = slint::spawn_local(async move { sign_in.close() });

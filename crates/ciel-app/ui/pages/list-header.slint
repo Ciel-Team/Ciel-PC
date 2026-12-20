@@ -2,7 +2,7 @@
 
 import { Colors, Fonts, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Lists, Menus, Pages, Toast } from "../state.slint";
+import { Account, Lists, Menus, Pages, Toast } from "../state.slint";
 import { SearchField } from "search.slint";
 import { Label, Paragraph, Pressable, SongTitle } from "../pieces/basics.slint";
 import { IconButton } from "../pieces/buttons.slint";
@@ -211,6 +211,19 @@ export component ListHeader inherits Rectangle {
                 copier.copy();
                 Toast.say("Link copied");
             }
+        }
+
+        if Lists.info.spotify: RoundButton {
+            label: "Open on Spotify";
+            icon: Icons.expand;
+            clicked => { Platform.open-url(Lists.info.share); }
+        }
+
+        if Lists.info.spotify && Account.signed-in: RoundButton {
+            label: Lists.finding ? "Import to YouTube Music (finding songs…)" : "Import to YouTube Music";
+            icon: Icons.playlist-add;
+            enabled: !Lists.finding;
+            clicked => { Pages.dialog = "import"; }
         }
 
         if !root.stacked: Rectangle { horizontal-stretch: 1; }

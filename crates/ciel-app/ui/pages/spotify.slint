@@ -1,0 +1,56 @@
+// The Spotify account's playlists.
+
+import { Colors, Sizes } from "../tokens.slint";
+import { Browse } from "../state.slint";
+import { Spotify } from "../spotify.slint";
+import { Label } from "../pieces/basics.slint";
+import { Button } from "../pieces/buttons.slint";
+import { Dialog, PageMessage } from "../pieces/messages.slint";
+import { ShelfSkeleton } from "../pieces/shelf.slint";
+import { CardGrid } from "browse.slint";
+import { PageBody, PageTitle } from "page.slint";
+import { Page } from "tokens.slint";
+
+export component SpotifyPage inherits PageBody {
+    PageTitle { title: "Spotify"; back: true; }
+
+    if !Spotify.signed-in: PageMessage {
+        title: "Sign in to Spotify";
+        text: "Ciel shows the playlists of the Spotify account you sign in with. You sign in on Spotify’s own page.";
+        button: "Sign In";
+        pressed => { Spotify.sign-in(); }
+    }
+
+    if Spotify.signed-in: HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-right: Sizes.margin;
+        spacing: Page.library-gap;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Label { text: "Signed in as " + Spotify.name; color: Colors.secondary; }
+        }
+
+        Button { label: "Disconnect"; clicked => { Spotify.sign-out(); } }
+    }
+
+    if Spotify.signed-in && Browse.loading: ShelfSkeleton { layout: "square"; }
+
+    if Spotify.signed-in && !Browse.loading && Spotify.problem != "": PageMessage {
+        title: "Couldn’t load this page";
+        text: Spotify.problem;
+        button: "Try Again";
+        pressed => { Spotify.retry(); }
+    }
+
+    if Spotify.signed-in && Browse.grid.length > 0: CardGrid {
+        scrolled: root.scrolled - self.y;
+        room: root.height;
+    }
+}
+
+export component ImportDialog inherits Dialog {
+    title: "Import to YouTube Music?";
+    text: "This makes a private playlist in your YouTube Music account with the songs that were found.";
+    yes: "Make Playlist";
+}

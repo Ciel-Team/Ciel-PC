@@ -28,6 +28,22 @@ impl YouTube {
         self.edit(playlist_id, video_ids.iter().map(add).collect())
     }
 
+    /// A new private playlist. Gives its id, without the VL.
+    pub fn create_playlist(&self, title: &str, about: &str, ids: &[String]) -> Result<String> {
+        self.must_be_signed_in()?;
+        let body = json!({
+            "title": title,
+            "description": about,
+            "privacyStatus": "PRIVATE",
+            "videoIds": ids,
+        });
+        let reply = self.call("playlist/create", body)?;
+        match reply["playlistId"].as_str() {
+            Some(id) => Ok(id.to_owned()),
+            None => bail!("YouTube Music didn’t make the playlist"),
+        }
+    }
+
     pub fn remove_from_playlist(&self, video_id: &str, row: &Removal) -> Result<()> {
         let remove = json!({
             "action": "ACTION_REMOVE_VIDEO",

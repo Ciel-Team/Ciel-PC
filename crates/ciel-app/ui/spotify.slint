@@ -1,0 +1,9 @@
+// The Spotify account.
+export global Spotify {
+    in property <bool> signed-in;
+    in property <string> name;
+    in property <string> problem;
+    callback sign-in;
+    callback sign-out;
+    callback retry;
+}

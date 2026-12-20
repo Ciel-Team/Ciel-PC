@@ -19,9 +19,10 @@ pub fn is_file(id: &str) -> bool {
     id.starts_with(FILE)
 }
 
-/// Whether YouTube knows the song, so neither a file nor an add-on’s.
+/// Whether YouTube knows the song, so not a file, an add-on’s or Spotify’s.
 pub fn is_youtube(id: &str) -> bool {
-    !is_file(id) && !id.starts_with(ciel_core::addons::MARK)
+    let others = [FILE, ciel_core::addons::MARK, ciel_core::spotify::MARK];
+    !others.iter().any(|mark| id.starts_with(mark))
 }
 
 /// Where a song's file is, if it is on this computer.

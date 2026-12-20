@@ -22,6 +22,7 @@ mod saved;
 mod search;
 mod song;
 mod sound;
+mod spotify;
 mod stations;
 mod tint;
 mod version;
@@ -84,6 +85,7 @@ pub fn join(
     discord::join(app, &screen);
     saved::join(app, &screen, downloads);
     sound::join(app, &screen);
+    spotify::join(app, &screen);
     mood_art::join(app);
     #[cfg(windows)]
     video::join(&screen);

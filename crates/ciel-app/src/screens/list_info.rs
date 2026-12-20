@@ -4,10 +4,14 @@ use ciel_core::{
     links::{Preview, share},
     model::ListPage,
     player::SourceKind,
+    spotify::web_address,
 };
 
 use super::list;
 use crate::{ListInfo, Named as NamedRow};
+
+const FROM_SPOTIFY: &str =
+    "From Spotify. Songs are matched to YouTube Music by title, artist and length.";
 
 pub(super) fn info(page: &ListPage, kind: SourceKind) -> ListInfo {
     let artists = page.artists.iter().map(|artist| NamedRow {
@@ -32,18 +36,29 @@ pub(super) fn info(page: &ListPage, kind: SourceKind) -> ListInfo {
         .map(String::as_str)
         .filter(|s| !s.is_empty())
         .collect();
+    let spotify = web_address(&page.id);
+    let from = spotify.is_some().then_some(FROM_SPOTIFY);
     ListInfo {
         album,
+        spotify: spotify.is_some(),
         title: page.title.as_str().into(),
         artists: list(artists),
         line: line.join(" · ").into(),
         description: page.description.as_deref().unwrap_or_default().into(),
         art: page.thumbnail.as_deref().unwrap_or_default().into(),
         explicit: page.explicit,
-        footer: list(footer.into_iter().filter(|l| !l.is_empty()).map(Into::into)),
+        footer: list(
+            footer
+                .into_iter()
+                .chain(from)
+                .filter(|l| !l.is_empty())
+                .map(Into::into),
+        ),
         can_save: page.library.is_some(),
         saved: page.library.as_ref().is_some_and(|saved| saved.saved),
-        share: link(page, if album { "album" } else { "playlist" }).into(),
+        share: spotify
+            .unwrap_or_else(|| link(page, if album { "album" } else { "playlist" }))
+            .into(),
     }
 }
 

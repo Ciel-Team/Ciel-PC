@@ -1,5 +1,5 @@
-//! A window with Google's own sign-in page. Ciel never sees what is typed there, only
-//! the cookies YouTube Music leaves once it worked.
+//! A window with a service's own sign-in page. Ciel never sees what is typed there. Of
+//! Google's, it gets the cookies YouTube Music leaves once it worked.
 
 use std::{
     cell::RefCell,
@@ -24,6 +24,21 @@ use crate::SignIn;
 const START: &str = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F";
 const LOOK: Duration = Duration::from_millis(500);
 
+/// Whose page it is, and how to tell that it worked.
+pub struct Service<T> {
+    pub start: &'static str,
+    /// Whether the page forgets everything when it closes.
+    pub private: bool,
+    /// `None` while the person is still signing in.
+    pub finished: fn(&WebView) -> Option<T>,
+}
+
+pub const GOOGLE: Service<Cookies> = Service {
+    start: START,
+    private: true,
+    finished,
+};
+
 /// Open for as long as this is kept.
 pub struct SignInWindow {
     window: SignIn,
@@ -31,7 +46,11 @@ pub struct SignInWindow {
 }
 
 impl SignInWindow {
-    pub fn open(folder: PathBuf, done: impl Fn(Cookies) + 'static) -> Result<Self> {
+    pub fn open<T: 'static>(
+        service: Service<T>,
+        folder: PathBuf,
+        done: impl Fn(T) + 'static,
+    ) -> Result<Self> {
         let window = SignIn::new()?;
         window.show()?;
         let page: Rc<RefCell<Option<WebView>>> = Rc::default();
@@ -50,12 +69,12 @@ impl SignInWindow {
                 let size = handle.window().size();
                 let size = size.to_logical(handle.window().scale_factor());
                 let page = WebViewBuilder::new_with_web_context(&mut context)
-                    .with_incognito(true)
+                    .with_incognito(service.private)
                     .with_bounds(Rect {
                         position: LogicalPosition::new(0, 0).into(),
                         size: LogicalSize::new(size.width, size.height).into(),
                     })
-                    .with_url(START)
+                    .with_url(service.start)
                     // Pop-ups stay in this window, as they do in 2.x.
                     .with_new_window_req_handler(move |url, _| {
                         *popups.borrow_mut() = Some(url);
@@ -77,8 +96,8 @@ impl SignInWindow {
             let Some(page) = &*page else { return };
             if let Some(url) = popup.take() {
                 let _ = page.load_url(&url);
-            } else if let Some(cookies) = finished(page) {
-                done(cookies);
+            } else if let Some(found) = (service.finished)(page) {
+                done(found);
             }
         });
         Ok(Self {
@@ -100,7 +119,6 @@ pub fn empty_folder(profile: &Path) -> PathBuf {
     folder
 }
 
-/// `None` while the person is still signing in.
 fn finished(page: &WebView) -> Option<Cookies> {
     if !page.url().ok()?.starts_with(&format!("{MUSIC}/")) {
         return None;
