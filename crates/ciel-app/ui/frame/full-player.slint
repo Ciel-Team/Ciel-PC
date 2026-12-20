@@ -12,6 +12,7 @@ import { UpNext } from "side-panel.slint";
 import { SongMotion } from "../motion.slint";
 import { LyricsView } from "../lyrics/view.slint";
 import { Lines } from "../lyrics/tokens.slint";
+import { Preferences } from "../pages/preferences.slint";
 import { Frame } from "tokens.slint";
 
 // Where the player bar and the cover in it are.
@@ -225,7 +226,7 @@ export component FullPlayer inherits Rectangle {
                         x: 0px;
                         y: root.theatre ? 0px : column.slot + root.words-gap;
                         width: parent.width - 2 * Frame.full-button - 2 * Frame.full-line-gap;
-                        height: Fonts.player-title.line + Fonts.player-line.line;
+                        height: Fonts.player-title.line + Fonts.player-line.line + (Preferences.show-nerd-stats && Music.now.item.id != "" ? Fonts.callout.line : 0px);
 
                         SongTitle {
                             text: Music.now.item.title;
@@ -237,6 +238,13 @@ export component FullPlayer inherits Rectangle {
                             text: Music.now.problem != "" ? Music.now.problem : Music.now.item.detail + (Music.now.item.album != "" ? " • " + Music.now.item.album : "");
                             style: Fonts.player-line;
                             color: Music.now.problem != "" ? Colors.key : Colors.secondary;
+                        }
+
+                        if Preferences.show-nerd-stats && Music.now.item.id != "": Label {
+                            text: Music.now.stream;
+                            style: Fonts.callout;
+                            color: Colors.secondary;
+                            overflow: elide;
                         }
                     }
 

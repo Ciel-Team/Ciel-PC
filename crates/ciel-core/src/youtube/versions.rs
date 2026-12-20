@@ -44,6 +44,12 @@ impl YouTube {
         Ok(read(id, &self.call("next", json!({ "videoId": id }))?).0)
     }
 
+    /// The song a music video is of, for Prefer Music Only; None for a song.
+    pub fn song_of_video(&self, id: &str) -> Result<Option<String>> {
+        let (is_video, pair) = read(id, &self.call("next", json!({ "videoId": id }))?);
+        Ok(pair.filter(|_| is_video).map(|song| song.track.video_id))
+    }
+
     /// The song of a video or the video of a song: YouTube's own pair, else the best found.
     pub fn other_version(&self, track: &Track) -> Result<Option<Version>> {
         let reply = self.call("next", json!({ "videoId": track.video_id }))?;

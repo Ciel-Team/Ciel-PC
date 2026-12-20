@@ -11,6 +11,7 @@ import { SoftwareUpdate } from "../update.slint";
 import { PageBody, PageTitle } from "page.slint";
 import { Group, Line, SettingRow } from "appearance.slint";
 import { Page } from "tokens.slint";
+import { PlaybackExtras } from "preferences.slint";
 
 export component LinkRow inherits Pressable {
     in property <image> icon;
@@ -76,6 +77,38 @@ export component SettingsPage inherits SettingsBody {
         }
     }
 
+    Heading { text: "Accounts"; }
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            LinkRow {
+                icon: Icons.person;
+                title: "Account & Integrations";
+                detail: "YouTube history, Premium audio and ListenBrainz";
+                opened => { Pages.open("/settings/account"); }
+            }
+
+            Line { }
+
+            LinkRow {
+                icon: Icons.people;
+                title: "Listen Together";
+                detail: "Play the same songs with friends";
+                opened => { Pages.open("/listen-together"); }
+            }
+
+            Line { }
+
+            LinkRow {
+                icon: Icons.mini;
+                title: "Ciel Connect";
+                detail: "Your phone as a remote, and music handed over";
+                opened => { Pages.open("/settings/connect"); }
+            }
+        }
+    }
+
     Heading { text: "General"; }
 
     Group {
@@ -100,19 +133,19 @@ export component SettingsPage inherits SettingsBody {
             Line { }
 
             LinkRow {
-                icon: Icons.people;
-                title: "Listen Together";
-                detail: "Play the same songs with friends";
-                opened => { Pages.open("/listen-together"); }
+                icon: Icons.waveform;
+                title: "Sound and Downloads";
+                detail: "Exclusive output, downloads, Audio Lab";
+                opened => { Pages.open("/settings/sound"); }
             }
 
             Line { }
 
             LinkRow {
-                icon: Icons.mini;
-                title: "Ciel Connect";
-                detail: "Your phone as a remote, and music handed over";
-                opened => { Pages.open("/settings/connect"); }
+                icon: Icons.video;
+                title: "Content Preference";
+                detail: "AI music and music-only playback";
+                opened => { Pages.open("/settings/content"); }
             }
 
             Line { }
@@ -122,15 +155,6 @@ export component SettingsPage inherits SettingsBody {
                 title: "AI Models";
                 detail: "Download and remove the models Ciel runs here";
                 opened => { Pages.open("/settings/ai-models"); }
-            }
-
-            Line { }
-
-            LinkRow {
-                icon: Icons.waveform;
-                title: "Sound and Downloads";
-                detail: "Exclusive output, downloads, Audio Lab";
-                opened => { Pages.open("/settings/sound"); }
             }
 
             Line { }
@@ -247,6 +271,8 @@ export component PlaybackSettings inherits SettingsBody {
             }
         }
     }
+
+    PlaybackExtras { }
 }
 
 export component DesktopSettings inherits SettingsBody {
@@ -299,3 +325,4 @@ export component DesktopSettings inherits SettingsBody {
         }
     }
 }
+

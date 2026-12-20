@@ -99,6 +99,11 @@ fn show_now(app: &App, online: &Online, before: &Now, now: &Now) {
         mix_from: now.mix_window.map_or(0.0, |w| w.0 as f32),
         mix_to: now.mix_window.map_or(0.0, |w| w.1 as f32),
         problem: now.problem.clone().unwrap_or_default().into(),
+        stream: match (now.stream.as_str(), &now.mix_style) {
+            ("", _) => "Measuring the stream…".into(),
+            (stream, Some(style)) if now.automix => format!("{stream} · Automix: {style}").into(),
+            (stream, _) => stream.into(),
+        },
     });
     let id = |now: &Now| now.track.as_ref().map(|track| track.video_id.clone());
     if id(before) != id(now) {
@@ -348,6 +353,7 @@ fn like(music: &Music<'_>, screen: &Screen) {
         let (id, liked) = (music.get_now().item.id, !music.get_liked());
         // Shown at once, and taken back if YouTube says no.
         music.set_liked(liked);
+        super::connect::tell_liked(&screen.connect, &id, liked);
         let rated = id.clone();
         screen.ask(
             move |youtube| youtube.set_like(&rated, liked.then_some(true)),

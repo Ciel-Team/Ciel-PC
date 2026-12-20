@@ -217,8 +217,10 @@ impl Engine {
             mut song,
             mut voice,
             seconds,
+            about,
         } = loaded?.ok()?;
         let (id, next_id) = self.automix.pair.clone()?;
+        self.hear(next_id.clone(), about);
         let still = self.queue.current().is_some_and(|e| e.track.video_id == id)
             && self.queue.upcoming().is_some_and(|t| t.video_id == next_id);
         let front = self.front.as_ref().filter(|_| still)?;

@@ -21,7 +21,10 @@ import { ListPageView } from "pages/list.slint";
 import { Appearance } from "pages/appearance.slint";
 import { SoundSettings } from "pages/sound.slint";
 import { DesktopSettings, PlaybackSettings, SettingsPage } from "pages/settings.slint";
+import { AccountSettings, ContentSettings } from "pages/account.slint";
+import { Preferences } from "pages/preferences.slint";
 import { Replay, ReplayPage, ReplayStory } from "pages/replay.slint";
+import { ReplayCard, ReplayCards } from "pages/replay-cards.slint";
 import { Party, ListenTogetherPage } from "pages/listen-together.slint";
 import { Connect, ConnectSettings } from "pages/connect.slint";
 import { AiModels, AiModelsSettings, ModelRow } from "pages/ai-models.slint";
@@ -53,11 +56,11 @@ import { TaskbarPlayer } from "outside/taskbar.slint";
 import { MiniPlayer } from "outside/mini.slint";
 
 export { MiniPlayer, Outside, TaskbarPlayer, TrayMenu }
-export { AiModels, ArtistChoice, ModelRow, Starter, Studio, StudioRow }
+export { AiModels, ArtistChoice, ModelRow, Preferences, ReplayCard, ReplayCards, Starter, Studio, StudioRow }
 export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Connect, Lyric, Menus, Mix, Moving, Music, Pages, Party, Pictures, Replay, Saved, SignIn, SoftwareUpdate, Song, Sound, Spotify, Toast }
 
 export component App inherits Window {
-    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || Pages.page == "/settings/sound" || Pages.page == "/settings" || Pages.page == "/settings/playback" || Pages.page == "/settings/desktop" || Pages.page == "/replay" || Pages.page == "/listen-together" || Pages.page == "/settings/connect" || Pages.page == "/settings/ai-models" || Pages.page == "/studio" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library" || Pages.page == "/spotify" || Pages.page == "/radio" || Pages.page.starts-with("/watch");
+    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || Pages.page == "/settings/sound" || Pages.page == "/settings" || Pages.page == "/settings/playback" || Pages.page == "/settings/desktop" || Pages.page == "/replay" || Pages.page == "/listen-together" || Pages.page == "/settings/connect" || Pages.page == "/settings/ai-models" || Pages.page == "/studio" || Pages.page == "/settings/account" || Pages.page == "/settings/content" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library" || Pages.page == "/spotify" || Pages.page == "/radio" || Pages.page.starts-with("/watch");
     property <bool> artist: Pages.page.starts-with("/artist/");
     property <bool> browse: Pages.page == "/explore" || Pages.page.starts-with("/browse/") || Pages.page.starts-with("/library/");
     property <bool> list: Pages.page.starts-with("/album/") || Pages.page.starts-with("/playlist/") || Pages.page.starts-with("/spotify/playlist/");
@@ -206,6 +209,8 @@ export component App inherits Window {
                 if Pages.page == "/settings/connect": ConnectSettings { }
                 if Pages.page == "/settings/ai-models": AiModelsSettings { }
                 if Pages.page == "/studio": StudioPage { }
+                if Pages.page == "/settings/account": AccountSettings { }
+                if Pages.page == "/settings/content": ContentSettings { }
 
                 if root.list: ListPageView { }
 

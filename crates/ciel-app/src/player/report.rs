@@ -75,6 +75,9 @@ fn send(online: &Online, reports: &Receiver<Report>, orders: &Sender<Order>) {
                 let _ = orders.send(Order::PlayOpened(id, play));
             }
             (Report::Send(_), None) => {}
+            // Share Listening Activity to YouTube is off.
+            (Report::Send(_), Some(_))
+                if !ciel_core::choices::on(&ciel_core::choices::SHARE_HISTORY) => {}
             (Report::Send(url), Some(youtube)) => {
                 let _ = youtube.send_report(&url).inspect_err(note);
             }

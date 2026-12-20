@@ -3,6 +3,7 @@
 pub mod addons;
 pub mod apple;
 pub mod canvas;
+pub mod choices;
 pub mod connect;
 pub mod downloads;
 pub mod identity;
@@ -18,6 +19,7 @@ pub mod pictures;
 pub mod player;
 pub mod presence;
 pub mod replay;
+pub mod scrobble;
 pub mod spotify;
 pub mod store;
 pub mod studio;

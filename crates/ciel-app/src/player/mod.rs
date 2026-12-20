@@ -122,6 +122,8 @@ pub struct Now {
     pub radio: bool,
     /// Why the song won't play.
     pub problem: Option<String>,
+    /// Stats for Nerds: what is heard, such as "opus · 48 kHz · 160 kbps".
+    pub stream: String,
 }
 
 /// Where the song is, finer than [`Now`] tells it, for a music video to follow.

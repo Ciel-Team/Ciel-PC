@@ -23,8 +23,10 @@ mod outside;
 mod pages;
 mod party;
 mod picks;
+mod preferences;
 mod radio;
 mod replay;
+mod replay_cards;
 mod saved;
 mod search;
 mod song;
@@ -125,6 +127,7 @@ pub fn join(
     starter::join(app, &screen);
     ai_models::join(app, &screen);
     studio::join(app, &screen);
+    preferences::join(app, &screen);
     #[cfg(windows)]
     {
         video::join(&screen);

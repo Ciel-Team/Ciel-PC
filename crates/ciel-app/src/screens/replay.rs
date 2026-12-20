@@ -19,7 +19,7 @@ use ciel_core::{
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::{Screen, song, tell};
-use crate::{App, Item, Replay as View, ReplayRank, Toast, player::Now};
+use crate::{App, Item, Pages, Replay as View, ReplayCards, ReplayRank, Toast, player::Now};
 
 const PAGE: &str = "/replay";
 const SHOWN: usize = 20;
@@ -28,11 +28,15 @@ const SHOWN: usize = 20;
 #[derive(Clone)]
 pub struct Replay(Arc<Mutex<Kept>>);
 
-struct Kept {
+type Counted = Box<dyn Fn(&Session) + Send>;
+
+pub(super) struct Kept {
     file: PathBuf,
     recorder: Recorder,
-    sessions: Vec<Session>,
+    pub(super) sessions: Vec<Session>,
     summary: Summary,
+    /// Told each play that counts, for ListenBrainz.
+    counted: Option<Counted>,
 }
 
 impl Replay {
@@ -44,11 +48,17 @@ impl Replay {
             recorder: Recorder::default(),
             sessions,
             summary: Summary::default(),
+            counted: None,
         };
         Self(Arc::new(Mutex::new(kept)))
     }
 
-    fn kept(&self) -> std::sync::MutexGuard<'_, Kept> {
+    /// Calls `told` with each play that counts, from the player's thread.
+    pub fn on_counted(&self, told: impl Fn(&Session) + Send + 'static) {
+        self.kept().counted = Some(Box::new(told));
+    }
+
+    pub(super) fn kept(&self) -> std::sync::MutexGuard<'_, Kept> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -79,6 +89,9 @@ impl Kept {
     fn keep(&mut self, session: Session) {
         if let Err(problem) = replay::add(&self.file, &session) {
             eprintln!("replay: {problem:#}");
+        }
+        if let Some(told) = self.counted.as_ref().filter(|_| session.counted) {
+            told(&session);
         }
         self.sessions.push(session);
     }
@@ -288,6 +301,14 @@ pub fn join(app: &App, screen: &Screen) {
         show(&on, &app);
     });
 
+    let on = screen.clone();
+    app.global::<ReplayCards>().on_open(move |story| {
+        let app = on.window.unwrap();
+        app.global::<View>().set_period("all".into());
+        app.global::<Pages>().invoke_open(PAGE.into());
+        app.global::<View>().set_story(story);
+    });
+
     let window = app.as_weak();
     view.on_share(move |x, y, width, height| {
         let app = window.unwrap();
@@ -303,6 +324,9 @@ pub fn join(app: &App, screen: &Screen) {
 
 /// Draws the page each time it opens, with what was heard since.
 pub(super) fn arrive(screen: &Screen, page: &str) {
+    if page == "/library" {
+        super::replay_cards::cards(screen, &screen.window.unwrap());
+    }
     if page == PAGE {
         show(screen, &screen.window.unwrap());
     } else {

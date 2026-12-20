@@ -8,13 +8,13 @@ mod session;
 
 use std::sync::{Arc, OnceLock};
 
-use ciel_core::connect::protocol::{Control, Message};
+use ciel_core::connect::protocol::{ConnectAddon, Control, Message, is_portable};
 use slint::{ComponentHandle, ModelRc, VecModel, Weak};
 
 use self::devices::Devices;
 pub use self::session::Session;
 use super::Screen;
-use crate::{App, Connect as Page, ConnectDevice, Toast, online::Online, player::Player};
+use crate::{App, Connect as Page, ConnectDevice, Music, Toast, online::Online, player::Player};
 
 fn show(window: &Weak<App>, session: &Session) {
     let devices = session.devices.list();
@@ -87,7 +87,37 @@ pub fn start(app: &App, online: &Online, player: &Arc<Player>) -> Session {
     });
     let _ = shown.set(session.clone());
     let heard = session.clone();
+    let (online, liking) = (online.clone(), window.clone());
     devices.run(move |from, message| {
+        match &message {
+            // The phone's star: the same song here follows it.
+            Message::Favorite { id, liked } => {
+                let (id, liked) = (id.clone(), *liked);
+                let _ = liking.upgrade_in_event_loop(move |app| {
+                    let music = app.global::<Music>();
+                    if music.get_now().item.id == id.as_str() {
+                        music.set_liked(liked);
+                    }
+                });
+            }
+            Message::AddonsRequest => {
+                let addons = online.addons().into_iter().map(|addon| ConnectAddon {
+                    url: addon.base_url,
+                    name: addon.label,
+                    kind: "addon".into(),
+                    relay_enabled: false,
+                });
+                let addons = addons.collect();
+                heard.devices.send(
+                    from,
+                    Message::Addons {
+                        addons,
+                        relay_version: None,
+                    },
+                );
+            }
+            _ => {}
+        }
         let refresh = matches!(message, Message::State(_) | Message::Queue { .. })
             && heard.remote().as_deref() == Some(from);
         heard.heard(from, message);
@@ -142,4 +172,20 @@ fn app_playing(session: &Session) -> bool {
         .find(|d| Some(&d.id) == remote.as_ref())
         .and_then(|d| d.state)
         .is_some_and(|s| s.playing)
+}
+
+/// A star tapped here repaints the phone's at once.
+pub fn tell_liked(session: &Session, id: &str, liked: bool) {
+    if !is_portable(id) {
+        return;
+    }
+    for peer in session.devices.connected() {
+        session.devices.send(
+            &peer,
+            Message::Favorite {
+                id: id.to_owned(),
+                liked,
+            },
+        );
+    }
 }

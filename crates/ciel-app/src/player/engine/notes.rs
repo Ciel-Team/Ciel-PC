@@ -59,6 +59,11 @@ impl Engine {
             karaoke_status: self.karaoke.status,
             radio: self.queue.is_radio(),
             problem: self.problem.clone(),
+            stream: self
+                .queue
+                .current()
+                .and_then(|entry| self.heard.get(&entry.track.video_id).cloned())
+                .unwrap_or_default(),
         };
         if now != self.shown {
             (self.show)(Shown::Now(Box::new(now.clone())));

@@ -165,6 +165,22 @@ impl Online {
         store.extension.save()
     }
 
+    /// A secret of the listener's, such as a ListenBrainz token, kept sealed in the settings.
+    pub fn secret(&self, key: &str) -> Option<String> {
+        let sealed = self.store().settings.get(key)?.as_str()?.to_owned();
+        self.seal.unseal(&sealed)
+    }
+
+    /// Keeps a secret sealed; an empty one is forgotten.
+    pub fn keep_secret(&self, key: &str, secret: &str) -> Result<()> {
+        let value = match secret.is_empty() {
+            true => serde_json::Value::Null,
+            false => serde_json::Value::String(self.seal.seal(secret)?),
+        };
+        self.store().settings.set(key, value);
+        Ok(())
+    }
+
     /// The add-ons in the person's order. The ones 2.x put there by itself are left out.
     pub fn addons(&self) -> Vec<Addon> {
         let saved = self.store().addons.get(ADDONS).cloned().unwrap_or_default();

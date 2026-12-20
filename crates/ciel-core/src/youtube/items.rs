@@ -21,11 +21,25 @@ pub fn item(node: &Value) -> Option<Item> {
 }
 
 pub fn items(nodes: &Value) -> Vec<Item> {
-    list(nodes).iter().filter_map(item).collect()
+    let shown = |item: &Item| {
+        let album = item.album.as_ref().map_or("", |a| a.name.as_str());
+        !crate::choices::ai_hidden(&item.title, &item.subtitle, album)
+    };
+    list(nodes).iter().filter_map(item).filter(shown).collect()
 }
 
 pub fn tracks(nodes: &Value) -> Vec<Track> {
-    list(nodes).iter().filter_map(track).collect()
+    list(nodes)
+        .iter()
+        .filter_map(track)
+        .filter(|t| !ai_hidden(t))
+        .collect()
+}
+
+/// Content Preference › Hide AI music.
+pub fn ai_hidden(track: &Track) -> bool {
+    let album = track.album.as_ref().map_or("", |a| a.name.as_str());
+    crate::choices::ai_hidden(&track.title, &track.artist_line(), album)
 }
 
 fn track(node: &Value) -> Option<Track> {

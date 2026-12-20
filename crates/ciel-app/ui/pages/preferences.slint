@@ -1,0 +1,55 @@
+// Account & Integrations and Content Preference, named as in Ciel Desktop, and the
+// switches they share with Playback.
+
+import { Icons } from "../icons.slint";
+import { Sizes } from "../tokens.slint";
+import { Switch } from "../pieces/controls.slint";
+import { Group, Line, SettingRow } from "appearance.slint";
+
+export global Preferences {
+    in property <bool> hide-ai-music;
+    in property <bool> prefer-music-only;
+    in property <bool> share-history: true;
+    in property <bool> premium-audio;
+    in property <bool> show-nerd-stats;
+    in property <bool> sync-song: true;
+    // ListenBrainz: who scrobbles, or why the token didn't work.
+    in property <string> listenbrainz-user;
+    in property <string> listenbrainz-problem;
+    callback listenbrainz-token(string);
+    callback listenbrainz-forget();
+    // The setting's name in Ciel Desktop, and its new value.
+    callback set(string, bool);
+}
+
+export component Toggle inherits SettingRow {
+    in property <string> key;
+    in property <bool> checked;
+    Switch {
+        label: root.title;
+        checked: root.checked;
+        clicked => { Preferences.set(root.key, !root.checked); }
+    }
+}
+
+// Playback's two switches from Ciel Desktop.
+export component PlaybackExtras inherits Group {
+    VerticalLayout {
+        padding: Sizes.hairline;
+        Toggle {
+            icon: Icons.gauge;
+            title: "Show Stats for Nerds";
+            detail: "Codec, bitrate and sample rate under the artist in the full-screen player, and what Automix is doing.";
+            key: "showNerdStats";
+            checked: Preferences.show-nerd-stats;
+        }
+        Line { }
+        Toggle {
+            icon: Icons.mini;
+            title: "Sync Song";
+            detail: "Sync your song across Desktop and Mobile Application logged in with same Account";
+            key: "syncSong";
+            checked: Preferences.sync-song;
+        }
+    }
+}

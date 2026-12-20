@@ -198,8 +198,31 @@ pub enum Message {
     Device {
         name: String,
     },
+    /// A song liked or unliked on one device, so the other's star follows at once.
+    Favorite {
+        id: String,
+        liked: bool,
+    },
+    /// Asks for the other side's addons; answered with [`Message::Addons`].
+    AddonsRequest,
+    Addons {
+        addons: Vec<ConnectAddon>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        relay_version: Option<u32>,
+    },
     #[serde(other)]
     Other,
+}
+
+/// An addon as Connect sends it; its address can carry a token, so it only travels sealed.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ConnectAddon {
+    pub url: String,
+    pub name: String,
+    /// addon, or module: one only the phone can run.
+    pub kind: String,
+    pub relay_enabled: bool,
 }
 
 /// The stretch of a queue sent to the phone: up to 20 before the song and 150 after,
@@ -241,6 +264,11 @@ mod tests {
             sent,
             serde_json::json!({ "t": "control", "action": "seek", "positionMs": 5 })
         );
+        let liked: Message =
+            serde_json::from_str(r#"{"t":"favorite","id":"dQw4w9WgXcQ","liked":true}"#).unwrap();
+        assert!(matches!(liked, Message::Favorite { liked: true, .. }));
+        let asked = serde_json::to_value(Message::AddonsRequest).unwrap();
+        assert_eq!(asked, serde_json::json!({ "t": "addonsRequest" }));
         let unknown: Message = serde_json::from_str(r#"{"t":"lyricsRequest","id":"x"}"#).unwrap();
         assert_eq!(unknown, Message::Other);
     }

@@ -1,0 +1,172 @@
+// Replay cards, as Ciel Desktop and the phone draw them: one per highlight, on a gradient
+// that slowly turns under three moving lights.
+
+import { Fonts, Look } from "../tokens.slint";
+import { Account } from "../state.slint";
+import { Pressable } from "../pieces/basics.slint";
+import { Page } from "tokens.slint";
+
+export struct ReplayCard {
+    label: string,
+    value: string,
+    detail: string,
+    // The story page it opens.
+    story: int,
+}
+
+export global ReplayCards {
+    in property <[ReplayCard]> cards;
+    // "04/25": the month of the first song heard.
+    in property <string> since;
+    callback open(int);
+}
+
+component Light inherits Rectangle {
+    in property <color> tint;
+    in property <float> turn;
+    in property <int> index;
+    property <length> reach: Page.replay-card-width * 0.62;
+    property <angle> phase: root.turn * 360deg * (root.index + 1) + root.index * 2.1rad;
+
+    width: root.reach * 2;
+    height: root.reach * 2;
+    x: Page.replay-card-width * (0.5 + 0.38 * cos(root.phase)) - root.reach;
+    y: Page.replay-card-height * (0.5 + 0.38 * sin(root.phase * 0.8 + root.index * 1rad)) - root.reach;
+    border-radius: root.reach;
+    background: @radial-gradient(circle, root.tint 0%, root.tint.with-alpha(0) 100%);
+}
+
+component Small inherits Text {
+    in property <length> spacing: Page.replay-card-label-spacing;
+    font-size: Page.replay-card-eyebrow;
+    font-weight: 700;
+    letter-spacing: root.spacing;
+    overflow: elide;
+}
+
+component Card inherits Pressable {
+    in property <ReplayCard> card;
+    property <float> turn: Look.still ? 0 : mod(animation-tick(), Page.replay-card-flow-time) / Page.replay-card-flow-time;
+    property <length> diagonal: Page.replay-card-width + Page.replay-card-height;
+
+    width: Page.replay-card-width;
+    height: Page.replay-card-height;
+    label: root.card.label + ": " + root.card.value;
+
+    Rectangle {
+        border-radius: Page.replay-card-radius;
+        background: Page.replay-card-flow;
+        drop-shadow-blur: Page.replay-card-shadow;
+        drop-shadow-offset-y: Page.replay-card-drop;
+        drop-shadow-color: Page.replay-card-shadow-color;
+        clip: true;
+
+        Rectangle {
+            width: root.diagonal;
+            height: root.diagonal;
+            transform-rotation: root.turn * 360deg;
+            background: Page.replay-card-flow;
+        }
+        Light { tint: Page.replay-card-light-a; turn: root.turn; index: 0; }
+        Light { tint: Page.replay-card-light-b; turn: root.turn; index: 1; }
+        Light { tint: Page.replay-card-light-c; turn: root.turn; index: 2; }
+        Rectangle { background: Page.replay-card-shade; }
+
+        VerticalLayout {
+            padding-left: Page.replay-card-inset-x;
+            padding-right: Page.replay-card-inset-x;
+            padding-top: Page.replay-card-inset-y;
+            padding-bottom: Page.replay-card-inset-y;
+
+            HorizontalLayout {
+                Small {
+                    text: "HOW YOU LISTENED";
+                    color: Page.replay-card-75;
+                    spacing: Page.replay-card-eyebrow-spacing;
+                    horizontal-stretch: 1;
+                }
+                Image {
+                    width: Page.replay-card-logo-width;
+                    height: Page.replay-card-logo-height;
+                    source: @image-url("../../assets/brand/waves-white-transparent.svg");
+                }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+
+            Text {
+                text: root.card.value;
+                font-size: Page.replay-card-value;
+                font-weight: 800;
+                color: Page.replay-card-emboss;
+                wrap: word-wrap;
+                overflow: elide;
+                max-height: Page.replay-card-value * 2.3;
+            }
+            Small { text: root.card.label.to-uppercase(); color: Page.replay-card-65; }
+
+            Rectangle { vertical-stretch: 0.85; }
+
+            HorizontalLayout {
+                spacing: Page.replay-card-row;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: end;
+                    Text {
+                        text: (Account.name != "" ? Account.name : "Ciel Listener").to-uppercase();
+                        font-family: Fonts.mono;
+                        font-size: Page.replay-card-holder;
+                        font-weight: 600;
+                        letter-spacing: Page.replay-card-holder-spacing;
+                        color: Page.replay-card-emboss;
+                        overflow: elide;
+                    }
+                    if root.card.detail != "": Text {
+                        text: root.card.detail;
+                        font-size: Page.replay-card-eyebrow;
+                        color: Page.replay-card-60;
+                        overflow: elide;
+                    }
+                }
+                if ReplayCards.since != "": VerticalLayout {
+                    alignment: end;
+                    Text {
+                        text: "LISTENING SINCE";
+                        font-size: Page.replay-card-since;
+                        font-weight: 500;
+                        letter-spacing: Page.replay-card-since-spacing;
+                        color: Page.replay-card-55;
+                        horizontal-alignment: right;
+                    }
+                    Text {
+                        text: ReplayCards.since;
+                        font-family: Fonts.mono;
+                        font-size: Page.replay-card-date;
+                        font-weight: 600;
+                        letter-spacing: Page.replay-card-holder-spacing;
+                        color: Page.replay-card-emboss;
+                        horizontal-alignment: right;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The row of cards, dragged or scrolled sideways.
+export component ReplayCardRow inherits Flickable {
+    height: Page.replay-card-height + 2 * Page.replay-card-row;
+    content-width: ReplayCards.cards.length * (Page.replay-card-width + Page.replay-card-gap);
+    interactive: true;
+
+    HorizontalLayout {
+        padding-top: Page.replay-card-row;
+        padding-bottom: Page.replay-card-row;
+        spacing: Page.replay-card-gap;
+        alignment: start;
+        for card in ReplayCards.cards: Card {
+            card: card;
+            clicked => { ReplayCards.open(card.story); }
+        }
+    }
+}

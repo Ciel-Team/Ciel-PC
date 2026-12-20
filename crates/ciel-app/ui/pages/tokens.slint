@@ -234,4 +234,38 @@ export global Page {
     // Software Update.
     out property <length> update-bar: 4px;
     out property <length> update-notes: 220px;
+
+    // Replay cards, as the phone draws them: a moving gradient, three lights and a shade.
+    out property <length> replay-card-width: 300px;
+    out property <length> replay-card-height: 189px;
+    out property <length> replay-card-radius: 20px;
+    out property <length> replay-card-inset-x: 18px;
+    out property <length> replay-card-inset-y: 16px;
+    out property <length> replay-card-gap: 12px;
+    out property <length> replay-card-row: 12px;
+    out property <length> replay-card-logo-width: 34px;
+    out property <length> replay-card-logo-height: 22px;
+    out property <length> replay-card-eyebrow: 11px;
+    out property <length> replay-card-eyebrow-spacing: 1.4px;
+    out property <length> replay-card-value: 27px;
+    out property <length> replay-card-label-spacing: 1.8px;
+    out property <length> replay-card-holder: 13px;
+    out property <length> replay-card-holder-spacing: 1.6px;
+    out property <length> replay-card-since: 7px;
+    out property <length> replay-card-since-spacing: 0.8px;
+    out property <length> replay-card-date: 12px;
+    out property <length> replay-card-shadow: 16px;
+    out property <length> replay-card-drop: 8px;
+    out property <color> replay-card-shadow-color: #00000040;
+    out property <brush> replay-card-flow: @linear-gradient(270deg, #ff2e63 0%, #d62aae 33%, #7b3ff2 67%, #2d6bff 100%);
+    out property <brush> replay-card-shade: @linear-gradient(180deg, #0000002e 0%, #0000004d 55%, #0000008c 100%);
+    out property <brush> replay-card-emboss: @linear-gradient(180deg, #ffffff 0%, #f3f4f8 55%, #c9ccd6 100%);
+    out property <color> replay-card-light-a: #ff2e63d9;
+    out property <color> replay-card-light-b: #2d6bffbf;
+    out property <color> replay-card-light-c: #ff7a598c;
+    out property <color> replay-card-75: #ffffffbf;
+    out property <color> replay-card-65: #ffffffa6;
+    out property <color> replay-card-60: #ffffff99;
+    out property <color> replay-card-55: #ffffff8c;
+    out property <duration> replay-card-flow-time: 14s;
 }

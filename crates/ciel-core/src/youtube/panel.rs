@@ -15,7 +15,10 @@ pub fn radio(seed: &str, reply: &Value) -> Radio {
     let seed_is_video = cuts
         .find(|cut| cut["videoId"] == seed)
         .is_some_and(is_music_video);
-    let candidates = rows.iter().filter_map(|row| candidate(row, seed_is_video));
+    let candidates = rows
+        .iter()
+        .filter_map(|row| candidate(row, seed_is_video))
+        .filter(|c| !super::items::ai_hidden(&c.track));
     Radio {
         candidates: candidates.collect(),
         seed_is_video,

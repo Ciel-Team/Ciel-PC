@@ -17,6 +17,8 @@ pub struct Loaded {
     pub song: Song,
     pub voice: Voice,
     pub seconds: f64,
+    /// What is heard, for Stats for Nerds.
+    pub about: String,
 }
 
 pub struct Loader {
@@ -75,7 +77,14 @@ impl Loader {
 }
 
 fn open(youtube: &YouTube, id: &str, from: f64) -> Result<Loaded> {
-    let mut download = Download::start(youtube, id)?;
+    // Prefer Music Only: a music video plays its catalogue song, without the picture.
+    use ciel_core::choices::{IN_PARTY, PREFER_MUSIC_ONLY, on};
+    let song_of_video = match on(&PREFER_MUSIC_ONLY) && !on(&IN_PARTY) {
+        true => youtube.song_of_video(id).unwrap_or_default(),
+        false => None,
+    };
+    let mut download = Download::start(youtube, song_of_video.as_deref().unwrap_or(id))?;
+    let about = download.stream.about.clone();
     let (bytes, seconds) = (download.stream.bytes, download.stream.seconds);
     let file = RemoteFile::new(bytes, move |start, end| {
         download.read(start, end).map_err(io::Error::other)
@@ -85,6 +94,7 @@ fn open(youtube: &YouTube, id: &str, from: f64) -> Result<Loaded> {
         song,
         voice,
         seconds,
+        about,
     })
 }
 
@@ -103,6 +113,7 @@ fn open_addon(online: &Online, id: &str, from: f64) -> Result<Loaded> {
         song,
         voice,
         seconds: 0.0,
+        about: format!("{} addon", addon.label),
     })
 }
 
@@ -119,5 +130,6 @@ fn open_file(path: &Path, from: f64) -> Result<Loaded> {
         song,
         voice,
         seconds,
+        about: "Local Storage".into(),
     })
 }

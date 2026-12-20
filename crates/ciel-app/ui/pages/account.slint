@@ -1,0 +1,95 @@
+// Account & Integrations and Content Preference, grouped as Ciel Desktop groups them.
+
+import { Colors, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Account } from "../state.slint";
+import { Paragraph } from "../pieces/basics.slint";
+import { Button } from "../pieces/buttons.slint";
+import { Group, Line, SettingRow } from "appearance.slint";
+import { Heading, SettingsBody } from "settings.slint";
+import { SearchField } from "search.slint";
+import { Preferences, Toggle } from "preferences.slint";
+
+export component AccountSettings inherits SettingsBody {
+    title: "Account & Integrations";
+
+    Heading { text: "YouTube"; }
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            Toggle {
+                icon: Icons.history;
+                title: "Share Listening Activity to YouTube";
+                detail: "Songs you play here go to your YouTube Music history and shape its recommendations.";
+                key: "shareHistory";
+                checked: Preferences.share-history;
+            }
+            if Account.signed-in: Line { }
+            if Account.signed-in: Toggle {
+                icon: Icons.sparkles;
+                title: "YouTube Premium Audio";
+                detail: "I have Premium: stream the higher-quality ~256 kbps Opus instead of the standard 160 kbps. Applies from the next song.";
+                key: "premiumAudio";
+                checked: Preferences.premium-audio;
+            }
+        }
+    }
+
+    Heading { text: "Scrobbling"; }
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            SettingRow {
+                icon: Icons.history;
+                title: "ListenBrainz";
+                detail: Preferences.listenbrainz-user != ""
+                    ? "Scrobbling as " + Preferences.listenbrainz-user
+                    : "Send each song you play to your ListenBrainz profile.";
+                if Preferences.listenbrainz-user != "": Button {
+                    label: "Disconnect";
+                    clicked => { Preferences.listenbrainz-forget(); }
+                }
+            }
+        }
+    }
+
+    if Preferences.listenbrainz-user == "": SearchField {
+        outlined: true;
+        icon: Icons.history;
+        placeholder: "ListenBrainz user token, from listenbrainz.org/settings";
+        accepted(token) => { Preferences.listenbrainz-token(token); }
+    }
+
+    if Preferences.listenbrainz-problem != "": Paragraph {
+        text: Preferences.listenbrainz-problem;
+        color: Colors.red;
+    }
+}
+
+export component ContentSettings inherits SettingsBody {
+    title: "Content Preference";
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            Toggle {
+                icon: Icons.sparkles;
+                title: "Hide AI music";
+                detail: "Hide songs labeled Made with AI or named as AI.";
+                key: "hideAiMusic";
+                checked: Preferences.hide-ai-music;
+            }
+            Line { }
+            Toggle {
+                icon: Icons.note;
+                title: "Prefer Music Only";
+                detail: "Music videos play their catalogue song, without the picture. Off in Listen Together, where everyone hears the same cut.";
+                key: "preferMusicOnly";
+                checked: Preferences.prefer-music-only;
+            }
+        }
+    }
+}
+

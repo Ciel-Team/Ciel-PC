@@ -178,6 +178,8 @@ export struct TextStyle {
 export global Fonts {
     // What Windows users see today: Ciel names DM Sans but doesn't include it.
     out property <string> family: "Segoe UI";
+    // Figures set like a card number.
+    out property <string> mono: "Consolas";
 
     // Windows draws today's medium text as semibold; Slint would pick regular.
     out property <TextStyle> header: { size: 32px, line: 37px, weight: 700, tracking: -0.035 };

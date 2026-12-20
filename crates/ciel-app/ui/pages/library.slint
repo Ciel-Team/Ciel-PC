@@ -10,6 +10,7 @@ import { PageMessage } from "../pieces/messages.slint";
 import { PageBody, PageTitle } from "page.slint";
 import { CardGrid } from "browse.slint";
 import { Page } from "tokens.slint";
+import { ReplayCardRow, ReplayCards } from "replay-cards.slint";
 
 struct Section {
     title: string,
@@ -76,6 +77,18 @@ export component LibraryPage inherits PageBody {
     ];
 
     PageTitle { title: "Library"; }
+
+    if ReplayCards.cards.length > 0: VerticalLayout {
+        padding-left: Sizes.margin;
+        padding-top: Page.library-top;
+
+        Label {
+            text: "Your Replay";
+            style: Fonts.header;
+        }
+
+        ReplayCardRow { }
+    }
 
     HorizontalLayout {
         padding-left: Sizes.margin;

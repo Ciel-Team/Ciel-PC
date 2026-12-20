@@ -69,6 +69,8 @@ pub struct Engine {
     speaker_tried: Option<Instant>,
     /// The song being heard, and the one being waited for.
     front: Option<Front>,
+    /// Each loaded song's stream, for Stats for Nerds.
+    heard: std::collections::HashMap<String, String>,
     waiting_for: Option<u64>,
     next: Option<Next>,
     swap: Option<Swap>,
@@ -121,6 +123,7 @@ impl Engine {
             speaker: None,
             speaker_tried: None,
             front: None,
+            heard: std::collections::HashMap::new(),
             waiting_for: None,
             next: None,
             swap: None,
@@ -143,7 +146,9 @@ impl Engine {
         let saved = Resume::read(&self.online.store().playback);
         let account = self.online.account();
         self.loader.ask(
-            move |youtube| match youtube.is_signed_in() {
+            move |youtube| match youtube.is_signed_in()
+                && ciel_core::choices::on(&ciel_core::choices::SYNC_SONG)
+            {
                 true => Ok(youtube.library(Library::Recent)?.data.tracks),
                 false => Ok(Vec::new()),
             },
@@ -152,6 +157,14 @@ impl Engine {
                 Order::Resume(choose(latest, saved, &account))
             },
         );
+    }
+
+    /// Keeps what a song's stream is, for the few songs around now.
+    fn hear(&mut self, id: String, about: String) {
+        if self.heard.len() > 16 {
+            self.heard.clear();
+        }
+        self.heard.insert(id, about);
     }
 
     /// Does what the queue decided.
@@ -222,7 +235,11 @@ impl Engine {
             song,
             voice,
             seconds,
+            about,
         } = loaded;
+        if let Some(entry) = self.queue.current() {
+            self.hear(entry.track.video_id.clone(), about);
+        }
         if let Some(speaker) = &self.speaker {
             match fade > 0.0 {
                 true => speaker.fade_to(voice, fade),

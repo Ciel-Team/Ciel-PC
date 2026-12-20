@@ -114,6 +114,7 @@ impl Party {
 }
 
 fn show(window: &Weak<App>, state: State) {
+    ciel_core::choices::set(&ciel_core::choices::IN_PARTY, state.code.is_some());
     let _ = window.upgrade_in_event_loop(move |app| {
         let page = app.global::<Page>();
         let code = state.code.clone().unwrap_or_default();

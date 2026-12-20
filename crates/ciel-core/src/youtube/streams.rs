@@ -18,6 +18,8 @@ use super::{
 
 /// Best first: Opus at about 128 kbps, then AAC for the few songs without Opus.
 const WANTED: [u64; 2] = [251, 140];
+/// With YouTube Premium Audio: the ~256 kbps Opus a Premium account is given first.
+const PREMIUM: [u64; 3] = [774, 251, 140];
 /// The picture of a music video, H.264 so Windows decodes it itself: 720p, then 480p or 360p.
 const PICTURE: [u64; 3] = [136, 135, 134];
 /// YouTube slows down a single request much bigger than this.
@@ -33,6 +35,8 @@ pub struct Stream {
     pub url: String,
     pub bytes: u64,
     pub seconds: f64,
+    /// For Stats for Nerds: "opus · 48 kHz · 160 kbps · Stereo · itag 251 · YouTube".
+    pub about: String,
 }
 
 /// Why a song won't play, in words for the person listening.
@@ -65,7 +69,11 @@ impl YouTube {
         if let Some(refusal) = self.refusals.known(id) {
             return Err(refusal);
         }
-        self.find(id, &WANTED).inspect_err(|refusal| {
+        let wanted: &[u64] = match crate::choices::on(&crate::choices::PREMIUM_AUDIO) {
+            true => &PREMIUM,
+            false => &WANTED,
+        };
+        self.find(id, wanted).inspect_err(|refusal| {
             if refusal.settled {
                 self.refusals.remember(id, refusal);
             }
@@ -241,6 +249,7 @@ fn read_stream(answer: &Value, wanted: &[u64]) -> Result<Stream, Refusal> {
                 url: format["url"].as_str()?.to_owned(),
                 bytes: number("contentLength")?,
                 seconds: number("approxDurationMs")? as f64 / 1000.0,
+                about: about(format),
             })
         });
     stream.ok_or_else(|| Refusal {
@@ -283,6 +292,42 @@ fn refusal(said: &str, is_error: bool) -> Refusal {
         reason: about_the_song.into(),
         settled: true,
     }
+}
+
+/// A format in Ciel Desktop's words for it (`describeStream`).
+fn about(format: &Value) -> String {
+    let mime = format["mimeType"].as_str().unwrap_or_default();
+    let codec = mime
+        .split("codecs=\"")
+        .nth(1)
+        .and_then(|c| c.split(['"', '.']).next());
+    let codec = match codec {
+        Some("mp4a") => Some("AAC".to_owned()),
+        other => other.map(str::to_owned),
+    };
+    let rate = format["audioSampleRate"]
+        .as_str()
+        .and_then(|r| r.parse::<f64>().ok());
+    let bits = format["averageBitrate"]
+        .as_u64()
+        .or(format["bitrate"].as_u64());
+    let channels = format["audioChannels"].as_u64().map(|c| match c {
+        1 => "Mono".to_owned(),
+        2 => "Stereo".to_owned(),
+        c => format!("{c} channels"),
+    });
+    [
+        codec,
+        rate.map(|r| format!("{} kHz", (r / 100.0).round() / 10.0)),
+        bits.map(|b| format!("{} kbps", (b as f64 / 1000.0).round())),
+        channels,
+        format["itag"].as_u64().map(|i| format!("itag {i}")),
+        Some("YouTube".to_owned()),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" · ")
 }
 
 #[cfg(test)]
