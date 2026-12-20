@@ -67,9 +67,9 @@ Two installers are made with the tool and settings Ciel uses today. The old one 
 
 ## YouTube's anti-bot check
 
-The plan had a trial for getting past this check. It was dropped, because it means defeating a protection that YouTube put there on purpose. Switching to a new anonymous visitor to avoid the limit above is out for the same reason.
+The plan had a trial for getting past this check. It was dropped, because it means defeating a protection that YouTube put there on purpose. Later (2026-12-20) the owner chose to switch to a new anonymous visitor when YouTube refuses one: Ciel checks each song's last byte and becomes a new visitor, up to five times.
 
-What that means: age-restricted songs and the Premium sound quality of today's app will not work here, and other songs fail when YouTube refuses the visitor. Signing in does not help.
+What that means: age-restricted songs and the Premium sound quality of today's app will not work here, and songs still fail when YouTube refuses five visitors in a row. Signing in does not help.
 
 ## Size and memory
 

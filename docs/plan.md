@@ -252,7 +252,7 @@ Small throwaway trials. **Nothing else starts until these are answered.** The an
 | Risk | Plan |
 |---|---|
 | Google refuses sign-in inside the app | It works on Windows, tested in Phase 0. macOS and Linux still need the same test |
-| YouTube refuses some visitors | Seen in Phase 0: some signed-out visitors only get the start of every song. Signing in does not help. Ciel says so plainly and offers to open the song in YouTube Music. It does not dodge the check |
+| YouTube refuses some visitors | Seen in Phase 0: some signed-out visitors only get the start of every song. Signing in does not help. Since 2026-12-20 Ciel becomes a new visitor, up to five times, when one is refused. If all five are, it says so plainly and offers to open the song in YouTube Music |
 | YouTube changes its system mid-project | Keep all YouTube rules in one folder, and copy over fixes made to the web app |
 | The web app gains features meanwhile | Hold new desktop features from phase 4, or list each one to add before 3.0 |
 | AutoMix sounds different | Use the models and analyser Android already uses, and compare with recordings. If needed, ship 3.0 beta without it, but not 3.0 itself |
