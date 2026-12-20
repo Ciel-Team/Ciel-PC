@@ -5,6 +5,7 @@ mod addons;
 mod apple;
 mod artist;
 mod browse;
+mod connect;
 mod covers;
 mod discord;
 mod list_info;
@@ -19,6 +20,7 @@ mod music;
 #[cfg(windows)]
 mod outside;
 mod pages;
+mod party;
 mod picks;
 mod radio;
 mod replay;
@@ -60,6 +62,8 @@ struct Screen {
     profile: discord::Profile,
     saved: saved::Shelf,
     replay: replay::Replay,
+    party: party::Party,
+    connect: connect::Session,
 }
 
 /// Close the player at the end, so the place in the song is saved.
@@ -70,7 +74,20 @@ pub fn join(
 ) -> Result<(Arc<Player>, replay::Replay)> {
     let (songs, profile) = (Songs::default(), discord::Profile::default());
     let replay = replay::Replay::open(online.profile());
-    let player = Arc::new(music::start(app, online, &songs, &profile, &replay)?);
+    let party = party::Party::new(app);
+    let connecting: Arc<std::sync::OnceLock<connect::Session>> = Arc::default();
+    let player = Arc::new(music::start(
+        app,
+        online,
+        &songs,
+        &profile,
+        &replay,
+        &party,
+        &connecting,
+    )?);
+    party.run(player.clone());
+    let connect = connect::start(app, online, &player);
+    connecting.set(connect.clone()).ok();
     let screen = Screen {
         window: app.as_weak(),
         online: online.clone(),
@@ -80,6 +97,8 @@ pub fn join(
         profile,
         saved: saved::Shelf::default(),
         replay: replay.clone(),
+        party,
+        connect,
     };
     music::join(app, &screen);
     pages::join(app, &screen);
@@ -98,6 +117,8 @@ pub fn join(
     mood_art::join(app);
     updates::join(app, &screen);
     replay::join(app, &screen);
+    party::join(app, &screen);
+    connect::join(app, &screen);
     #[cfg(windows)]
     {
         video::join(&screen);

@@ -12,8 +12,8 @@ pub(crate) mod spectra;
 mod tempo;
 
 pub use models::{
-    BEAT_FPS, Beats, VOCAL_FPS, VOCAL_FRAMES, VOCAL_WINDOW_SEC, VocalCurve, beat_logits, beats,
-    rest, vocal_curve, vocal_mask,
+    BEAT_FPS, Beats, MODEL_FILES, ModelFile, VOCAL_FPS, VOCAL_FRAMES, VOCAL_WINDOW_SEC, VocalCurve,
+    beat_logits, beats, find_models_with, rest, vocal_curve, vocal_mask,
 };
 pub use song::{Cue, Phrase, Point, Song, analyse};
 pub use tempo::{Tempo, tempo};

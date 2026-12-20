@@ -21,6 +21,8 @@ import { Appearance } from "pages/appearance.slint";
 import { SoundSettings } from "pages/sound.slint";
 import { DesktopSettings, PlaybackSettings, SettingsPage } from "pages/settings.slint";
 import { Replay, ReplayPage, ReplayStory } from "pages/replay.slint";
+import { Party, ListenTogetherPage } from "pages/listen-together.slint";
+import { Connect, ConnectSettings } from "pages/connect.slint";
 import { ArtistPage } from "pages/artist.slint";
 import { BrowsePage, MoodsPage } from "pages/browse.slint";
 import { LibraryPage, NotFoundPage, WatchPage } from "pages/library.slint";
@@ -48,7 +50,7 @@ import { TaskbarPlayer } from "outside/taskbar.slint";
 import { MiniPlayer } from "outside/mini.slint";
 
 export { MiniPlayer, Outside, TaskbarPlayer, TrayMenu }
-export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Lyric, Menus, Mix, Moving, Music, Pages, Pictures, Replay, Saved, SignIn, SoftwareUpdate, Song, Sound, Spotify, Toast }
+export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Connect, Lyric, Menus, Mix, Moving, Music, Pages, Party, Pictures, Replay, Saved, SignIn, SoftwareUpdate, Song, Sound, Spotify, Toast }
 
 component SupportDialog inherits Dialog {
     title: "Support Ciel";
@@ -73,7 +75,7 @@ component SupportDialog inherits Dialog {
 }
 
 export component App inherits Window {
-    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || Pages.page == "/settings/sound" || Pages.page == "/settings" || Pages.page == "/settings/playback" || Pages.page == "/settings/desktop" || Pages.page == "/replay" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library" || Pages.page == "/spotify" || Pages.page == "/radio" || Pages.page.starts-with("/watch");
+    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || Pages.page == "/settings/sound" || Pages.page == "/settings" || Pages.page == "/settings/playback" || Pages.page == "/settings/desktop" || Pages.page == "/replay" || Pages.page == "/listen-together" || Pages.page == "/settings/connect" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library" || Pages.page == "/spotify" || Pages.page == "/radio" || Pages.page.starts-with("/watch");
     property <bool> artist: Pages.page.starts-with("/artist/");
     property <bool> browse: Pages.page == "/explore" || Pages.page.starts-with("/browse/") || Pages.page.starts-with("/library/");
     property <bool> list: Pages.page.starts-with("/album/") || Pages.page.starts-with("/playlist/") || Pages.page.starts-with("/spotify/playlist/");
@@ -218,6 +220,8 @@ export component App inherits Window {
                 if Pages.page == "/settings/playback": PlaybackSettings { }
                 if Pages.page == "/settings/desktop": DesktopSettings { }
                 if Pages.page == "/replay": ReplayPage { }
+                if Pages.page == "/listen-together": ListenTogetherPage { }
+                if Pages.page == "/settings/connect": ConnectSettings { }
 
                 if root.list: ListPageView { }
 

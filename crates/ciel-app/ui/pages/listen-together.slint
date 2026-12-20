@@ -1,0 +1,163 @@
+// Listen Together: one party at a time on Ciel's server, with 2.x and the phone.
+
+import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Label, Paragraph } from "../pieces/basics.slint";
+import { Button, IconButton } from "../pieces/buttons.slint";
+import { Switch } from "../pieces/controls.slint";
+import { Artwork } from "../pieces/art.slint";
+import { Toast } from "../state.slint";
+import { Group, Line, SettingRow } from "appearance.slint";
+import { SearchField } from "search.slint";
+import { Heading, SettingsBody } from "settings.slint";
+import { Page } from "tokens.slint";
+
+export struct PartyMember {
+    id: string,
+    name: string,
+    picture: string,
+    host: bool,
+    connected: bool,
+}
+
+export global Party {
+    in property <string> code;
+    in property <string> invite;
+    // "", "connecting" or "live".
+    in property <string> connection;
+    in property <bool> host;
+    in property <bool> host-only;
+    in property <int> max-members: 5;
+    in property <[PartyMember]> members;
+    in property <string> problem;
+    in property <bool> busy;
+    callback start();
+    callback join(string);
+    callback leave();
+    callback host-only-changed(bool);
+    callback kick(string);
+}
+
+export component ListenTogetherPage inherits SettingsBody {
+    title: "Listen Together";
+
+    copier := TextInput { visible: false; }
+
+    if Party.problem != "": Paragraph {
+        text: Party.problem;
+        color: Colors.red;
+    }
+
+    if Party.code == "": VerticalLayout {
+        spacing: Page.group-gap;
+
+        Paragraph {
+            text: "Start a party and everyone in it hears the same song at the same moment, on Ciel for Windows or on the phone. Up to five can join.";
+            color: Colors.secondary;
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                label: Party.busy ? "Starting…" : "Start a Party";
+                kind: "primary";
+                enabled: !Party.busy;
+                clicked => { Party.start(); }
+            }
+        }
+
+        Heading { text: "Join a Party"; }
+
+        HorizontalLayout {
+            spacing: Page.field-gap;
+            code := SearchField {
+                placeholder: "Party code or invite link";
+                icon: Icons.people;
+                outlined: true;
+                accepted(text) => { Party.join(text); }
+            }
+            Button {
+                label: "Join";
+                enabled: !Party.busy && code.text != "";
+                clicked => { Party.join(code.text); }
+            }
+        }
+    }
+
+    if Party.code != "": VerticalLayout {
+        spacing: Page.group-gap;
+
+        Group {
+            VerticalLayout {
+                padding: Sizes.hairline;
+                SettingRow {
+                    icon: Icons.people;
+                    title: "Party " + Party.code;
+                    detail: Party.connection == "live" ? Party.members.length + " of " + Party.max-members + " listening" : "Connecting…";
+                    Button {
+                        label: "Copy Invite";
+                        clicked => {
+                            copier.text = Party.invite;
+                            copier.select-all();
+                            copier.copy();
+                            Toast.say("Invite link copied");
+                        }
+                    }
+                }
+
+                if Party.host: Line { }
+
+                if Party.host: SettingRow {
+                    icon: Icons.person;
+                    title: "Only I Can Control";
+                    detail: "Others can still pause for themselves.";
+                    Switch {
+                        label: "Only I can control";
+                        checked: Party.host-only;
+                        clicked => { Party.host-only-changed(!Party.host-only); }
+                    }
+                }
+            }
+        }
+
+        Heading { text: "Listening"; }
+
+        Group {
+            VerticalLayout {
+                padding: Sizes.hairline;
+                for member[i] in Party.members: VerticalLayout {
+                    if i > 0: Line { }
+                    HorizontalLayout {
+                        padding: Page.field-gap;
+                        spacing: Page.field-gap;
+                        Artwork {
+                            width: Page.field-height;
+                            height: self.width;
+                            border-radius: self.width / 2;
+                            source: member.picture;
+                        }
+                        Label {
+                            text: member.name + (member.host ? " · Host" : "") + (member.connected ? "" : " · Away");
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        if Party.host && !member.host: IconButton {
+                            label: "Remove " + member.name;
+                            icon: Icons.close;
+                            clicked => { Party.kick(member.id); }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                label: Party.host ? "End Party" : "Leave Party";
+                kind: "danger";
+                clicked => { Party.leave(); }
+            }
+        }
+    }
+}

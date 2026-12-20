@@ -13,6 +13,7 @@ mod tests;
 use std::{
     sync::{
         Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering::Relaxed},
         mpsc::{Receiver, RecvTimeoutError, Sender, channel},
     },
     thread::{self, JoinHandle},
@@ -46,6 +47,8 @@ enum Order {
     /// The song with this id, for its other version.
     Swap(String, Version),
     PlayPause,
+    /// Playing or paused, whichever it is now.
+    Playing(bool),
     Seek(f64),
     Volume(f64),
     Mute,
@@ -152,6 +155,10 @@ pub struct Player {
     /// What the settings say about the way sound goes out.
     pub output: Arc<engine::sound::Output>,
     thread: Mutex<Option<JoinHandle<()>>>,
+    /// Told after each button that changes what plays, so a party hears of it.
+    intent: Mutex<Option<Box<dyn Fn() + Send>>>,
+    /// Set while the party itself moves the player.
+    quiet: AtomicBool,
 }
 
 impl Player {
@@ -171,6 +178,8 @@ impl Player {
         Ok(Self {
             orders,
             thread: Mutex::new(Some(thread)),
+            intent: Mutex::default(),
+            quiet: AtomicBool::new(false),
             clock,
             output,
         })
@@ -179,22 +188,32 @@ impl Player {
     /// Any change to the queue; the second value is the second being heard.
     pub fn edit(&self, edit: impl FnOnce(&mut Queue, f64) -> Move + Send + 'static) {
         self.order(Order::Edit(Box::new(edit)));
+        self.intent();
     }
 
     pub fn start_radio(&self, track: Track) {
         self.order(Order::StartRadio(track));
+        self.intent();
     }
 
     pub fn swap(&self, id: String, version: Version) {
         self.order(Order::Swap(id, version));
+        self.intent();
     }
 
     pub fn play_pause(&self) {
         self.order(Order::PlayPause);
+        self.intent();
     }
 
     pub fn seek(&self, seconds: f64) {
         self.order(Order::Seek(seconds));
+        self.intent();
+    }
+
+    pub fn set_playing(&self, on: bool) {
+        self.order(Order::Playing(on));
+        self.intent();
     }
 
     pub fn set_volume(&self, volume: f64) {
@@ -264,6 +283,27 @@ impl Player {
         let thread = self.thread.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(thread) = { thread }.take() {
             let _ = thread.join();
+        }
+    }
+
+    pub fn on_intent(&self, told: impl Fn() + Send + 'static) {
+        *self.intent.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(told));
+    }
+
+    /// Moves the player without telling the party, since the party asked for it.
+    pub fn quietly<R>(&self, act: impl FnOnce(&Self) -> R) -> R {
+        self.quiet.store(true, Relaxed);
+        let done = act(self);
+        self.quiet.store(false, Relaxed);
+        done
+    }
+
+    fn intent(&self) {
+        if self.quiet.load(Relaxed) {
+            return;
+        }
+        if let Some(told) = &*self.intent.lock().unwrap_or_else(PoisonError::into_inner) {
+            told();
         }
     }
 

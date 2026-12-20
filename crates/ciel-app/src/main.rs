@@ -2,6 +2,7 @@
 //! Ciel for desktop: start-up, and the window.
 
 mod look;
+mod models;
 mod online;
 mod pictures;
 mod player;
@@ -53,6 +54,7 @@ fn run() -> Result<()> {
     let library = Library::open(&profile, identity.music())
         .context("neither the Music folder nor app data can be written to")?;
     let online = Online::new(&profile, Store::open(&profile, &library)?);
+    models::find_in(&profile);
 
     slint::BackendSelector::new()
         .renderer_name("skia".into())

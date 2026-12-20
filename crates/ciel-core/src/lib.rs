@@ -3,6 +3,7 @@
 pub mod addons;
 pub mod apple;
 pub mod canvas;
+pub mod connect;
 pub mod downloads;
 pub mod identity;
 pub mod links;
@@ -10,6 +11,7 @@ pub mod lyrics;
 pub mod matching;
 pub mod model;
 pub mod moods;
+pub mod party;
 pub mod picks;
 pub mod pictures;
 pub mod player;

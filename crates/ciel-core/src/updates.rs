@@ -144,6 +144,14 @@ pub fn check(current: &str) -> Result<Option<Update>> {
     ))
 }
 
+/// A file's SHA-256, as lowercase hex.
+pub fn file_sum(path: &Path) -> Result<String> {
+    Ok(Sha256::digest(fs::read(path)?)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
 /// Downloads the installer into `folder`, telling `progress` how far it got, and gives
 /// its place once the size and SHA-256 match. `cancel` stops it, leaving nothing behind.
 pub fn download(

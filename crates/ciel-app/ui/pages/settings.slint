@@ -12,7 +12,7 @@ import { PageBody, PageTitle } from "page.slint";
 import { Group, Line, SettingRow } from "appearance.slint";
 import { Page } from "tokens.slint";
 
-component LinkRow inherits Pressable {
+export component LinkRow inherits Pressable {
     in property <image> icon;
     in property <string> title;
     in property <string> detail;
@@ -35,13 +35,13 @@ component LinkRow inherits Pressable {
     }
 }
 
-component Heading inherits Label {
+export component Heading inherits Label {
     style: Fonts.subhead;
     color: Colors.secondary;
 }
 
 // The frame every settings page shares: a title, then groups down the middle.
-component SettingsBody inherits PageBody {
+export component SettingsBody inherits PageBody {
     in property <string> title;
     in property <bool> back: true;
     property <length> inset: max(Sizes.margin, (root.width - Page.settings-width) / 2);
@@ -95,6 +95,24 @@ export component SettingsPage inherits SettingsBody {
                 title: "Playback";
                 detail: "AutoPlay, crossfade, Automix";
                 opened => { Pages.open("/settings/playback"); }
+            }
+
+            Line { }
+
+            LinkRow {
+                icon: Icons.people;
+                title: "Listen Together";
+                detail: "Play the same songs with friends";
+                opened => { Pages.open("/listen-together"); }
+            }
+
+            Line { }
+
+            LinkRow {
+                icon: Icons.mini;
+                title: "Ciel Connect";
+                detail: "Your phone as a remote, and music handed over";
+                opened => { Pages.open("/settings/connect"); }
             }
 
             Line { }

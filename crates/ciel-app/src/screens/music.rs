@@ -32,11 +32,18 @@ pub fn start(
     songs: &Songs,
     profile: &Profile,
     replay: &super::replay::Replay,
+    party: &super::party::Party,
+    connect: &Arc<std::sync::OnceLock<super::connect::Session>>,
 ) -> Result<Player> {
     let (window, asks, songs) = (app.as_weak(), online.clone(), songs.clone());
     let before = Arc::new(Mutex::new(Now::default()));
-    let (profile, replay) = (profile.clone(), replay.clone());
+    let (profile, replay, party) = (profile.clone(), replay.clone(), party.clone());
+    let connect = connect.clone();
     Player::start(online.clone(), move |shown| {
+        party.look(&shown);
+        if let Some(connect) = connect.get() {
+            connect.look(&shown);
+        }
         if let Shown::Now(now) = &shown {
             profile.look(now);
             replay.look(now);

@@ -1,0 +1,154 @@
+// Ciel Connect: phones on the same network, one playing and the other its remote.
+
+import { Colors, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Label, Paragraph } from "../pieces/basics.slint";
+import { Button, IconButton } from "../pieces/buttons.slint";
+import { Switch } from "../pieces/controls.slint";
+import { Group, Line, SettingRow } from "appearance.slint";
+import { Heading, SettingsBody } from "settings.slint";
+import { Page } from "tokens.slint";
+
+export struct ConnectDevice {
+    id: string,
+    name: string,
+    paired: bool,
+    connected: bool,
+    // What it plays, while it is the one playing.
+    song: string,
+}
+
+export global Connect {
+    in property <bool> enabled: true;
+    in property <string> name;
+    in property <[ConnectDevice]> devices;
+    // The phone this computer is the remote of.
+    in property <string> remote;
+    in property <string> remote-title;
+    in property <string> remote-artist;
+    in property <bool> remote-playing;
+    in property <string> pairing-name;
+    in property <string> pairing-code;
+    // "", connecting, waiting, paired, declined or failed.
+    in property <string> pairing-status;
+    in property <string> pairing-problem;
+    callback toggled(bool);
+    callback pair(string);
+    callback cancel-pairing();
+    callback forget(string);
+    callback play-on(string);
+    callback take-back();
+    // play-pause, next or previous.
+    callback control(string);
+}
+
+export component ConnectSettings inherits SettingsBody {
+    title: "Ciel Connect";
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            SettingRow {
+                icon: Icons.mini;
+                title: "Ciel Connect";
+                detail: "Phones on this network find “" + Connect.name + "”.";
+                Switch {
+                    label: "Ciel Connect";
+                    checked: Connect.enabled;
+                    clicked => { Connect.toggled(!Connect.enabled); }
+                }
+            }
+        }
+    }
+
+    if Connect.pairing-status != "": Group {
+        VerticalLayout {
+            padding: Page.field-margin;
+            spacing: Page.field-gap;
+            Label {
+                text: Connect.pairing-status == "connecting" ? "Reaching " + Connect.pairing-name + "…"
+                    : Connect.pairing-status == "waiting" ? "Check that " + Connect.pairing-name + " shows " + Connect.pairing-code + ", and accept it there."
+                    : Connect.pairing-status == "paired" ? Connect.pairing-name + " is paired."
+                    : Connect.pairing-status == "declined" ? "The pairing was declined on " + Connect.pairing-name + "."
+                    : "Couldn’t pair with " + Connect.pairing-name + ": " + Connect.pairing-problem;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: start;
+                Button {
+                    label: Connect.pairing-status == "connecting" || Connect.pairing-status == "waiting" ? "Cancel" : "Done";
+                    clicked => { Connect.cancel-pairing(); }
+                }
+            }
+        }
+    }
+
+    if Connect.remote != "": Group {
+        HorizontalLayout {
+            padding: Page.field-margin;
+            spacing: Page.field-gap;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Label { text: Connect.remote-title == "" ? "Nothing playing" : Connect.remote-title; }
+                Paragraph { text: Connect.remote-artist; color: Colors.secondary; }
+            }
+            IconButton {
+                label: "Previous";
+                icon: Icons.previous;
+                clicked => { Connect.control("previous"); }
+            }
+            IconButton {
+                label: Connect.remote-playing ? "Pause" : "Play";
+                icon: Connect.remote-playing ? Icons.pause : Icons.play;
+                clicked => { Connect.control("play-pause"); }
+            }
+            IconButton {
+                label: "Next";
+                icon: Icons.next;
+                clicked => { Connect.control("next"); }
+            }
+            Button {
+                label: "Play Here";
+                clicked => { Connect.take-back(); }
+            }
+        }
+    }
+
+    Heading { text: "Devices"; }
+
+    if Connect.devices.length == 0: Paragraph {
+        text: Connect.enabled ? "Open Ciel on your phone, on the same Wi-Fi or its hotspot, and turn on Ciel Connect in its settings." : "Ciel Connect is off.";
+        color: Colors.secondary;
+    }
+
+    if Connect.devices.length > 0: Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            for device[i] in Connect.devices: VerticalLayout {
+                if i > 0: Line { }
+                SettingRow {
+                    icon: Icons.mini;
+                    title: device.name;
+                    detail: !device.paired ? "Not paired" : !device.connected ? "Not around" : device.song != "" ? "Playing " + device.song : "Connected";
+                    HorizontalLayout {
+                        spacing: Page.field-gap;
+                        if !device.paired: Button {
+                            label: "Pair";
+                            kind: "primary";
+                            clicked => { Connect.pair(device.id); }
+                        }
+                        if device.connected && Connect.remote != device.id: Button {
+                            label: "Play There";
+                            clicked => { Connect.play-on(device.id); }
+                        }
+                        if device.paired: Button {
+                            label: "Forget";
+                            clicked => { Connect.forget(device.id); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

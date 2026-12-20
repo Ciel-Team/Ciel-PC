@@ -8,7 +8,10 @@
 // Ciel (GPL-3.0) per AGPLv3 section 13, and itself still governed by the AGPLv3. Both
 // models' weights are MIT (Beat This!: CPJKU; open-unmix umxhq: Sony, Inria).
 
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::{
+    path::PathBuf,
+    sync::{Mutex, OnceLock, PoisonError},
+};
 
 use anyhow::{Context, Result};
 use ort::{session::Session, value::Tensor};
@@ -42,17 +45,43 @@ pub struct Beats {
 /// How much of each frame is voice, 0 to 1, `VOCAL_FPS` frames a second.
 pub type VocalCurve = Vec<f32>;
 
+/// One model's file: not in the app, but fetched the first time it is needed, and only
+/// ever these bytes.
+pub struct ModelFile {
+    pub name: &'static str,
+    pub sha256: &'static str,
+    pub size: u64,
+}
+
+pub static MODEL_FILES: [&ModelFile; 2] = [&BEATS.file, &VOCALS.file];
+
+type Finder = Box<dyn Fn(&ModelFile) -> Result<PathBuf> + Send + Sync>;
+static FINDER: OnceLock<Finder> = OnceLock::new();
+
+/// Where to get a model's file from: the app says, once, at start.
+pub fn find_models_with(finder: impl Fn(&ModelFile) -> Result<PathBuf> + Send + Sync + 'static) {
+    let _ = FINDER.set(Box::new(finder));
+}
+
 /// A model, loaded when it is first asked.
 struct Model {
-    file: &'static [u8],
+    file: ModelFile,
     loaded: Mutex<Option<Session>>,
 }
 
-static BEATS: Model = Model::new(include_bytes!("../../models/beat_this_final0_q8.onnx"));
-static VOCALS: Model = Model::new(include_bytes!("../../models/vocals_umxhq_int8.onnx"));
+static BEATS: Model = Model::new(ModelFile {
+    name: "beat_this_final0_q8.onnx",
+    sha256: "7801f9c1adfd5ff193f37ececa3320bf1fda1ddee2bf7de341cea4c25ffd0acd",
+    size: 23_138_816,
+});
+static VOCALS: Model = Model::new(ModelFile {
+    name: "vocals_umxhq_int8.onnx",
+    sha256: "a2be987b55a29bc149d3a6ae99b08175d81f85ee292a8ea21f96c3a473bc94cb",
+    size: 9_054_206,
+});
 
 impl Model {
-    const fn new(file: &'static [u8]) -> Self {
+    const fn new(file: ModelFile) -> Self {
         let loaded = Mutex::new(None);
         Self { file, loaded }
     }
@@ -66,7 +95,10 @@ impl Model {
         let mut loaded = self.loaded.lock().unwrap_or_else(PoisonError::into_inner);
         let session = match &mut *loaded {
             Some(session) => session,
-            none => none.insert(Session::builder(environment)?.commit_from_memory(self.file)?),
+            none => {
+                let finder = FINDER.get().context("nowhere to get the models from")?;
+                none.insert(Session::builder(environment)?.commit_from_file(finder(&self.file)?)?)
+            }
         };
         let outputs = session.run(ort::inputs![Tensor::from_array((shape, input))?])?;
         outputs
@@ -346,49 +378,4 @@ pub fn beat_logits(samples: &[f32]) -> Option<(Vec<f32>, Vec<f32>)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn peaks_merge_and_land_between_frames() {
-        let logits = [
-            -1.0, 0.5, 2.0, 2.0, 0.5, -1.0, -1.0, -1.0, -1.0, -1.0, 3.0, 1.0, -1.0,
-        ];
-        let peaks = pick_peaks(&logits);
-        assert_eq!(peaks.len(), 2, "{peaks:?}");
-        assert!(
-            (peaks[1] - 9.875).abs() < 1e-9 || peaks[1] > 9.5,
-            "{peaks:?}"
-        );
-    }
-
-    #[test]
-    fn a_steady_grid_is_trusted() {
-        let beats: Vec<f64> = (0..32).map(|i| f64::from(i) * 0.5).collect();
-        assert!((tempo_from_beats(&beats) - 120.0).abs() < 1e-9);
-        assert!((grid_confidence(&beats, &[3.0; 32]) - 0.95).abs() < 1e-9);
-    }
-
-    /// Runs the real models, so a few seconds.
-    #[test]
-    fn both_models_answer() {
-        let rate = BEAT_RATE as usize;
-        let clicks: Vec<f32> = (0..rate * 20)
-            .map(|i| {
-                if i % (rate / 2) < 200 {
-                    ((i % 200) as f32 * 0.4).sin()
-                } else {
-                    0.0
-                }
-            })
-            .collect();
-        let found = beats(&clicks, 0.0).expect("beats");
-        assert!((found.bpm - 120.0).abs() < 3.0, "{found:?}");
-        let tone: Vec<f32> = (0..44100 * 5)
-            .map(|i| (i as f32 * 0.06).sin() * 0.3)
-            .collect();
-        let curve = vocal_curve(&tone, &tone).expect("voice");
-        assert_eq!(curve.len(), 44100 * 5 / VOCAL_HOP + 1);
-        assert!(curve.iter().all(|v| (0.0..=1.0).contains(v)));
-    }
-}
+mod tests;

@@ -1,5 +1,6 @@
 //! The queue: what plays now, what comes next, and what the buttons do to it.
 
+mod party;
 mod radio;
 
 use std::collections::{HashMap, HashSet};

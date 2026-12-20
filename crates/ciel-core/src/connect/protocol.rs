@@ -1,0 +1,254 @@
+//! The messages, field for field as `protocol.ts` and `ConnectProtocol.kt` have them.
+
+use serde::{Deserialize, Serialize};
+
+use crate::model::{Named, Track};
+
+pub const VERSION: u32 = 1;
+pub const DEFAULT_PORT: u16 = 47231;
+pub const PATH: &str = "/connect";
+pub const QUEUE_AHEAD: usize = 150;
+pub const QUEUE_BEHIND: usize = 20;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Hello {
+    pub v: u32,
+    pub id: String,
+    pub name: String,
+    pub platform: String,
+    pub form: String,
+    pub app: String,
+    /// Base64, 16 bytes.
+    pub nonce: String,
+    /// From the phone only: it holds a pairing key for us.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub known: Option<bool>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ConnectTrack {
+    pub id: String,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artist: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artist_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub album: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub album_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thumbnail: Option<String>,
+    pub explicit: bool,
+}
+
+/// A YouTube video id: the only kind of song this computer can play from the phone.
+pub fn is_portable(id: &str) -> bool {
+    id.len() == 11
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+impl From<&Track> for ConnectTrack {
+    fn from(track: &Track) -> Self {
+        let first = track.artists.first();
+        Self {
+            id: track.video_id.clone(),
+            title: track.title.clone(),
+            artist: Some(track.artist_line()),
+            artist_id: first.and_then(|artist| artist.id.clone()),
+            album: track.album.as_ref().map(|album| album.name.clone()),
+            album_id: track.album.as_ref().and_then(|album| album.id.clone()),
+            duration_ms: track.duration_sec.map(|seconds| (seconds * 1000.0) as u64),
+            thumbnail: track.thumbnail.clone(),
+            explicit: track.explicit,
+        }
+    }
+}
+
+impl From<&ConnectTrack> for Track {
+    fn from(track: &ConnectTrack) -> Self {
+        let artists = track
+            .artist
+            .iter()
+            .map(|name| Named {
+                name: name.clone(),
+                id: track.artist_id.clone(),
+            })
+            .collect();
+        Self {
+            video_id: track.id.clone(),
+            title: track.title.clone(),
+            artists,
+            album: track.album.as_ref().map(|name| Named {
+                name: name.clone(),
+                id: track.album_id.clone(),
+            }),
+            duration_sec: track.duration_ms.map(|ms| (ms / 1000) as f64),
+            explicit: track.explicit,
+            thumbnail: track.thumbnail.clone(),
+            ..Track::default()
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct State {
+    /// Something is loaded and this device is the one playing it.
+    pub active: bool,
+    pub playing: bool,
+    pub buffering: bool,
+    pub ended: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub track: Option<ConnectTrack>,
+    /// As of the moment the frame was sent.
+    pub position_ms: u64,
+    pub duration_ms: u64,
+    pub volume: f64,
+    /// "off", "all" or "one".
+    pub repeat: String,
+    pub shuffle: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rate: Option<f64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Load {
+    pub tracks: Vec<ConnectTrack>,
+    pub index: i64,
+    pub position_ms: u64,
+    pub playing: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shuffle: Option<bool>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Control {
+    /// play, pause, seek, next, previous, jump, volume, repeat, shuffle, autoplay or stop.
+    pub action: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub position_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub index: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub volume: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shuffle: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub autoplay: Option<bool>,
+}
+
+impl Control {
+    pub fn new(action: &str) -> Self {
+        Self {
+            action: action.into(),
+            ..Self::default()
+        }
+    }
+}
+
+/// What goes either way once the session is sealed.
+// shortcut: the addon relay, lyrics and likes are read as Other and left unanswered; add them with the phase that shares addons.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "camelCase")]
+pub enum Message {
+    Ready {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+    },
+    Error {
+        #[serde(default)]
+        code: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message: Option<String>,
+    },
+    Ping {
+        at: f64,
+    },
+    Pong {
+        at: f64,
+    },
+    State(State),
+    Queue {
+        #[serde(default)]
+        tracks: Vec<ConnectTrack>,
+        #[serde(default)]
+        index: i64,
+    },
+    Load(Load),
+    Control(Control),
+    Release {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stop: Option<bool>,
+    },
+    Device {
+        name: String,
+    },
+    #[serde(other)]
+    Other,
+}
+
+/// The stretch of a queue sent to the phone: up to 20 before the song and 150 after,
+/// only songs it can play; their places in the whole queue, and the song's in the window.
+pub fn queue_window(ids: &[&str], index: usize) -> (Vec<usize>, i64) {
+    if index >= ids.len() {
+        return (Vec::new(), -1);
+    }
+    let start = index.saturating_sub(QUEUE_BEHIND);
+    let end = (index + QUEUE_AHEAD + 1).min(ids.len());
+    let positions: Vec<usize> = (start..end).filter(|&i| is_portable(ids[i])).collect();
+    let at = positions
+        .iter()
+        .position(|&i| i == index)
+        .map_or(-1, |at| at as i64);
+    (positions, at)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn messages_read_and_write_as_the_phone_has_them() {
+        let state: Message = serde_json::from_str(r#"{"t":"state","active":true,"playing":true,"positionMs":1200,"durationMs":200000,"volume":1,"repeat":"off","shuffle":false,"track":{"id":"dQw4w9WgXcQ","title":"A"}}"#).unwrap();
+        let Message::State(state) = state else {
+            panic!("not a state")
+        };
+        assert_eq!(
+            (state.position_ms, state.track.unwrap().id.as_str()),
+            (1200, "dQw4w9WgXcQ")
+        );
+        let sent = serde_json::to_value(Message::Control(Control {
+            position_ms: Some(5),
+            ..Control::new("seek")
+        }))
+        .unwrap();
+        assert_eq!(
+            sent,
+            serde_json::json!({ "t": "control", "action": "seek", "positionMs": 5 })
+        );
+        let unknown: Message = serde_json::from_str(r#"{"t":"lyricsRequest","id":"x"}"#).unwrap();
+        assert_eq!(unknown, Message::Other);
+    }
+
+    #[test]
+    fn the_window_keeps_what_the_phone_can_play_around_the_song() {
+        let ids = ["aaaaaaaaaaa", "file.mp3", "bbbbbbbbbbb", "ccccccccccc"];
+        assert_eq!(queue_window(&ids, 2), (vec![0, 2, 3], 1));
+        assert_eq!(queue_window(&ids, 1).1, -1);
+    }
+}

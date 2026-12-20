@@ -46,6 +46,15 @@ impl Online {
         }
     }
 
+    /// Sealed so only this Windows account can read it, as the sign-in is.
+    pub fn seal(&self, text: &str) -> Result<String> {
+        self.seal.seal(text)
+    }
+
+    pub fn unseal(&self, sealed: &str) -> Option<String> {
+        self.seal.unseal(sealed)
+    }
+
     pub fn profile(&self) -> &Path {
         &self.profile
     }

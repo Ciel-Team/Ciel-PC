@@ -27,6 +27,11 @@ impl Engine {
             }
             Order::Swap(id, version) => self.swap(&id, version),
             Order::PlayPause => self.play_pause(),
+            Order::Playing(on) => {
+                if self.playing != on {
+                    self.play_pause();
+                }
+            }
             Order::Seek(seconds) => self.seek(seconds),
             Order::Volume(volume) => {
                 (self.settings.volume, self.settings.muted) = (volume.clamp(0.0, 1.0), false);

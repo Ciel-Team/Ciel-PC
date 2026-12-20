@@ -234,7 +234,7 @@ Small throwaway trials. **Nothing else starts until these are answered.** The an
    - Someone who skipped 2.1.0 sees a message offering to install that first.
    - If a sign-in cannot be carried over, Ciel asks for it once.
 
-**Where releases go:** this repository is private, and 2.x looks for updates in the public releases of `diimhaze/Ciel-Desktop`. The Rust installers are therefore published there too. That adds a release and changes no code.
+**Where releases go:** this repository is private, and 2.x looks for updates in the public releases of `diimhaze/Ciel-Desktop`. The Rust installers are therefore published there too. That adds a release and changes no code. Every release also carries the two AI models as assets (`docs/phase-8.md`, "Every release must carry").
 
 **Going back:** reinstalling 2.1.0 works, because its data is never deleted. Changes made in 3.0 to preferences or Replay would not carry back.
 

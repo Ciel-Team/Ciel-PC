@@ -102,5 +102,5 @@ Each is marked `shortcut:` in the code with its limit. The ones a person would n
 
 1. The owner signs in, tries what is under "Not checked", and approves phase 4.
 2. Automix and karaoke by ear, with the sound on.
-3. Phase 8 (`docs/phase-8.md`): the desktop extras, sleep timer, presence, updater, Settings and Replay are built; Ciel Connect and Listen Together are left, and need the owner's phone.
+3. Phase 8 (`docs/phase-8.md`) is built: the desktop extras, sleep timer, presence, updater, Settings, Replay, Listen Together and Ciel Connect, and the AI models are now fetched from the release when first needed. Left to check with the owner: pairing their phone, a party with 2.x, and the new screens on screen.
 4. Phase 5: the Spotify import (not tried yet, see `docs/phase-5.md`), Discord (seen on their profile) and artist signatures (need 2.x's add-on sign-in).
