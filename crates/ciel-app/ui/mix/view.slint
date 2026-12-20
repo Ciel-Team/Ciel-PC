@@ -1,6 +1,6 @@
 // The Automix overview: both songs as decks, with the stretch they share in the middle.
 
-import { Fonts, Sizes } from "../tokens.slint";
+import { Fonts, Motion, Sizes } from "../tokens.slint";
 import { Label } from "../pieces/basics.slint";
 import { Artwork } from "../pieces/art.slint";
 import { Mix, MixDeck } from "state.slint";
@@ -240,7 +240,7 @@ export component MixView inherits Rectangle {
                         width: Deck.head;
                         height: Deck.second + Deck.deck + Deck.head-over - self.y;
                         background: Deck.playhead;
-                        animate x { duration: Deck.look; }
+                        animate x { duration: Deck.look; easing: Motion.glide; }
                     }
 
                     Rectangle {

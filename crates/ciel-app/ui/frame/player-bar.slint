@@ -115,7 +115,7 @@ component Track inherits Rectangle {
             x: Frame.words-x;
             width: root.width - self.x;
             opacity: root.pointed ? 0.3 : 1;
-            animate opacity { duration: Motion.quick; }
+            animate opacity { duration: Motion.quick; easing: Motion.glide; }
 
             SongTitle {
                 y: Frame.title-y;
@@ -143,7 +143,7 @@ component Track inherits Rectangle {
         text: side == 0 ? Music.clock(root.second) : "−" + Music.clock(max(0, Music.now.duration - root.second));
         style: Fonts.subhead;
         opacity: root.pointed && Music.has-song ? 1 : 0;
-        animate opacity { duration: Motion.quick; }
+        animate opacity { duration: Motion.quick; easing: Motion.glide; }
     }
 
     line := Slider {
@@ -172,7 +172,7 @@ export component PlayerBar inherits Rectangle {
 
     property <bool> volume-open;
     property <float> volume: root.volume-open ? 1 : 0;
-    animate volume { duration: Motion.quick; }
+    animate volume { duration: Motion.quick; easing: Motion.glide; }
 
     // For the shortcuts that change the volume.
     public function reveal-volume() {

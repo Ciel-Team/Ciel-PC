@@ -1,4 +1,5 @@
-//! `cargo xtask check` runs every check a change must pass.
+//! `cargo xtask check` runs every check a change must pass; `cargo xtask package` builds a
+//! release (package.rs).
 
 use std::{
     env, fs,
@@ -8,16 +9,19 @@ use std::{
 
 use anyhow::{Context, Result, bail, ensure};
 
+mod package;
+
 const LONGEST_FILE: usize = 400;
 
 fn main() -> Result<()> {
     // Asked each time, since a copied build folder would remember where it was built.
     let here = env::var_os("CARGO_MANIFEST_DIR").context("run this through cargo")?;
     env::set_current_dir(Path::new(&here).join(".."))?;
-    ensure!(
-        env::args().nth(1).as_deref() == Some("check"),
-        "the only command is: cargo xtask check"
-    );
+    match env::args().nth(1).as_deref() {
+        Some("check") => {}
+        Some("package") => return package::package(),
+        _ => bail!("the commands are: cargo xtask check, cargo xtask package"),
+    }
     tidy()?;
     cargo(&["fmt", "--all", "--check"])?;
     cargo(&[
@@ -33,7 +37,7 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-fn cargo(args: &[&str]) -> Result<()> {
+pub(crate) fn cargo(args: &[&str]) -> Result<()> {
     println!("> cargo {}", args.join(" "));
     let done = Command::new(env::var_os("CARGO").context("run this through cargo")?)
         .args(args)

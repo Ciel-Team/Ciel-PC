@@ -72,34 +72,34 @@ pub fn join(app: &App) {
             match pixels {
                 0 => Image::default(),
                 _ if address.is_empty() => Image::default(),
-                _ => find(&wanted, pictures::sized(&address, pixels), now),
+                _ => find(&wanted, pictures::sized(&address, pixels), pixels, now),
             }
         });
 }
 
-fn find(wanted: &Sender<String>, address: String, now: i32) -> Image {
+fn find(wanted: &Sender<(String, u32)>, address: String, pixels: u32, now: i32) -> Image {
     ALBUM.with_borrow_mut(|album| {
         album.seen.insert(address.clone(), now);
         if let Some((picture, _)) = album.pictures.get(&address) {
             return picture.clone().unwrap_or_default();
         }
         album.pictures.insert(address.clone(), (None, 0));
-        let _ = wanted.send(address);
+        let _ = wanted.send((address, pixels));
         Image::default()
     })
 }
 
-fn fetch(wanted: &Mutex<Receiver<String>>, window: &Weak<App>) {
+fn fetch(wanted: &Mutex<Receiver<(String, u32)>>, window: &Weak<App>) {
     let source = Pictures::default();
     loop {
         let next = wanted.lock().unwrap_or_else(PoisonError::into_inner).recv();
-        let Ok(address) = next else { return };
-        let pixels = open(&source, &address).ok();
+        let Ok((address, wanted)) = next else { return };
+        let pixels = open(&source, &address, wanted).ok();
         let _ = window.upgrade_in_event_loop(move |app| arrived(&app, address, pixels));
     }
 }
 
-fn open(source: &Pictures, address: &str) -> Result<Pixels> {
+fn open(source: &Pictures, address: &str, wanted: u32) -> Result<Pixels> {
     let (wash, address) = Wash::of(address);
     // A song file's own cover, for downloads and Local Music.
     let bytes = match address.strip_prefix("cover:") {
@@ -116,6 +116,13 @@ fn open(source: &Pictures, address: &str) -> Result<Pixels> {
         return Ok(Pixels::Clear(pixels));
     }
     let mut picture = picture.into_rgb8();
+    let (width, height) = picture.dimensions();
+    if crate::sharpen::worth(width, height, wanted) {
+        match crate::sharpen::sharpen(&picture) {
+            Ok(sharp) => picture = sharp,
+            Err(problem) => eprintln!("sharpening: {problem:#}"),
+        }
+    }
     if let Some((wash, tint)) = wash {
         picture
             .pixels_mut()

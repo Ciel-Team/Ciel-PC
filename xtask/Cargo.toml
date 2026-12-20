@@ -11,3 +11,4 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
+ciel-core = { path = "../crates/ciel-core" }

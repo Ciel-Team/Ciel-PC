@@ -6,7 +6,8 @@ mod title;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use title::{ARTIST_SPLIT, BRACKETS, DASH, NO_VOCALS, Title, fold, is_in, normalize, words};
+use title::{ARTIST_SPLIT, BRACKETS, DASH, NO_VOCALS, Title, is_in, words};
+pub use title::{fold, normalize};
 
 use crate::model::Track;
 

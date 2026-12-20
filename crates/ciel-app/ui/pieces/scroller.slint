@@ -56,7 +56,7 @@ export component Scroller inherits Rectangle {
             border-radius: self.width / 2;
             background: Colors.tertiary;
             opacity: bar.has-hover || bar.pressed ? 1 : 0.35;
-            animate opacity { duration: Motion.quick; }
+            animate opacity { duration: Motion.quick; easing: Motion.glide; }
         }
     }
 }

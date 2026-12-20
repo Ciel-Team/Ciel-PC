@@ -8600,6 +8600,7 @@ name = "xtask"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "ciel-core",
 ]
 
 [[package]]

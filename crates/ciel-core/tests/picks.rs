@@ -92,5 +92,16 @@ fn featured_artists_come_from_history_first() {
         item(Kind::Artist, "UCc", "C", ""),
         item(Kind::Artist, "UCd", "D", ""),
     ])];
-    assert_eq!(picks::artists(&[played], &feed), ["UCa", "UCb", "UCc"]);
+    assert_eq!(
+        picks::artists(std::slice::from_ref(&played), &[], &feed),
+        ["UCa", "UCb", "UCc"]
+    );
+    // Little played, so the welcome's picks lead; with more played, they follow it.
+    let chosen = ["UCz".to_owned()];
+    assert_eq!(
+        picks::artists(std::slice::from_ref(&played), &chosen, &feed),
+        ["UCz", "UCa", "UCb"]
+    );
+    let many = vec![played; picks::FEW_PLAYED];
+    assert_eq!(picks::artists(&many, &chosen, &feed), ["UCa", "UCz", "UCb"]);
 }

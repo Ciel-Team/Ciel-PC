@@ -87,7 +87,7 @@ export component ToastView inherits Rectangle {
     background: Colors.toast;
     opacity: root.openness;
     visible: root.openness > 0;
-    animate openness { duration: Motion.quick; }
+    animate openness { duration: Motion.quick; easing: Motion.glide; }
     changed count => { time.start(); time.restart(); }
 
     time := Timer {

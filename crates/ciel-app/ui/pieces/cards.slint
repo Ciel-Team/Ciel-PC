@@ -39,7 +39,7 @@ export component PictureCard inherits Pressable {
         Rectangle {
             background: Colors.art-hover;
             opacity: root.pointed ? 1 : 0;
-            animate opacity { duration: Motion.quick; }
+            animate opacity { duration: Motion.quick; easing: Motion.glide; }
         }
     }
 
@@ -115,7 +115,7 @@ export component CircleCard inherits Pressable {
         Rectangle {
             background: Colors.art-hover;
             opacity: root.hovered ? 1 : 0;
-            animate opacity { duration: Motion.quick; }
+            animate opacity { duration: Motion.quick; easing: Motion.glide; }
         }
     }
 

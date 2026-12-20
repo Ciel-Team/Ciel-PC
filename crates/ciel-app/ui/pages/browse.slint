@@ -63,7 +63,7 @@ export component CategoryCard inherits Pressable {
         clip: true;
         background: root.category.tint;
         transform-scale: root.hovered && !root.striped ? 1.015 : 1;
-        animate transform-scale { duration: Motion.quick; }
+        animate transform-scale { duration: Motion.quick; easing: Motion.glide; }
 
         if root.cover != "": Image {
             property <length> side: root.striped ? parent.width - Page.tile-stripe : parent.width * Page.category-art;
@@ -76,7 +76,7 @@ export component CategoryCard inherits Pressable {
             source: Pictures.find(root.cover, self.side, Pictures.loaded);
             image-fit: ImageFit.cover;
             opacity: self.source.width > 0 ? 1 : 0;
-            animate opacity { duration: Motion.art; }
+            animate opacity { duration: Motion.art; easing: Motion.glide; }
         }
 
         Rectangle {

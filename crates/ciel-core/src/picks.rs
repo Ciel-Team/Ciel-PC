@@ -38,9 +38,20 @@ pub struct Pick {
     pub tracks: Vec<Track>,
 }
 
-/// Up to three artists to feature: from what was played, then from the feed.
-pub fn artists(history: &[Track], shelves: &[Shelf]) -> Vec<String> {
-    let played = history.iter().flat_map(|track| &track.artists);
+/// Until this many songs were played, the artists picked on the welcome screen lead.
+pub const FEW_PLAYED: usize = 5;
+
+/// Up to three artists to feature: from what was played and the welcome's picks (those
+/// first while little was played), then from the feed.
+pub fn artists(history: &[Track], chosen: &[String], shelves: &[Shelf]) -> Vec<String> {
+    let played = history
+        .iter()
+        .flat_map(|track| &track.artists)
+        .filter_map(|artist| artist.id.clone());
+    let played: Vec<String> = match history.len() < FEW_PLAYED {
+        true => chosen.iter().cloned().chain(played).collect(),
+        false => played.chain(chosen.iter().cloned()).collect(),
+    };
     let shown = shelves
         .iter()
         .flat_map(|shelf| &shelf.items)
@@ -51,7 +62,7 @@ pub fn artists(history: &[Track], shelves: &[Shelf]) -> Vec<String> {
         });
     let mut seen = HashSet::new();
     played
-        .filter_map(|artist| artist.id.clone())
+        .into_iter()
         .chain(shown)
         .filter(|id| id.starts_with("UC") && seen.insert(id.clone()))
         .take(3)

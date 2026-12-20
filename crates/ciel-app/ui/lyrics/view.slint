@@ -159,7 +159,7 @@ export component LyricsView inherits Rectangle {
                     delay: !root.ready || root.browsing ? 0ms : clamp(i - Lyric.focus, 0, 4) * Lines.follow;
                     easing: Motion.settle;
                 }
-                animate near { duration: Lines.glow; }
+                animate near { duration: Lines.glow; easing: Motion.glide; }
                 function keep() {
                     if self.here { root.aim = self.top; }
                 }
@@ -178,8 +178,8 @@ export component LyricsView inherits Rectangle {
                     visible: place.seen + place.height > 0px && place.seen < root.height;
                     transform-scale: !Lyric.timed || place.lit ? 1 : 0.98;
                     transform-origin: { x: verse.right ? self.width : 0px, y: self.height / 2 };
-                    animate transform-scale { duration: Lines.glow; }
-                    animate background { duration: Motion.quick; }
+                    animate transform-scale { duration: Lines.glow; easing: Motion.glide; }
+                    animate background { duration: Motion.quick; easing: Motion.glide; }
 
                     touch := TouchArea {
                         enabled: Lyric.timed && !verse.gap;
@@ -225,7 +225,7 @@ export component LyricsView inherits Rectangle {
         width: picker.preferred-width;
         height: Lines.pill;
         opacity: root.tools ? 1 : 0;
-        animate opacity { duration: Motion.quick; }
+        animate opacity { duration: Motion.quick; easing: Motion.glide; }
 
         picker := Picker { }
     }
@@ -246,7 +246,7 @@ export component LyricsView inherits Rectangle {
         height: Lines.capsule;
         visible: root.has-lines;
         opacity: root.tools ? 1 : 0;
-        animate opacity { duration: Motion.quick; }
+        animate opacity { duration: Motion.quick; easing: Motion.glide; }
 
         both := HorizontalLayout {
             padding: Lines.pill-inset;

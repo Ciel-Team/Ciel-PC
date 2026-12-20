@@ -25,7 +25,6 @@ use serde_json::json;
 use crate::online::Online;
 
 const SCAN_EVERY: Duration = Duration::from_secs(12);
-const KEY: &str = "connect";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -97,20 +96,23 @@ pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Devices {
     pub fn open(online: &Online, changed: impl Fn() + Send + Sync + 'static) -> Self {
+        // 2.x's own file and shape, so phones it paired stay paired.
         let mut store = online.store();
-        let mut saved = store
-            .settings
-            .get(KEY)
-            .cloned()
-            .unwrap_or_else(|| json!({}));
+        let field = |key: &str| store.connect.get(key).cloned().unwrap_or_default();
+        let mut saved = json!({ "deviceId": field("deviceId"), "name": field("name"), "enabled": field("enabled"), "phones": field("phones") });
         if saved["deviceId"].as_str().is_none() {
             saved["deviceId"] = json!(format!("{:024x}", fastrand::u128(..) >> 32));
-            store.settings.set(KEY, saved.clone());
+            store.connect.set("deviceId", saved["deviceId"].clone());
         }
         drop(store);
-        let phones = saved["phones"]
-            .as_str()
-            .and_then(|sealed| online.unseal(sealed));
+        let phones = match (
+            saved["phones"]["sealed"].as_bool(),
+            saved["phones"]["data"].as_str(),
+        ) {
+            (Some(true), Some(data)) => online.unseal(data),
+            (Some(false), Some(data)) => Some(data.to_owned()),
+            _ => None,
+        };
         let paired: Vec<Paired> = phones
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
@@ -174,20 +176,13 @@ impl Devices {
     }
 
     fn save_setting(&self, key: &str, value: serde_json::Value) {
-        let mut store = self.online.store();
-        let mut saved = store
-            .settings
-            .get(KEY)
-            .cloned()
-            .unwrap_or_else(|| json!({}));
-        saved[key] = value;
-        store.settings.set(KEY, saved);
+        self.online.store().connect.set(key, value);
     }
 
     pub(super) fn save_phones(&self, paired: &[Paired]) {
         let text = serde_json::to_string(paired).unwrap_or_default();
         match self.online.seal(&text) {
-            Ok(sealed) => self.save_setting("phones", json!(sealed)),
+            Ok(sealed) => self.save_setting("phones", json!({ "sealed": true, "data": sealed })),
             Err(problem) => eprintln!("connect: the pairings can’t be saved: {problem:#}"),
         }
     }

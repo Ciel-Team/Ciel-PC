@@ -5,13 +5,15 @@ use serde_json::{Value, json};
 
 use super::{YouTube, pages, panel, read::find, regions::Feed};
 use crate::model::{
-    ArtistPage, BrowsePage, CategoryGroup, Link, ListPage, Radio, SearchResults, Suggestions, Track,
+    ArtistPage, BrowsePage, CategoryGroup, Item, Kind, Link, ListPage, Radio, SearchResults,
+    Suggestions, Track,
 };
 
 /// How many of an artist's top songs are listed.
 const TOP_SONGS: usize = 20;
 const ONLY_SONGS: &str = "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D";
 const ONLY_VIDEOS: &str = "EgWKAQIQAWoKEAkQChAFEAMQBA%3D%3D";
+const ONLY_ARTISTS: &str = "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D";
 /// The same on YouTube's own site.
 const SITE_VIDEOS: &str = "EgIQAQ==";
 
@@ -96,6 +98,22 @@ impl YouTube {
     pub fn search(&self, query: &str) -> Result<SearchResults> {
         let reply = self.call("search", json!({ "query": query }))?;
         Ok(pages::search(&reply))
+    }
+
+    /// Artists only, for the welcome screen's picker.
+    pub fn search_artists(&self, query: &str) -> Result<Vec<Item>> {
+        let reply = self.call("search", json!({ "query": query, "params": ONLY_ARTISTS }))?;
+        Ok(pages::found_items(&reply)
+            .into_iter()
+            .filter(|item| item.kind == Kind::Artist)
+            .collect())
+    }
+
+    /// The most played artists on YouTube Music's charts, for the picker before anything is typed.
+    pub fn top_artists(&self) -> Result<Vec<Item>> {
+        let shelves = pages::shelves(&self.page("FEmusic_charts")?);
+        let items = shelves.into_iter().flat_map(|shelf| shelf.items);
+        Ok(items.filter(|item| item.kind == Kind::Artist).collect())
     }
 
     pub fn search_songs(&self, query: &str) -> Result<Vec<Track>> {

@@ -2,6 +2,7 @@
 
 mod account;
 mod addons;
+mod ai_models;
 mod apple;
 mod artist;
 mod browse;
@@ -29,7 +30,9 @@ mod search;
 mod song;
 mod sound;
 mod spotify;
+mod starter;
 mod stations;
+mod studio;
 mod tint;
 mod updates;
 mod version;
@@ -119,6 +122,9 @@ pub fn join(
     replay::join(app, &screen);
     party::join(app, &screen);
     connect::join(app, &screen);
+    starter::join(app, &screen);
+    ai_models::join(app, &screen);
+    studio::join(app, &screen);
     #[cfg(windows)]
     {
         video::join(&screen);

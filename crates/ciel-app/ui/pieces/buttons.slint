@@ -21,7 +21,7 @@ export component IconButton inherits Pressable {
     Rectangle {
         border-radius: root.radius;
         background: root.on ? Colors.quinary : root.hovered ? root.hover-fill : root.fill;
-        animate background { duration: Motion.quick; }
+        animate background { duration: Motion.quick; easing: Motion.glide; }
     }
 
     Image {
@@ -30,7 +30,7 @@ export component IconButton inherits Pressable {
         source: root.icon;
         colorize: root.hovered || root.on ? root.hover-tint : root.tint;
         opacity: root.held ? 0.6 : 1;
-        animate colorize, opacity { duration: Motion.quick; }
+        animate colorize, opacity { duration: Motion.quick; easing: Motion.glide; }
     }
 }
 
@@ -44,12 +44,12 @@ export component Button inherits Pressable {
     width: text.preferred-width + 2 * root.inset;
     radius: self.height / 2;
     opacity: !root.enabled ? 0.5 : root.held ? 0.8 : 1;
-    animate opacity { duration: Motion.quick; }
+    animate opacity { duration: Motion.quick; easing: Motion.glide; }
 
     Rectangle {
         border-radius: root.radius;
         background: root.kind == "primary" ? Colors.key-fill : root.kind == "danger" ? Colors.red : root.hovered ? Colors.quaternary : Colors.quinary;
-        animate background { duration: Motion.quick; }
+        animate background { duration: Motion.quick; easing: Motion.glide; }
     }
 
     text := Label {

@@ -1,0 +1,123 @@
+// Settings, AI Models: the phone's models, each fetched from this version's release
+// when asked for, and taken off this computer again.
+
+import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Label, Paragraph } from "../pieces/basics.slint";
+import { Button } from "../pieces/buttons.slint";
+import { Group, Line } from "appearance.slint";
+import { Heading, SettingsBody } from "settings.slint";
+import { Page } from "tokens.slint";
+
+export struct ModelRow {
+    title: string,
+    purpose: string,
+    // Its licence and size.
+    about: string,
+    // "missing", "fetching", "ready" or "failed".
+    state: string,
+    progress: float,
+    problem: string,
+}
+
+export global AiModels {
+    in property <[ModelRow]> models;
+    callback fetch(int);
+    callback cancel(int);
+    callback remove(int);
+}
+
+component ModelLine inherits HorizontalLayout {
+    in property <ModelRow> model;
+    callback fetch;
+    callback cancel;
+    callback remove;
+
+    padding-top: Page.row-inset;
+    padding-bottom: Page.row-inset;
+    padding-left: Page.group-inset;
+    padding-right: Page.group-inset;
+    spacing: Page.row-gap;
+
+    Rectangle {
+        width: Page.row-icon;
+        Image {
+            width: Page.row-icon * 0.75;
+            source: root.model.state == "ready" ? Icons.check : Icons.sparkles;
+            colorize: root.model.state == "ready" ? Colors.key-fill : Colors.secondary;
+            animate colorize { duration: Motion.quick; easing: Motion.glide; }
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        spacing: Page.row-text-gap;
+        Label { text: root.model.title; style: Fonts.title-3; }
+        Paragraph { text: root.model.purpose; style: Fonts.callout; }
+        Label {
+            text: root.model.state == "failed" ? root.model.problem : root.model.about;
+            style: Fonts.callout;
+            color: root.model.state == "failed" ? Colors.red : Colors.tertiary;
+        }
+
+        // Slides open while fetching, and fills smoothly.
+        bar := Rectangle {
+            height: root.model.state == "fetching" ? Page.model-bar : 0px;
+            opacity: root.model.state == "fetching" ? 1 : 0;
+            animate height, opacity { duration: Motion.panel; easing: Motion.glide; }
+            width: Page.model-bar-width;
+            border-radius: self.height / 2;
+            background: Colors.selected;
+            Rectangle {
+                x: 0px;
+                width: parent.width * root.model.progress;
+                animate width { duration: Motion.panel; easing: Motion.glide; }
+                border-radius: parent.border-radius;
+                background: Colors.key-fill;
+            }
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        Button {
+            label: root.model.state == "fetching" ? "Cancel" : root.model.state == "ready" ? "Remove" : root.model.state == "failed" ? "Try Again" : "Download";
+            clicked => {
+                if root.model.state == "fetching" {
+                    root.cancel();
+                } else if root.model.state == "ready" {
+                    root.remove();
+                } else {
+                    root.fetch();
+                }
+            }
+        }
+    }
+}
+
+export component AiModelsSettings inherits SettingsBody {
+    title: "AI Models";
+
+    Paragraph {
+        text: "These run on this computer and nothing you play leaves it. Each comes from Ciel’s own release and is checked before it is used. Automix and karaoke fetch theirs when first needed.";
+        color: Colors.secondary;
+    }
+
+    Heading { text: "Models"; }
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            for model[at] in AiModels.models: VerticalLayout {
+                if at > 0: Line { }
+                ModelLine {
+                    model: model;
+                    fetch => { AiModels.fetch(at); }
+                    cancel => { AiModels.cancel(at); }
+                    remove => { AiModels.remove(at); }
+                }
+            }
+        }
+    }
+}

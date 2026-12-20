@@ -45,7 +45,7 @@ export component Slider inherits Rectangle {
         border-radius: self.height / 2;
         background: Colors.quaternary;
         clip: true;
-        animate height { duration: Motion.quick; }
+        animate height { duration: Motion.quick; easing: Motion.glide; }
 
         // The coming mix: no hard edges, as a blend has none in time.
         Rectangle {
@@ -53,14 +53,14 @@ export component Slider inherits Rectangle {
             width: parent.width * max(0, root.mark-to - root.mark-from);
             background: @linear-gradient(90deg, transparent, Colors.tertiary 30%, Colors.tertiary 70%, transparent);
             opacity: root.mark-to > root.mark-from ? 1 : 0;
-            animate opacity { duration: Motion.art; }
+            animate opacity { duration: Motion.art; easing: Motion.glide; }
         }
 
         Rectangle {
             x: 0px;
             width: parent.width * root.shown;
             background: root.active && root.brightens ? Colors.primary : Colors.secondary;
-            animate background { duration: Motion.quick; }
+            animate background { duration: Motion.quick; easing: Motion.glide; }
         }
 
         if root.focused: FocusRing { radius: track.border-radius; }
@@ -123,7 +123,7 @@ export component Switch inherits Pressable {
     Rectangle {
         border-radius: root.radius;
         background: root.checked ? Colors.green : Colors.quaternary;
-        animate background { duration: Motion.switch; }
+        animate background { duration: Motion.switch; easing: Motion.glide; }
     }
 
     Rectangle {
@@ -180,7 +180,7 @@ export component Segments inherits Rectangle {
                 drop-shadow-offset-y: segment.on ? Piece.slider-track / 4 : 0px;
                 drop-shadow-blur: segment.on ? Piece.segment-shadow : 0px;
                 drop-shadow-color: segment.on ? Colors.segment-shadow : transparent;
-                animate background { duration: Motion.quick; }
+                animate background { duration: Motion.quick; easing: Motion.glide; }
             }
 
             text := Label {

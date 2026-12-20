@@ -23,7 +23,7 @@ export component Grabber inherits Rectangle {
     height: Frame.grabber-height;
     border-radius: self.height / 2;
     background: root.pointed ? Colors.grabber-hover : Colors.grabber;
-    animate width, background { duration: Motion.quick; }
+    animate width, background { duration: Motion.quick; easing: Motion.glide; }
 }
 
 export component Controls inherits Rectangle {

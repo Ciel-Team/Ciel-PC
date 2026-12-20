@@ -27,7 +27,6 @@ pub fn join(app: &App, online: &Online) {
     look.set_theme(one_of(&THEMES, &saved["theme"]).into());
     look.set_palette(one_of(&PALETTES, &saved["palette"]).into());
     look.set_accent(one_of(&ACCENTS, &saved["accent"]).into());
-    look.set_live_background(saved["liveBackground"] != false);
     look.set_sidebar_collapsed(saved["sidebarCollapsed"] == true);
     look.set_welcomed(saved["welcomed"] == true);
 
@@ -49,7 +48,6 @@ fn save(look: &Look, file: &mut JsonFile) {
         "theme": look.get_theme().as_str(),
         "palette": look.get_palette().as_str(),
         "accent": look.get_accent().as_str(),
-        "liveBackground": look.get_live_background(),
         "sidebarCollapsed": look.get_sidebar_collapsed(),
         "welcomed": look.get_welcomed(),
     });

@@ -55,7 +55,7 @@ export component FullPlayer inherits Rectangle {
     animate over { duration: Motion.panel; easing: Motion.ease; }
     property <bool> idle;
     property <float> chrome: root.theatre && Music.now.playing && root.idle ? 0 : 1;
-    animate chrome { duration: Motion.panel; }
+    animate chrome { duration: Motion.panel; easing: Motion.glide; }
 
     property <length> pulled;
     property <bool> pulling;
@@ -295,7 +295,7 @@ export component FullPlayer inherits Rectangle {
                         visible: self.opacity > 0;
                         opacity: Music.now.mixing ? 1 : 0;
                         clicked => { Pages.dialog = "mix"; }
-                        animate opacity { duration: Motion.art; }
+                        animate opacity { duration: Motion.art; easing: Motion.glide; }
 
                         name := Label {
                             text: mixing.label;

@@ -137,3 +137,71 @@ fn a_music_video_has_a_picture() {
     let video = youtube.video("XFkzRNyygfk").unwrap();
     assert!(video.bytes > 1_000_000 && video.seconds > 60.0);
 }
+
+#[test]
+#[ignore = "needs the internet"]
+fn artists_can_be_picked() {
+    let youtube = YouTube::connect().unwrap();
+    let top = youtube.top_artists().unwrap();
+    let found = youtube.search_artists("Daft Punk").unwrap();
+    println!(
+        "top {}: {:?}",
+        top.len(),
+        top.iter()
+            .take(5)
+            .map(|a| (&a.title, &a.id, a.thumbnail.is_some()))
+            .collect::<Vec<_>>()
+    );
+    println!(
+        "found {}: {:?}",
+        found.len(),
+        found
+            .iter()
+            .take(3)
+            .map(|a| (&a.title, &a.id))
+            .collect::<Vec<_>>()
+    );
+    assert!(top.len() >= 10, "the charts list artists");
+    assert!(
+        found
+            .first()
+            .is_some_and(|artist| artist.title == "Daft Punk" && artist.id.starts_with("UC"))
+    );
+}
+
+#[test]
+#[ignore = "needs the internet"]
+fn studio_makes_a_playlist() {
+    use ciel_core::studio;
+    let youtube = YouTube::connect().unwrap();
+    let brief = studio::parse(
+        "20 songs for a rainy late-night drive, alternative r&b and uk garage, start mellow and build",
+    );
+    let started = std::time::Instant::now();
+    let progress = |p: studio::Progress| {
+        println!(
+            "searched {} of {}, {} found",
+            p.searched, p.searches, p.found
+        )
+    };
+    let draft = studio::generate(
+        &youtube,
+        &brief,
+        &studio::Taste::default(),
+        None,
+        &[],
+        &Default::default(),
+        &progress,
+    );
+    println!("{} songs in {:?}", draft.len(), started.elapsed());
+    for d in draft.iter().take(8) {
+        println!(
+            "  {:.2} {} – {} ({})",
+            d.score,
+            d.track.title,
+            d.track.artist_line(),
+            d.reasons.join("; ")
+        );
+    }
+    assert!(draft.len() >= 15, "{}", draft.len());
+}

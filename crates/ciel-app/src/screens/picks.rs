@@ -50,6 +50,21 @@ impl Picks {
         let app = self.screen.window.unwrap();
         let signed_in = app.global::<Account>().get_signed_in();
         let activity = app.global::<Browse>().get_activity().to_string();
+        let saved = self
+            .screen
+            .online
+            .store()
+            .settings
+            .get(super::starter::KEY)
+            .cloned();
+        let mut chosen: Vec<String> = saved
+            .iter()
+            .filter_map(|saved| saved.as_array())
+            .flatten()
+            .filter_map(|artist| artist["browseId"].as_str().map(str::to_owned))
+            .collect();
+        // A different few of them lead each time.
+        fastrand::shuffle(&mut chosen);
         let (shown, songs) = (self.shown.clone(), self.screen.songs.clone());
         self.screen.ask(
             move |youtube| {
@@ -64,7 +79,7 @@ impl Picks {
                     eprintln!("history: {problem:#}");
                     Vec::new()
                 });
-                let ids = picks::artists(&history, &shelves);
+                let ids = picks::artists(&history, &chosen, &shelves);
                 let artists: Vec<_> = ids
                     .iter()
                     .filter_map(|id| youtube.artist(id).ok())

@@ -2,73 +2,8 @@ import { Fonts, Look, Motion, Sizes, Welcome } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
 import { Backdrop } from "backdrop.slint";
+import { ArtistPicker } from "artists.slint";
 import { Frame } from "tokens.slint";
-
-component Option inherits Rectangle {
-    border-radius: Frame.welcome-card-radius;
-    background: Welcome.card;
-    backdrop-blur: Frame.welcome-blur;
-    border-width: Sizes.hairline;
-    border-color: Welcome.card-edge;
-
-    HorizontalLayout {
-        padding: Frame.welcome-card-inset;
-        spacing: Frame.welcome-card-gap;
-        Rectangle {
-            width: Frame.welcome-tile;
-            height: Frame.welcome-tile;
-            border-radius: Frame.welcome-tile-radius;
-            background: Welcome.tile;
-            Image {
-                width: Frame.welcome-tile-icon;
-                source: Icons.sparkles;
-                colorize: Welcome.text;
-            }
-        }
-
-        VerticalLayout {
-            alignment: center;
-            spacing: Frame.welcome-copy-gap;
-            Label { text: "Live background"; style: Fonts.body-bold; color: Welcome.text; }
-
-            Label { text: "Animate the background inside Ciel."; color: Welcome.detail; }
-        }
-
-        VerticalLayout {
-            alignment: center;
-            toggle := Pressable {
-                width: Frame.welcome-switch-width;
-                height: Frame.welcome-switch-height;
-                radius: self.height / 2;
-                label: "Live background";
-                accessible-role: switch;
-                accessible-checkable: true;
-                accessible-checked: Look.live-background;
-                clicked => { Look.live-background = !Look.live-background; }
-
-                Rectangle {
-                    border-radius: toggle.radius;
-                    background: Look.live-background ? Welcome.switch-on : Welcome.switch-off;
-                    animate background { duration: Motion.quick; }
-                }
-
-                Rectangle {
-                    x: Look.live-background ? parent.width - self.width - Frame.welcome-thumb-inset : Frame.welcome-thumb-inset;
-                    width: Frame.welcome-thumb;
-                    height: Frame.welcome-thumb;
-                    border-radius: self.width / 2;
-                    background: Welcome.button;
-                    animate x { duration: Motion.quick; }
-                    if Look.live-background: Image {
-                        width: Frame.welcome-check;
-                        source: Icons.check;
-                        colorize: Welcome.check;
-                    }
-                }
-            }
-        }
-    }
-}
 
 component Name inherits Pressable {
     in property <string> link;
@@ -86,6 +21,8 @@ component Name inherits Pressable {
 // Shown once, the first time Ciel opens.
 export component WelcomeScreen inherits Rectangle {
     callback entered;
+    // The welcome, then the artist picker.
+    property <bool> picking;
 
     property <bool> short: root.height <= Frame.welcome-short;
 
@@ -112,6 +49,12 @@ export component WelcomeScreen inherits Rectangle {
             Label { text: "Ciel"; style: Fonts.welcome-brand; color: Welcome.text; }
         }
     }
+
+    // Steps aside, easing out, for the picker.
+    Rectangle {
+        opacity: root.picking ? 0 : 1;
+        visible: self.opacity > 0;
+        animate opacity { duration: Motion.sheet-close; easing: Motion.glide; }
 
     VerticalLayout {
         width: min(Frame.welcome-width, root.width - 2 * Frame.welcome-edge-least);
@@ -161,20 +104,16 @@ export component WelcomeScreen inherits Rectangle {
 
         Rectangle { height: Frame.welcome-after-text; }
 
-        Option { }
-
-        Rectangle { height: Frame.welcome-after-option; }
-
         enter := Pressable {
             height: Frame.welcome-button;
             radius: Frame.welcome-button-radius;
             label: "Enter Ciel";
-            clicked => { root.entered(); }
+            clicked => { root.picking = true; }
 
             Rectangle {
                 border-radius: enter.radius;
                 background: enter.hovered ? Welcome.button-hover : Welcome.button;
-                animate background { duration: Motion.quick; }
+                animate background { duration: Motion.quick; easing: Motion.glide; }
             }
 
             HorizontalLayout {
@@ -193,6 +132,7 @@ export component WelcomeScreen inherits Rectangle {
             }
         }
     }
+    }
 
     HorizontalLayout {
         x: clamp(root.width * 0.05, Frame.welcome-edge-least, Frame.welcome-edge-most);
@@ -208,5 +148,11 @@ export component WelcomeScreen inherits Rectangle {
         Label { text: " & "; color: Welcome.foot; }
 
         Name { label: "0synix"; link: "https://github.com/0xsynix"; }
+    }
+
+    ArtistPicker {
+        showing: root.picking;
+        visible: root.picking;
+        finished => { root.entered(); }
     }
 }

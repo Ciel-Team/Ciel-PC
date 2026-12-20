@@ -118,6 +118,15 @@ export component SettingsPage inherits SettingsBody {
             Line { }
 
             LinkRow {
+                icon: Icons.sparkles;
+                title: "AI Models";
+                detail: "Download and remove the models Ciel runs here";
+                opened => { Pages.open("/settings/ai-models"); }
+            }
+
+            Line { }
+
+            LinkRow {
                 icon: Icons.waveform;
                 title: "Sound and Downloads";
                 detail: "Exclusive output, downloads, Audio Lab";

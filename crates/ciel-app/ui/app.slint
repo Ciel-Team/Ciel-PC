@@ -7,14 +7,15 @@ import { Song } from "song.slint";
 import { Button } from "pieces/buttons.slint";
 import { Dialog, PageMessage, ToastView } from "pieces/messages.slint";
 import { Piece } from "pieces/tokens.slint";
-import { Backdrop } from "frame/backdrop.slint";
 import { MenuLayer } from "frame/menus.slint";
 import { PlayerBar } from "frame/player-bar.slint";
 import { SidePanel } from "frame/side-panel.slint";
 import { SoftwareUpdate, UpdateDialog } from "update.slint";
+import { MigrateDialog, SupportDialog } from "dialogs.slint";
 import { Sidebar } from "frame/sidebar.slint";
 import { Frame } from "frame/tokens.slint";
 import { WelcomeScreen } from "frame/welcome.slint";
+import { ArtistChoice, Starter } from "frame/artists.slint";
 import { WindowControls } from "frame/window-controls.slint";
 import { ListPageView } from "pages/list.slint";
 import { Appearance } from "pages/appearance.slint";
@@ -23,6 +24,8 @@ import { DesktopSettings, PlaybackSettings, SettingsPage } from "pages/settings.
 import { Replay, ReplayPage, ReplayStory } from "pages/replay.slint";
 import { Party, ListenTogetherPage } from "pages/listen-together.slint";
 import { Connect, ConnectSettings } from "pages/connect.slint";
+import { AiModels, AiModelsSettings, ModelRow } from "pages/ai-models.slint";
+import { Studio, StudioPage, StudioRow } from "pages/studio.slint";
 import { ArtistPage } from "pages/artist.slint";
 import { BrowsePage, MoodsPage } from "pages/browse.slint";
 import { LibraryPage, NotFoundPage, WatchPage } from "pages/library.slint";
@@ -50,32 +53,11 @@ import { TaskbarPlayer } from "outside/taskbar.slint";
 import { MiniPlayer } from "outside/mini.slint";
 
 export { MiniPlayer, Outside, TaskbarPlayer, TrayMenu }
+export { AiModels, ArtistChoice, ModelRow, Starter, Studio, StudioRow }
 export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Connect, Lyric, Menus, Mix, Moving, Music, Pages, Party, Pictures, Replay, Saved, SignIn, SoftwareUpdate, Song, Sound, Spotify, Toast }
 
-component SupportDialog inherits Dialog {
-    title: "Support Ciel";
-    text: "Support Ciel, visit the website, or join the Discord Server.";
-    no: "Close";
-
-    HorizontalLayout {
-        alignment: center;
-        spacing: Piece.dialog-button-gap;
-        for link in [
-            { label: "Donate", address: "https://ko-fi.com/diimhaze" },
-            { label: "Discord Server", address: "https://discord.gg/SErc8vKExE" },
-            { label: "Website", address: "https://ciel.party" },
-        ]: Button {
-            label: link.label;
-            clicked => {
-                Platform.open-url(link.address);
-                root.cancelled();
-            }
-        }
-    }
-}
-
 export component App inherits Window {
-    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || Pages.page == "/settings/sound" || Pages.page == "/settings" || Pages.page == "/settings/playback" || Pages.page == "/settings/desktop" || Pages.page == "/replay" || Pages.page == "/listen-together" || Pages.page == "/settings/connect" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library" || Pages.page == "/spotify" || Pages.page == "/radio" || Pages.page.starts-with("/watch");
+    property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || Pages.page == "/settings/sound" || Pages.page == "/settings" || Pages.page == "/settings/playback" || Pages.page == "/settings/desktop" || Pages.page == "/replay" || Pages.page == "/listen-together" || Pages.page == "/settings/connect" || Pages.page == "/settings/ai-models" || Pages.page == "/studio" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library" || Pages.page == "/spotify" || Pages.page == "/radio" || Pages.page.starts-with("/watch");
     property <bool> artist: Pages.page.starts-with("/artist/");
     property <bool> browse: Pages.page == "/explore" || Pages.page.starts-with("/browse/") || Pages.page.starts-with("/library/");
     property <bool> list: Pages.page.starts-with("/album/") || Pages.page.starts-with("/playlist/") || Pages.page.starts-with("/spotify/playlist/");
@@ -184,6 +166,7 @@ export component App inherits Window {
     animate sheet-fade {
         delay: Music.full ? 0ms : Motion.sheet-hold;
         duration: Music.full ? 0ms : Motion.sheet-fade;
+        easing: Motion.glide;
     }
     // Only the player fills the screen.
     property <bool> full: Music.full;
@@ -196,9 +179,8 @@ export component App inherits Window {
 
         Rectangle {
             background: Colors.ground;
-            animate background { duration: Motion.theme; }
+            animate background { duration: Motion.theme; easing: Motion.glide; }
 
-            if Look.live-background && !Look.tinted: Backdrop { }
 
             content := Rectangle {
                 x: side.width;
@@ -222,6 +204,8 @@ export component App inherits Window {
                 if Pages.page == "/replay": ReplayPage { }
                 if Pages.page == "/listen-together": ListenTogetherPage { }
                 if Pages.page == "/settings/connect": ConnectSettings { }
+                if Pages.page == "/settings/ai-models": AiModelsSettings { }
+                if Pages.page == "/studio": StudioPage { }
 
                 if root.list: ListPageView { }
 
@@ -362,6 +346,18 @@ export component App inherits Window {
 
         if Pages.dialog == "support": SupportDialog {
             opacity: root.asking;
+            cancelled => {
+                Pages.dialog = "";
+                keys.focus();
+            }
+        }
+
+        if Pages.dialog == "migrate": MigrateDialog {
+            opacity: root.asking;
+            accepted => {
+                Platform.open-url("https://github.com/diimhaze/Ciel-Desktop/releases/tag/v2.1.0");
+                self.cancelled();
+            }
             cancelled => {
                 Pages.dialog = "";
                 keys.focus();

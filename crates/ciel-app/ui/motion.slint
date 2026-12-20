@@ -33,7 +33,7 @@ export component MovingPicture inherits Image {
     height: 100%;
     image-fit: cover;
     opacity: self.source.width > 0 ? 1 : 0;
-    animate opacity { duration: Motion.clip; }
+    animate opacity { duration: Motion.clip; easing: Motion.glide; }
 }
 
 // The playing song's. Nothing is fetched until this is on screen.

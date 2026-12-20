@@ -129,7 +129,7 @@ pub fn join(app: &App, screen: &Screen) {
         let Some(file) = lock(&kept).ready.clone() else {
             return;
         };
-        // shortcut: these are 2.x's NSIS switches; check them against 3.0's own installer in phase 9.
+        // 2.x's NSIS switches, which installer/ciel.nsi takes too: /S quietly, --force-run to reopen.
         match Command::new(&file)
             .args(["--updated", "/S", "--force-run"])
             .spawn()

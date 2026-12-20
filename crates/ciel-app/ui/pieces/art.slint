@@ -20,7 +20,7 @@ export component Artwork inherits Rectangle {
         source: root.near && root.source != "" ? Pictures.find(root.source, root.width, Pictures.loaded) : @image-url("");
         image-fit: cover;
         opacity: self.source.width > 0 ? 1 : 0;
-        animate opacity { duration: Motion.art; }
+        animate opacity { duration: Motion.art; easing: Motion.glide; }
     }
 
     @children

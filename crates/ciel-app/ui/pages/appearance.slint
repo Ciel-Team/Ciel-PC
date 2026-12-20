@@ -178,22 +178,6 @@ export component Appearance inherits PageBody {
             VerticalLayout {
                 padding: Sizes.hairline;
                 SettingRow {
-                    icon: Icons.layers;
-                    title: "Live background";
-                    detail: "Animate the Ciel background throughout the app.";
-                    Switch {
-                        label: "Live background";
-                        checked: Look.live-background;
-                        clicked => {
-                            Look.live-background = !Look.live-background;
-                            Look.save();
-                        }
-                    }
-                }
-
-                Line { }
-
-                SettingRow {
                     icon: Icons.palette;
                     title: "Theme";
                     Segments {

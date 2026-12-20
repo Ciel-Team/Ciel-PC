@@ -7,10 +7,12 @@ mod online;
 mod pictures;
 mod player;
 mod screens;
+mod sharpen;
 #[cfg(windows)]
 mod sign_in;
 #[cfg(windows)]
 mod spotify_page;
+mod text_model;
 
 use std::{
     env,
@@ -53,7 +55,13 @@ fn run() -> Result<()> {
     let profile = identity.profile()?;
     let library = Library::open(&profile, identity.music())
         .context("neither the Music folder nor app data can be written to")?;
-    let online = Online::new(&profile, Store::open(&profile, &library)?);
+    let mut store = Store::open(&profile, &library)?;
+    // Ciel 2's export, if 2.1.0 left one: a failure only means it is tried next time.
+    let carried = ciel_core::migration::import(&profile, &mut store, &library.root)
+        .inspect_err(|problem| eprintln!("migration: {problem:#}"))
+        .ok()
+        .flatten();
+    let online = Online::new(&profile, store);
     models::find_in(&profile);
 
     slint::BackendSelector::new()
@@ -68,8 +76,10 @@ fn run() -> Result<()> {
         ciel_core::downloads::Downloads::new(&library),
     )?;
     open_asked(&app, &args);
+    tell_migration(&app, &online, &profile, carried);
     // Today's odds of asking for support when Ciel opens.
-    if RandomState::new().hash_one(0).is_multiple_of(20) {
+    let free = app.global::<Pages>().get_dialog().is_empty();
+    if free && RandomState::new().hash_one(0).is_multiple_of(20) {
         app.global::<Pages>().set_dialog("support".into());
     }
 
@@ -91,6 +101,34 @@ fn run() -> Result<()> {
     replay.finish();
     let session = online.save_session();
     online.store().save().and(session)
+}
+
+/// Says what came over from Ciel 2, or offers 2.1.0 once to someone who used 2.x without it.
+fn tell_migration(
+    app: &App,
+    online: &Online,
+    profile: &std::path::Path,
+    carried: Option<ciel_core::migration::Carried>,
+) {
+    if let Some(carried) = carried {
+        let said = format!(
+            "Brought over from Ciel 2: {} settings, {} plays, {} songs",
+            carried.settings, carried.sessions, carried.songs
+        );
+        return app.global::<Toast>().invoke_say(said.into());
+    }
+    let mut store = online.store();
+    let exported = ciel_core::migration::export_file(profile).exists();
+    if exported
+        || !ciel_core::migration::used_two(profile)
+        || store.settings.get("migrationOffered").is_some()
+    {
+        return;
+    }
+    store
+        .settings
+        .set("migrationOffered", serde_json::json!(true));
+    app.global::<Pages>().set_dialog("migrate".into());
 }
 
 /// Opens the first argument that is one of Ciel's links, if any, and the mini player if

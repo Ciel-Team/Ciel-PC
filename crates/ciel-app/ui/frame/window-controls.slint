@@ -10,7 +10,7 @@ component WindowButton inherits Rectangle {
     width: Sizes.window-button;
     height: Sizes.window-button;
     background: touch.has-hover ? (root.closes ? Colors.red : Colors.quinary) : transparent;
-    animate background { duration: Motion.quick; }
+    animate background { duration: Motion.quick; easing: Motion.glide; }
 
     accessible-role: button;
     accessible-label: root.label;
@@ -23,7 +23,7 @@ component WindowButton inherits Rectangle {
         height: root.icon-size;
         source: root.icon;
         colorize: !touch.has-hover ? Colors.secondary : root.closes ? Colors.on-color : Colors.primary;
-        animate colorize { duration: Motion.quick; }
+        animate colorize { duration: Motion.quick; easing: Motion.glide; }
     }
 }
 

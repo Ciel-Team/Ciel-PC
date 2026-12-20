@@ -64,8 +64,8 @@ pub fn find_models_with(finder: impl Fn(&ModelFile) -> Result<PathBuf> + Send + 
 }
 
 /// A model, loaded when it is first asked.
-struct Model {
-    file: ModelFile,
+pub struct Model {
+    pub file: ModelFile,
     loaded: Mutex<Option<Session>>,
 }
 
@@ -81,12 +81,24 @@ static VOCALS: Model = Model::new(ModelFile {
 });
 
 impl Model {
-    const fn new(file: ModelFile) -> Self {
+    pub const fn new(file: ModelFile) -> Self {
         let loaded = Mutex::new(None);
         Self { file, loaded }
     }
 
-    fn run(&self, shape: Vec<usize>, input: Vec<f32>) -> Result<Vec<Vec<f32>>> {
+    /// Runs it on one tensor of floats, giving each output's floats.
+    pub fn run(&self, shape: Vec<usize>, input: Vec<f32>) -> Result<Vec<Vec<f32>>> {
+        self.with(|session| {
+            let outputs = session.run(ort::inputs![Tensor::from_array((shape, input))?])?;
+            outputs
+                .iter()
+                .map(|(_, value)| Ok(value.try_extract_tensor::<f32>()?.1.to_vec()))
+                .collect()
+        })
+    }
+
+    /// Hands the loaded session to `work`, for inputs `run` can't give.
+    pub fn with<T>(&self, work: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
         static ENVIRONMENT: OnceLock<Option<ort::environment::Environment>> = OnceLock::new();
         let environment = ENVIRONMENT
             .get_or_init(|| ort::init().with_name("ciel").build().ok())
@@ -100,11 +112,12 @@ impl Model {
                 none.insert(Session::builder(environment)?.commit_from_file(finder(&self.file)?)?)
             }
         };
-        let outputs = session.run(ort::inputs![Tensor::from_array((shape, input))?])?;
-        outputs
-            .iter()
-            .map(|(_, value)| Ok(value.try_extract_tensor::<f32>()?.1.to_vec()))
-            .collect()
+        work(session)
+    }
+
+    /// Lets go of its memory until it is asked again.
+    pub fn rest(&self) {
+        *self.loaded.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 }
 

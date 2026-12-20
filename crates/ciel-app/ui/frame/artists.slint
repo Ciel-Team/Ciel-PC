@@ -1,0 +1,185 @@
+// The second welcome step: a few artists you love, which Home's picks start from until
+// Ciel has heard what you play. As the phone's onboarding does it.
+
+import { Fonts, Motion, Welcome } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
+import { Pictures } from "../state.slint";
+import { SearchField } from "../pages/search.slint";
+import { Frame } from "tokens.slint";
+
+export struct ArtistChoice {
+    id: string,
+    name: string,
+    art: string,
+    picked: bool,
+}
+
+export global Starter {
+    // The picked ones first, then the charts' artists or what the search found.
+    in property <[ArtistChoice]> shown;
+    in property <int> picked;
+    in property <bool> busy;
+    out property <int> least: 3;
+    out property <int> most: 12;
+    callback search(string);
+    callback toggle(string);
+    // Saves the picks.
+    callback keep();
+}
+
+component ArtistTile inherits Pressable {
+    in property <ArtistChoice> choice;
+
+    label: root.choice.name;
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: root.choice.picked;
+    radius: Frame.welcome-tile-radius;
+
+    VerticalLayout {
+        alignment: start;
+        spacing: Frame.starter-name-gap;
+        HorizontalLayout {
+            alignment: center;
+            photo := Rectangle {
+                width: Frame.starter-photo;
+                height: Frame.starter-photo;
+                border-radius: self.width / 2;
+                clip: true;
+                background: Welcome.tile;
+                // Grows a little under the pointer and when picked, easing both ways.
+                property <float> grow: root.choice.picked ? 1.0 : root.hovered ? 1.04 : 0.96;
+                animate grow { duration: Motion.art; easing: Motion.glide; }
+                transform-scale: self.grow;
+
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    image-fit: cover;
+                    source: root.choice.art != "" ? Pictures.find(root.choice.art, Frame.starter-photo, Pictures.loaded) : @image-url("");
+                }
+
+                Rectangle {
+                    background: Welcome.shade;
+                    opacity: root.choice.picked ? 1 : 0;
+                    animate opacity { duration: Motion.quick; easing: Motion.glide; }
+                    Image {
+                        width: Frame.starter-tick;
+                        source: Icons.check;
+                        colorize: Welcome.button;
+                    }
+                }
+
+                Rectangle {
+                    border-radius: self.width / 2;
+                    border-width: root.choice.picked ? Frame.starter-ring : 0px;
+                    border-color: Welcome.button;
+                    animate border-width { duration: Motion.quick; easing: Motion.glide; }
+                }
+            }
+        }
+
+        Label {
+            text: root.choice.name;
+            style: Fonts.body-bold;
+            color: Welcome.text;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+export component ArtistPicker inherits Rectangle {
+    // Shown once the welcome is done; it rises into place.
+    in property <bool> showing;
+    callback finished;
+
+    property <length> across: min(Frame.starter-width, root.width - 2 * Frame.welcome-edge-least);
+    property <int> columns: max(2, floor(self.across / Frame.starter-cell));
+
+    opacity: root.showing ? 1 : 0;
+    animate opacity { duration: Motion.sheet-open; easing: Motion.glide; }
+
+    VerticalLayout {
+        x: (root.width - root.across) / 2;
+        y: root.showing ? Frame.welcome-edge-least : Frame.welcome-edge-least + Frame.starter-rise;
+        animate y { duration: Motion.sheet-open; easing: Motion.glide; }
+        width: root.across;
+        height: root.height - 2 * Frame.welcome-edge-least;
+        spacing: Frame.starter-gap;
+
+        Label { text: "Choose artists you like."; style: Fonts.welcome-brand; color: Welcome.text; }
+
+        Paragraph {
+            text: "Pick " + Starter.least + " or more and Home starts from them. " + Starter.picked + " of " + Starter.most + " picked.";
+            style: Fonts.welcome-text;
+            color: Welcome.soft;
+        }
+
+        SearchField {
+            placeholder: "Search for an artist";
+            outlined: true;
+            edited(text) => { Starter.search(text); }
+            accepted(text) => { Starter.search(text); }
+        }
+
+        Flickable {
+            vertical-stretch: 1;
+            content-height: ceil(Starter.shown.length / root.columns) * Frame.starter-row;
+
+            for choice[at] in Starter.shown: ArtistTile {
+                x: mod(at, root.columns) * root.across / root.columns;
+                y: floor(at / root.columns) * Frame.starter-row;
+                width: root.across / root.columns;
+                height: Frame.starter-row - Frame.starter-name-gap;
+                choice: choice;
+                clicked => { Starter.toggle(choice.id); }
+            }
+
+            if Starter.busy && Starter.shown.length == 0: Label {
+                text: "Finding artists…";
+                color: Welcome.detail;
+                horizontal-alignment: center;
+            }
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            spacing: Frame.welcome-mark-gap;
+
+            skip := Pressable {
+                width: Frame.starter-cell;
+                height: Frame.welcome-button;
+                radius: Frame.welcome-button-radius;
+                label: "Skip";
+                clicked => { root.finished(); }
+                Rectangle {
+                    border-radius: skip.radius;
+                    background: skip.hovered ? Welcome.tile : transparent;
+                    animate background { duration: Motion.quick; easing: Motion.glide; }
+                }
+                Label { text: skip.label; style: Fonts.welcome-button; color: Welcome.text; horizontal-alignment: center; }
+            }
+
+            go := Pressable {
+                width: Frame.starter-cell + Frame.starter-photo;
+                height: Frame.welcome-button;
+                radius: Frame.welcome-button-radius;
+                label: "Continue";
+                enabled: Starter.picked >= Starter.least;
+                clicked => {
+                    Starter.keep();
+                    root.finished();
+                }
+                Rectangle {
+                    border-radius: go.radius;
+                    background: go.hovered ? Welcome.button-hover : Welcome.button;
+                    opacity: go.enabled ? 1 : 0.45;
+                    animate background, opacity { duration: Motion.quick; easing: Motion.glide; }
+                }
+                Label { text: go.label; style: Fonts.welcome-button; color: Welcome.button-text; horizontal-alignment: center; }
+            }
+        }
+    }
+}

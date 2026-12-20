@@ -25,3 +25,6 @@ pub const RATE: u32 = 48_000;
 
 /// One moment of sound: left and right.
 pub type Frame = [f32; 2];
+
+/// The models' runtime, for the app's own models.
+pub use ort;

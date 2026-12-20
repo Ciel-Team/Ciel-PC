@@ -12,7 +12,7 @@ use std::{
 
 use anyhow::Result;
 use ciel_audio::{
-    analysis::{resample::resample, vocal_mask},
+    analysis::resample::resample,
     karaoke::{LATENCY, MODEL_RATE, STEP_SEC, Singing, WINDOW_SAMPLES, Window, needed_windows},
 };
 
@@ -107,7 +107,7 @@ impl Karaoke {
             };
             let (left, right) = (slice(&samples[0]), slice(&samples[1]));
             let mask = (!left.is_empty())
-                .then(|| vocal_mask(&left, &right))
+                .then(|| crate::models::voice_mask(&left, &right))
                 .flatten();
             let mut songs = songs.lock().unwrap_or_else(PoisonError::into_inner);
             let Some(audio) = songs.get_mut(&id) else {
