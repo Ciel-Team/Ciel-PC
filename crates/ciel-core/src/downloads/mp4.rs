@@ -57,7 +57,7 @@ fn boxes(bytes: &[u8], start: usize, end: usize) -> Vec<Box_> {
         } else if raw == 0 {
             size = end - at;
         }
-        if size < header || at + size > end {
+        if size < header || at.checked_add(size).is_none_or(|stop| stop > end) {
             break;
         }
         found.push(Box_ {
@@ -173,6 +173,10 @@ pub fn tag(bytes: &[u8], tags: &Tagging) -> Vec<u8> {
         false => offset,
     };
     for (content, end, wide) in tables {
+        // A table too short for its own header is left as it is.
+        if content + 8 > end {
+            continue;
+        }
         let count = u32_at(bytes, content + 4);
         let width = if wide { 8 } else { 4 };
         for i in 0..count {
@@ -240,6 +244,47 @@ mod tests {
         assert!(text.contains("Song") && text.contains("Singer") && text.contains("covr"));
         // Tagging again replaces, rather than adds.
         assert_eq!(tag(&tagged, &tags), tagged);
+    }
+
+    #[test]
+    fn a_damaged_song_is_never_a_panic() {
+        use crate::stress::survives;
+        let tags = Tagging {
+            title: "Song".into(),
+            cover: Some(b"PNG".to_vec()),
+            ..Tagging::default()
+        };
+        let hurt = |file: &mut Vec<u8>, rng: &mut fastrand::Rng| {
+            if file.is_empty() {
+                return;
+            }
+            let at = rng.usize(..file.len());
+            let size: [u8; 4] = match rng.u8(..3) {
+                0 => [0, 0, 0, 1],
+                1 => [0, 0, 0, rng.u8(..16)],
+                _ => rng.u32(..).to_be_bytes(),
+            };
+            match rng.u8(..6) {
+                // A box's size: wrong, tiny, or 1 with a 64-bit size after it.
+                4 => file
+                    .splice(at..(at + 4).min(file.len()), size)
+                    .for_each(drop),
+                5 => {
+                    file.splice(at..(at + 4).min(file.len()), [0, 0, 0, 1])
+                        .for_each(drop);
+                    let wide = (at + 8).min(file.len());
+                    file.splice(wide..(wide + 8).min(file.len()), [0xff; 8])
+                        .for_each(drop);
+                }
+                0 => file[at] = 0xff,
+                1 => file[at] = 0,
+                2 => file[at] ^= 1 << rng.u8(..8),
+                _ => file.truncate(at),
+            }
+        };
+        survives("mp4 tag", &file(), 20_000, hurt, |bytes| {
+            drop(tag(bytes, &tags))
+        });
     }
 
     #[test]

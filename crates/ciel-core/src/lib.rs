@@ -22,6 +22,8 @@ pub mod replay;
 pub mod scrobble;
 pub mod spotify;
 pub mod store;
+#[cfg(test)]
+mod stress;
 pub mod studio;
 pub mod updates;
 pub mod youtube;

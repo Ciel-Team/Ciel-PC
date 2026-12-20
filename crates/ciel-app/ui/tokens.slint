@@ -224,6 +224,21 @@ export global Motion {
         return Look.still ? 0ms : time;
     }
 
+    // 2.x's symbol bounce (symbolBounce.ts, after Jetpack SF Symbols' ByLayer bounce): up a
+    // quarter, down past rest, then still, in three equal parts of 700 ms. `t` runs 0 to 1;
+    // the answer is a share of the symbol's height, up being less than zero.
+    out property <duration> bounce: 700ms;
+    public pure function bounce-at(t: float) -> float {
+        if t <= 0 || t >= 1 { return 0; }
+        if t < root.part { return -0.25 * root.smooth(t / root.part); }
+        if t < 2 * root.part { return -0.25 + 0.3406 * root.smooth(t / root.part - 1); }
+        return 0.0906 * (1 - root.smooth((t - 2 * root.part) / (1 - 2 * root.part)));
+    }
+    property <float> part: 216.67 / 700;
+    pure function smooth(u: float) -> float {
+        return u * u * (3 - 2 * u);
+    }
+
     out property <duration> sheet-open: root.unless-still(420ms);
     out property <duration> sheet-close: root.unless-still(360ms);
     out property <duration> sheet-art: root.unless-still(520ms);

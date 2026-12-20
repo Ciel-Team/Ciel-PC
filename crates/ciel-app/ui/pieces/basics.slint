@@ -52,6 +52,8 @@ export component Pressable inherits Rectangle {
     out property <bool> hovered: touch.has-hover;
     out property <bool> held: touch.pressed;
     out property <bool> focused;
+    // Counts the clicks, so what is drawn inside can answer one (a symbol bounces).
+    out property <int> clicks;
     // Only when `draggable`: how far down it has been pulled, and letting go.
     in property <bool> draggable;
     callback clicked;
@@ -70,7 +72,12 @@ export component Pressable inherits Rectangle {
         enabled: root.enabled;
         mouse-cursor: pointer;
         property <bool> dragging;
-        clicked => { if !self.dragging { root.clicked(); } }
+        clicked => {
+            if !self.dragging {
+                root.clicks += 1;
+                root.clicked();
+            }
+        }
         moved => {
             self.dragging = self.dragging || (root.draggable && abs(self.mouse-y - self.pressed-y) > Piece.drag-least);
             if self.dragging { root.dragged(self.mouse-y - self.pressed-y); }

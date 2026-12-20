@@ -4,6 +4,7 @@ import { MenuRow } from "../state.slint";
 import { Artwork } from "art.slint";
 import { Label } from "basics.slint";
 import { Piece } from "tokens.slint";
+import { Symbol } from "symbol.slint";
 
 // A symbol over a word, for what is done most.
 component Tile inherits Rectangle {
@@ -33,8 +34,9 @@ component Tile inherits Rectangle {
 
         Rectangle {
             height: Piece.menu-icon;
-            Image {
+            Symbol {
                 width: Piece.menu-icon;
+                height: Piece.menu-icon;
                 source: root.choice.icon;
                 colorize: root.choice.checked ? Colors.key : Colors.primary;
             }
@@ -85,8 +87,9 @@ component Row inherits Rectangle {
 
             if root.choice.icon.width > 0: Rectangle {
                 width: Piece.menu-icon;
-                Image {
+                Symbol {
                     width: Piece.icon;
+                    height: Piece.icon;
                     source: root.choice.icon;
                     colorize: root.choice.danger ? Colors.red : Colors.secondary;
                 }

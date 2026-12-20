@@ -1,0 +1,49 @@
+// A symbol that bounces as 2.x's SymbolIcon does: when it appears, when its control is
+// pressed (`bounce()`), and when it changes, as a star filling in. Play, pause, skip,
+// more and the chevrons stay `still`, as on the phone. Reduced motion stills them all.
+// shortcut: the whole symbol bounces, where 2.x lifts each layer 50 ms after the last;
+// split the icons into layers if that difference is ever noticed.
+
+import { Look, Motion } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+
+export component Symbol inherits Rectangle {
+    in property <image> source;
+    in property <color> colorize;
+    in property <bool> still;
+    property <duration> began;
+    property <bool> bouncing;
+
+    property <bool> resting: root.still || root.source == Icons.play || root.source == Icons.pause
+        || root.source == Icons.next || root.source == Icons.previous || root.source == Icons.more
+        || root.source == Icons.chevron-down || root.source == Icons.chevron-left || root.source == Icons.chevron-right;
+
+    public function bounce() {
+        if root.resting || Look.still {
+            return;
+        }
+        root.began = animation-tick();
+        root.bouncing = false;
+        root.bouncing = true;
+        clock.restart();
+    }
+
+    init => { root.bounce(); }
+    changed source => { root.bounce(); }
+
+    clock := Timer {
+        interval: Motion.bounce;
+        running: root.bouncing;
+        triggered => { root.bouncing = false; }
+    }
+
+    Image {
+        width: root.width;
+        height: root.height;
+        source: root.source;
+        colorize: root.colorize;
+        image-fit: contain;
+        // Reading the clock only while bouncing keeps a resting symbol from redrawing.
+        y: root.bouncing ? root.height * Motion.bounce-at((animation-tick() - root.began) / Motion.bounce) : 0;
+    }
+}

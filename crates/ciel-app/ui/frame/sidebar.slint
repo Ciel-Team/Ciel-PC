@@ -4,6 +4,7 @@ import { Account, Menus, Pages } from "../state.slint";
 import { Label, Pressable } from "../pieces/basics.slint";
 import { Artwork } from "../pieces/art.slint";
 import { Frame } from "tokens.slint";
+import { Symbol } from "../pieces/symbol.slint";
 
 component SideButton inherits Pressable {
     in property <bool> current;
@@ -35,8 +36,10 @@ component SideButton inherits Pressable {
     }
 }
 
-component SideIcon inherits Image {
+component SideIcon inherits Symbol {
     in property <bool> current;
+    // As 2.x: the page's symbol bounces when it is chosen.
+    changed current => { if self.current { self.bounce(); } }
 
     x: Frame.nav-inset;
     width: Frame.nav-icon;

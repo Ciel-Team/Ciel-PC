@@ -65,12 +65,15 @@ fn line(wire: WireLine) -> Line {
             false => word
                 .syllables
                 .iter()
-                .map(|s| Part {
-                    from: s.start_ms,
-                    to: s.end_ms,
-                    text: chars[s.start_char.min(chars.len())..s.end_char.min(chars.len())]
-                        .iter()
-                        .collect(),
+                .map(|s| {
+                    // The phone's numbers are not trusted: out of range or reversed is empty.
+                    let end = s.end_char.min(chars.len());
+                    let start = s.start_char.min(end);
+                    Part {
+                        from: s.start_ms,
+                        to: s.end_ms,
+                        text: chars[start..end].iter().collect(),
+                    }
                 })
                 .collect(),
         };
@@ -109,5 +112,8 @@ mod tests {
         assert!(first.right);
         assert_eq!(first.words[0].0[1].text, "lo");
         assert!(super::found(Some("nowhere"), Vec::new()).is_none());
+        let reversed = r#"[{"timeMs":0,"text":"Hi","words":[{"text":"Hi","syllables":[{"startChar":9,"endChar":1}]}]}]"#;
+        let lines: Vec<WireLine> = serde_json::from_str(reversed).unwrap();
+        assert!(super::found(Some("lrclib"), lines).is_some());
     }
 }

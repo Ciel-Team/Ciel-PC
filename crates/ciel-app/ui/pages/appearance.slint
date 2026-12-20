@@ -9,6 +9,7 @@ import { Moving } from "../motion.slint";
 import { Discord } from "../discord.slint";
 import { PageBody, PageTitle } from "page.slint";
 import { Page } from "tokens.slint";
+import { Symbol } from "../pieces/symbol.slint";
 
 export component Group inherits Rectangle {
     border-radius: Page.group-radius;
@@ -41,8 +42,9 @@ export component SettingRow inherits HorizontalLayout {
 
     Rectangle {
         width: Page.row-icon;
-        Image {
+        Symbol {
             width: Page.row-icon * 0.75;
+            height: Page.row-icon * 0.75;
             source: root.icon;
             colorize: Colors.secondary;
         }

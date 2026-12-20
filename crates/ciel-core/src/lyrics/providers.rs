@@ -382,3 +382,6 @@ mod tests {
         assert_eq!(first.file, file_of(&first.isrc));
     }
 }
+
+#[cfg(test)]
+mod stress;

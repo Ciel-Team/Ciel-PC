@@ -108,10 +108,7 @@ fn listenbrainz(app: &App, screen: &Screen) {
     let on = screen.clone();
     view.on_listenbrainz_forget(move || {
         let _ = on.online.keep_secret(LISTENBRAINZ, "");
-        on.online
-            .store()
-            .settings
-            .set(LISTENBRAINZ_USER, serde_json::Value::Null);
+        on.online.keep(LISTENBRAINZ_USER, serde_json::Value::Null);
         on.window
             .unwrap()
             .global::<Preferences>()

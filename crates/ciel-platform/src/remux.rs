@@ -26,8 +26,9 @@ fn parts(bytes: &[u8], base: usize) -> Result<Vec<Part<'_>>> {
         } else if size == 0 {
             size = bytes.len() - at;
         }
+        // A size near the top of the range must not wrap around the check.
         ensure!(
-            size >= head && at + size <= bytes.len(),
+            size >= head && at.checked_add(size).is_some_and(|end| end <= bytes.len()),
             "a broken box in the video"
         );
         found.push(Part {
@@ -142,8 +143,12 @@ fn samples(file: &[u8], top: &[Part<'_>], defaults: (u32, u32, u32)) -> Result<V
                 } else {
                     own
                 };
+                // Every real sample holds something, which also keeps a damaged count from
+                // listing billions of empty ones.
+                ensure!(size > 0, "an empty sample in the video");
                 ensure!(
-                    next + size as usize <= file.len(),
+                    next.checked_add(size as usize)
+                        .is_some_and(|end| end <= file.len()),
                     "a sample past the end of the video"
                 );
                 found.push(Sample {
@@ -163,17 +168,19 @@ fn samples(file: &[u8], top: &[Part<'_>], defaults: (u32, u32, u32)) -> Result<V
 /// Sets the duration in an mvhd, tkhd or mdhd, which hold it at different places.
 fn with_duration(kind: &[u8; 4], body: &[u8], duration: u64) -> Vec<u8> {
     let mut body = body.to_vec();
-    let long = body[0] == 1;
+    let long = body.first() == Some(&1);
     let at = match (kind, long) {
         (b"tkhd", false) => 20,
         (b"tkhd", true) => 28,
         (_, false) => 16,
         (_, true) => 24,
     };
-    if long {
-        body[at..at + 8].copy_from_slice(&duration.to_be_bytes());
-    } else {
-        body[at..at + 4].copy_from_slice(&(duration as u32).to_be_bytes());
+    // A header too short to hold a duration is kept as it came.
+    if let Some(place) = body.get_mut(at..at + if long { 8 } else { 4 }) {
+        match long {
+            true => place.copy_from_slice(&duration.to_be_bytes()),
+            false => place.copy_from_slice(&(duration as u32).to_be_bytes()),
+        }
     }
     boxed(kind, &body)
 }
@@ -268,7 +275,9 @@ pub fn unfragment(file: &[u8]) -> Result<Vec<u8>> {
         .iter()
         .map(|sample| u64::from(sample.duration))
         .sum::<u64>();
-    let movie = media * timescale(find(&inside, b"mvhd")?.body)?
+    let movie = media
+        .checked_mul(timescale(find(&inside, b"mvhd")?.body)?)
+        .context("the video's timing is broken")?
         / timescale(find(&mdia, b"mdhd")?.body)?.max(1);
     let ftyp = boxed(b"ftyp", find(&top, b"ftyp")?.body);
     // The index's size doesn't depend on where the data starts, so build it twice.
@@ -292,6 +301,7 @@ pub fn unfragment(file: &[u8]) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    mod stress;
 
     fn full(kind: &[u8; 4], flags: u32, numbers: &[u32]) -> Vec<u8> {
         let mut body = flags.to_be_bytes().to_vec();

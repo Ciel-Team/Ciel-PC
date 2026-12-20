@@ -316,3 +316,26 @@ mod tests {
         assert_eq!(texts, ["[Verse]", "One & two", "", "Three"]);
     }
 }
+
+#[cfg(test)]
+mod stress {
+    use super::*;
+    use crate::stress::{damage, survives};
+
+    fn sample(name: &str) -> Value {
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/lyrics/");
+        serde_json::from_str(&std::fs::read_to_string(format!("{folder}{name}")).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn line_readers_survive_damage() {
+        survives("kugou", &sample("kugou-download.json"), 2000, damage, |v| {
+            drop(read_kugou(v))
+        });
+        survives("lrclib", &sample("lrclib-search.json"), 2000, damage, |v| {
+            if let Ok(all) = serde_json::from_value::<Vec<Entry>>(v.clone()) {
+                drop(closest(all, 299.0).map(|entry| read(&entry)));
+            }
+        });
+    }
+}

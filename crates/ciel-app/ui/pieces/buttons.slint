@@ -2,6 +2,7 @@ import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Label, Pressable } from "basics.slint";
 import { Piece } from "tokens.slint";
+import { Symbol } from "symbol.slint";
 
 // A symbol that can be pressed. A toggle that is on gets a soft circle behind it.
 export component IconButton inherits Pressable {
@@ -27,7 +28,9 @@ export component IconButton inherits Pressable {
         animate background { duration: Motion.quick; easing: Motion.glide; }
     }
 
-    Image {
+    changed clicks => { symbol.bounce(); }
+
+    symbol := Symbol {
         width: root.icon-size;
         height: root.icon-size;
         source: root.icon;
