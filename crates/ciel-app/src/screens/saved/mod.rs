@@ -322,31 +322,7 @@ fn reveal(path: Option<&Path>) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_file_is_named_by_its_tags_or_else_by_its_name() {
-        let path = Path::new(r"C:\Music\Ciel\songs\Daft Punk - One More Time.m4a");
-        let bare = track_of(path, &Tags::default());
-        assert_eq!(bare.title, "One More Time");
-        assert_eq!(bare.artists[0].name, "Daft Punk");
-        assert!(local::is_file(&bare.video_id));
-        let tags = Tags {
-            title: Some("Song".into()),
-            artist: Some("A, B".into()),
-            comment: Some(format!("{ADDRESS}abc123")),
-            has_cover: true,
-            ..Tags::default()
-        };
-        let tagged = track_of(path, &tags);
-        assert_eq!(
-            (tagged.video_id.as_str(), tagged.artists.len()),
-            ("abc123", 2)
-        );
-        assert!(tagged.thumbnail.unwrap().starts_with("cover:"));
-    }
-}
+mod tests;
 
 /// Saves a real song as a download would, then reads it back as the Library does.
 /// `cargo test -p ciel-app a_download -- --ignored --nocapture`

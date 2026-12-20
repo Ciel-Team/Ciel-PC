@@ -185,4 +185,19 @@ mod tests {
             assert!(left <= 1.0001 && right <= 1.0001, "{channels}");
         }
     }
+
+    /// Every file in `CIEL_SAMPLES` decodes to sound: one of each kind Ciel plays.
+    #[test]
+    #[ignore = "needs a folder of sample files: CIEL_SAMPLES=<folder>"]
+    fn every_kind_of_file_decodes() {
+        let folder = std::env::var("CIEL_SAMPLES").expect("CIEL_SAMPLES");
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            let frames = decode_all(std::fs::File::open(&path).unwrap()).unwrap();
+            let seconds = frames.len() as f64 / f64::from(crate::RATE);
+            let loudest = frames.iter().flatten().fold(0.0_f32, |m, s| m.max(s.abs()));
+            println!("{}: {seconds:.1} s, peak {loudest:.2}", path.display());
+            assert!(seconds > 0.5 && loudest > 0.01, "{}", path.display());
+        }
+    }
 }
