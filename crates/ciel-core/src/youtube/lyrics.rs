@@ -55,7 +55,7 @@ impl YouTube {
                 "platform": "MOBILE",
                 "hl": "en",
                 "gl": self.country,
-                "visitorData": self.visitor,
+                "visitorData": self.visitor(),
             }},
         });
         let url = format!("{MUSIC}/youtubei/v1/browse?prettyPrint=false");

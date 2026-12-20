@@ -102,7 +102,7 @@ impl YouTube {
             "clientVersion": "2.20251006.01.00",
             "hl": "en",
             "gl": self.country,
-            "visitorData": self.visitor,
+            "visitorData": self.visitor(),
         }});
         let url = format!("https://www.youtube.com/youtubei/v1/{endpoint}?prettyPrint=false");
         let reply = persist(|| {

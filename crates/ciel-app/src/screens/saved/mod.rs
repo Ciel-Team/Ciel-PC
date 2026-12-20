@@ -356,11 +356,7 @@ mod tests {
 fn a_download_plays_and_says_what_it_is() {
     let id = "ZEcqHA7dbwM";
     let youtube = ciel_core::youtube::YouTube::connect().unwrap();
-    let sound = match youtube.read_m4a(id) {
-        Ok(sound) => sound,
-        // The refused connections noted at `read_m4a`: not this test's to judge.
-        Err(problem) => return println!("refused, try again: {problem}"),
-    };
+    let sound = youtube.read_m4a(id).unwrap();
     let tags = Tagging {
         title: "Title".into(),
         artist: "One, Two".into(),

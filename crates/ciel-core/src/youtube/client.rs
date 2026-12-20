@@ -26,7 +26,8 @@ const PATIENCE: Duration = Duration::from_secs(30);
 #[derive(Clone)]
 pub struct YouTube {
     pub(super) agent: Agent,
-    pub(super) visitor: String,
+    /// Shared by every copy, so a new visitor reaches them all.
+    visitor: Arc<Mutex<String>>,
     pub(super) country: String,
     pub(super) refusals: Arc<Refusals>,
     session: Option<Arc<Session>>,
@@ -45,20 +46,11 @@ impl YouTube {
             .timeout_global(Some(PATIENCE))
             .build()
             .into();
-        let text = persist(|| {
-            let mut answer = agent.get("https://www.youtube.com/sw.js_data").call()?;
-            answer.body_mut().read_to_string()
-        })
-        .context("YouTube can’t be reached")?;
-        let data: Value = serde_json::from_str(text.trim_start_matches(")]}'"))?;
-        let about = &data[0][2][0][0];
+        let (visitor, country) = new_visitor(&agent)?;
         Ok(Self {
             agent,
-            visitor: about[13]
-                .as_str()
-                .context("YouTube sent no visitor id")?
-                .to_owned(),
-            country: about[2].as_str().unwrap_or("US").to_owned(),
+            visitor: Arc::new(Mutex::new(visitor)),
+            country,
             refusals: Arc::default(),
             session: None,
         })
@@ -90,6 +82,21 @@ impl YouTube {
         Some(cookies.unwrap_or_else(PoisonError::into_inner).clone())
     }
 
+    pub(super) fn visitor(&self) -> String {
+        self.visitor
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Becomes a new signed-out visitor, for every copy: YouTube refuses some visitors
+    /// all but the start of every song, and only a new one helps.
+    pub(super) fn renew_visitor(&self) -> Result<()> {
+        let (visitor, _) = new_visitor(&self.agent)?;
+        *self.visitor.lock().unwrap_or_else(PoisonError::into_inner) = visitor;
+        Ok(())
+    }
+
     /// Where YouTube thinks the person is.
     pub fn country(&self) -> &str {
         &self.country
@@ -110,7 +117,7 @@ impl YouTube {
             "clientVersion": VERSION,
             "hl": "en",
             "gl": self.country,
-            "visitorData": self.visitor,
+            "visitorData": self.visitor(),
         }});
         let url = format!("{MUSIC}/youtubei/v1/{endpoint}?prettyPrint=false");
         let mut answer = persist(|| {
@@ -133,7 +140,7 @@ impl YouTube {
         let mut request = self
             .agent
             .get(url)
-            .header("X-Goog-Visitor-Id", &self.visitor);
+            .header("X-Goog-Visitor-Id", self.visitor());
         for (name, value) in self.signing() {
             request = request.header(name, value);
         }
@@ -176,6 +183,22 @@ impl YouTube {
             }
         }
     }
+}
+
+/// A new visitor id, and the country YouTube places it in.
+fn new_visitor(agent: &Agent) -> Result<(String, String)> {
+    let text = persist(|| {
+        let mut answer = agent.get("https://www.youtube.com/sw.js_data").call()?;
+        answer.body_mut().read_to_string()
+    })
+    .context("YouTube can’t be reached")?;
+    let data: Value = serde_json::from_str(text.trim_start_matches(")]}'"))?;
+    let about = &data[0][2][0][0];
+    let visitor = about[13].as_str().context("YouTube sent no visitor id")?;
+    Ok((
+        visitor.to_owned(),
+        about[2].as_str().unwrap_or("US").to_owned(),
+    ))
 }
 
 /// Three tries, waiting a little longer each time. An outright refusal is not asked again.

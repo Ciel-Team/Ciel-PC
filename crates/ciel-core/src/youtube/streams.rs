@@ -24,6 +24,8 @@ const PICTURE: [u64; 3] = [136, 135, 134];
 const PART: u64 = 4 << 20;
 /// A refusal that is about the song itself isn't asked about again for this long.
 const REMEMBERED: Duration = Duration::from_secs(10 * 60);
+/// About two in five new visitors are refused too, so this many in a row rarely are.
+const RENEWALS: usize = 5;
 
 /// The sound of one song, on YouTube's servers.
 #[derive(Clone, Debug)]
@@ -63,11 +65,7 @@ impl YouTube {
         if let Some(refusal) = self.refusals.known(id) {
             return Err(refusal);
         }
-        let answer = self.ask_player(id).map_err(|error| Refusal {
-            reason: format!("YouTube can’t be reached: {error}"),
-            settled: false,
-        })?;
-        read_stream(&answer, &WANTED).inspect_err(|refusal| {
+        self.find(id, &WANTED).inspect_err(|refusal| {
             if refusal.settled {
                 self.refusals.remember(id, refusal);
             }
@@ -76,11 +74,7 @@ impl YouTube {
 
     /// Where a video's picture is, without its sound.
     pub fn video(&self, id: &str) -> Result<Stream, Refusal> {
-        let answer = self.ask_player(id).map_err(|error| Refusal {
-            reason: format!("YouTube can’t be reached: {error}"),
-            settled: false,
-        })?;
-        read_stream(&answer, &PICTURE).map_err(|_| Refusal {
+        self.find(id, &PICTURE).map_err(|_| Refusal {
             reason: "This song has no video.".into(),
             settled: true,
         })
@@ -94,16 +88,10 @@ impl YouTube {
 
     /// Where the song is as AAC in an M4A file, the kind 2.x saves.
     pub fn m4a(&self, id: &str) -> Result<Stream, Refusal> {
-        let answer = self.ask_player(id).map_err(|error| Refusal {
-            reason: format!("YouTube can’t be reached: {error}"),
-            settled: false,
-        })?;
-        read_stream(&answer, &WANTED[1..])
+        self.find(id, &WANTED[1..])
     }
 
     /// The whole song as M4A, for a download.
-    /// shortcut: about a third of connections get every address refused (403), playing
-    /// too, and asking again on the same one never helps; reconnect when that is fixed.
     pub fn read_m4a(&self, id: &str) -> anyhow::Result<Vec<u8>> {
         self.read_all(&self.m4a(id)?, |_| true)
     }
@@ -139,6 +127,27 @@ impl YouTube {
         Ok(all)
     }
 
+    /// YouTube refuses some visitors all but the start of every song, and asking again
+    /// never helps, so an address whose end is refused is asked for as a new visitor.
+    fn find(&self, id: &str, wanted: &[u64]) -> Result<Stream, Refusal> {
+        let unreachable = |error: &dyn std::fmt::Display| Refusal {
+            reason: format!("YouTube can’t be reached: {error}"),
+            settled: false,
+        };
+        for _ in 0..RENEWALS {
+            let answer = self.ask_player(id).map_err(|error| unreachable(&error))?;
+            let stream = read_stream(&answer, wanted)?;
+            let end = format!("bytes={}-", stream.bytes.saturating_sub(1));
+            let tried = self.agent.get(&stream.url).header("Range", &end).call();
+            if !matches!(tried, Err(ureq::Error::StatusCode(403))) {
+                return Ok(stream);
+            }
+            self.renew_visitor().map_err(|error| unreachable(&error))?;
+        }
+        let answer = self.ask_player(id).map_err(|error| unreachable(&error))?;
+        read_stream(&answer, wanted)
+    }
+
     fn ask_player(&self, id: &str) -> Result<Value, ureq::Error> {
         let request = json!({
             "videoId": id,
@@ -147,7 +156,7 @@ impl YouTube {
             "context": { "client": {
                 "hl": "en",
                 "gl": self.country,
-                "visitorData": self.visitor,
+                "visitorData": self.visitor(),
                 "clientName": "VISIONOS",
                 "clientVersion": "1.02",
                 "deviceMake": "Apple",
