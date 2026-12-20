@@ -67,8 +67,7 @@ fn send(online: &Online, reports: &Receiver<Report>, orders: &Sender<Order>) {
         let note = |problem: &anyhow::Error| eprintln!("history: {problem:#}");
         match (report, youtube) {
             (Report::Open(id), None) => drop(orders.send(Order::PlayOpened(id, None))),
-            // YouTube knows nothing of a file on this computer.
-            (Report::Open(id), Some(_)) if super::local::is_file(&id) => {
+            (Report::Open(id), Some(_)) if !super::local::is_youtube(&id) => {
                 drop(orders.send(Order::PlayOpened(id, None)));
             }
             (Report::Open(id), Some(youtube)) => {

@@ -49,6 +49,12 @@ Albums, playlists and artists take their page colour from their picture (`screen
 - `ciel-core/src/apple` reads Apple Music's public catalogue and artist pages, `canvas.rs` Ciel's own clips. `screens/apple.rs` decides what goes where and `screens/motion.rs` plays the clips round and round. Only what is in sight is fetched or moves.
 - `docs/phase-5.md` has what is left.
 
+### Add-ons
+
+- `ciel-core/src/addons.rs` asks the servers, `screens/addons.rs` keeps the list and `pages/addons.slint` shows it. The list is sealed in `ciel-addons.json`, as 2.x does, since an address can hold a private token. Problems never name the address.
+- No address is built in. `Online::addons` also skips the ones 2.x added by itself.
+- A song from an add-on has an id starting `src:`, a file `file:`. `player/local.rs` `is_youtube` tells them apart: ask it before sending an id to YouTube or Discord.
+
 ### Phase 6: downloads, Local Music, Audio Lab, exclusive output
 
 Committed on `main` with phase 5. `docs/phase-6.md` has what was checked and what wasn't. Settings → Appearance → Sound and Downloads opens the new page (`ui/pages/sound.slint`, `ui/pages/lab.slint`, `screens/sound.rs`); downloads and Local Music are `screens/saved/`, the effects `ciel-audio/src/lab/`, exclusive output `ciel-platform/src/exclusive.rs`.
@@ -75,10 +81,10 @@ Each is marked `shortcut:` in the code with its limit. The ones a person would n
 - Auto quality for moving covers is the smallest file that is sharp, where today measures the connection.
 - Lyrics use Segoe UI, since Ciel's own lyric font only exists in a web format.
 - Videos play at 720p, or lower when that is all there is; there is no quality to choose yet.
-- Search covers YouTube Music only; the other scopes come with addons.
+- Add-ons that need 2.x's phone approval are refused, and songs sent in pieces (HLS, DASH) don't play.
 - Library leaves out Replay (phase 8).
 
 ## Next
 
 1. The owner signs in, tries what is under "Not checked", and approves phase 4.
-2. Phase 5: add-ons, artist signatures, Spotify and Discord, which all need something from the owner.
+2. Phase 5: Spotify (the owner signs in), Discord (seen on their profile) and artist signatures (need 2.x's add-on sign-in).

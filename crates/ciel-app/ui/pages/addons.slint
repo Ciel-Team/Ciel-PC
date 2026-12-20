@@ -1,0 +1,100 @@
+// The add-ons somebody added, and the field for one more.
+
+import { Colors, Fonts, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Find } from "../finding.slint";
+import { Label, Paragraph } from "../pieces/basics.slint";
+import { Button, IconButton } from "../pieces/buttons.slint";
+import { Switch } from "../pieces/controls.slint";
+import { Dialog } from "../pieces/messages.slint";
+import { Scroller } from "../pieces/scroller.slint";
+import { Lines } from "../lyrics/tokens.slint";
+import { SearchField } from "search.slint";
+
+export component AddonSettings inherits Dialog {
+    title: "Addons";
+    text: "Servers you host or were given a link to. Ciel searches them for songs, and comes with none of its own.";
+    // It has its own button, beside the other one.
+    no: "";
+    wide: Lines.settings-width;
+
+    if Find.addons.length > 0: Rectangle {
+        height: min(min(Lines.settings-most, root.height - Lines.settings-spare), Find.addons.length * Lines.settings-row);
+        border-radius: Lines.settings-radius;
+        background: Colors.quinary;
+        clip: true;
+
+        Scroller {
+            for addon[i] in Find.addons: Rectangle {
+                height: Lines.settings-row;
+
+                if i > 0: Rectangle {
+                    y: 0px;
+                    height: Sizes.hairline;
+                    background: Colors.divider;
+                }
+
+                HorizontalLayout {
+                    padding-left: Lines.settings-inset;
+                    padding-right: Lines.settings-inset;
+                    spacing: Lines.pill-inset;
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Label { text: addon.name; style: Fonts.body-bold; }
+
+                        Label {
+                            text: addon.detail;
+                            style: Fonts.callout;
+                            color: Colors.secondary;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            label: "Remove " + addon.name;
+                            icon: Icons.close;
+                            icon-size: Lines.small-icon;
+                            hover-fill: Colors.quaternary;
+                            clicked => { Find.remove-addon(i); }
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        Switch {
+                            label: "Use " + addon.name;
+                            checked: addon.on;
+                            clicked => { Find.turn-addon(i); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    SearchField {
+        outlined: true;
+        icon: Icons.plus;
+        placeholder: "https://addon.example.com";
+        text <=> Find.address;
+        accepted(address) => { Find.add-addon(address); }
+        edited => { Find.addon-problem = ""; }
+    }
+
+    if Find.addon-problem != "": Paragraph { text: Find.addon-problem; color: Colors.red; }
+
+    HorizontalLayout {
+        spacing: Lines.pill-inset;
+        Button {
+            label: Find.adding ? "Checking…" : "Add";
+            kind: "primary";
+            clicked => { Find.add-addon(Find.address); }
+        }
+
+        Rectangle { horizontal-stretch: 1; }
+
+        Button { label: "Done"; clicked => { root.cancelled(); } }
+    }
+}

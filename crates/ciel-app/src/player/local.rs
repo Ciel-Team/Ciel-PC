@@ -19,6 +19,11 @@ pub fn is_file(id: &str) -> bool {
     id.starts_with(FILE)
 }
 
+/// Whether YouTube knows the song, so neither a file nor an add-on’s.
+pub fn is_youtube(id: &str) -> bool {
+    !is_file(id) && !id.starts_with(ciel_core::addons::MARK)
+}
+
 /// Where a song's file is, if it is on this computer.
 pub fn place(id: &str) -> Option<PathBuf> {
     if let Some(path) = id.strip_prefix(FILE) {

@@ -39,8 +39,9 @@ export component MenuLayer inherits Rectangle {
 
     // The menu is for the song playing, which can become its music video.
     property <bool> playing: Menus.item.id != "" && Menus.item.id == Music.now.item.id;
-    // A song on this computer that YouTube doesn't know.
-    property <bool> file: Menus.item.id.starts-with("file:");
+    // A song that YouTube doesn't know: a file on this computer, or one from an addon.
+    property <bool> addon: Menus.item.id.starts-with("src:");
+    property <bool> file: root.addon || Menus.item.id.starts-with("file:");
     property <[MenuRow]> song: [
         { kind: "tile", id: "like", text: Song.rating == "liked" ? "Liked" : "Like", icon: Song.rating == "liked" ? Icons.star-fill : Icons.star, checked: Song.rating == "liked", disabled: Song.rating == "" },
         { kind: "tile", id: "dislike", text: Song.rating == "disliked" ? "Disliked" : "Dislike", icon: Song.rating == "disliked" ? Icons.dislike-fill : Icons.dislike, checked: Song.rating == "disliked", disabled: Song.rating == "" },
@@ -48,7 +49,7 @@ export component MenuLayer inherits Rectangle {
         { kind: Account.signed-in && !root.file ? "line" : "hidden" },
         { kind: Account.signed-in && !root.file ? "" : "hidden", id: "playlists", text: "Add to playlist", icon: Icons.playlist-add, leads: true },
         { kind: Menus.item.removal == "playlist" ? "" : "hidden", id: "remove", text: "Remove from this playlist", icon: Icons.playlist-remove },
-        { kind: "line" },
+        { kind: root.file ? "hidden" : "line" },
         { kind: root.file ? "hidden" : "", id: "radio", text: "Start radio", icon: Icons.radio },
         { id: "next", text: "Play next", icon: Icons.play-next },
         { id: "last", text: "Add to queue", icon: Icons.play-last },
@@ -57,7 +58,7 @@ export component MenuLayer inherits Rectangle {
         { id: "album", text: "Open album", icon: Icons.album },
         { id: "artist", text: "Open artist", icon: Icons.artist },
         { id: "info", text: "Song Info", icon: Icons.info },
-        { kind: Saved.state == "" || Saved.state == "saving" ? "" : "hidden", id: "download", text: Saved.state == "saving" ? "Downloading…" : "Download", icon: Icons.arrow-down, disabled: Saved.state == "saving" },
+        { kind: !root.addon && (Saved.state == "" || Saved.state == "saving") ? "" : "hidden", id: "download", text: Saved.state == "saving" ? "Downloading…" : "Download", icon: Icons.arrow-down, disabled: Saved.state == "saving" },
         { kind: Saved.state == "saved" ? "" : "hidden", id: "unsave", text: "Remove download", icon: Icons.close },
         { kind: Saved.state == "saved" || Saved.state == "file" ? "" : "hidden", id: "reveal", text: "Show in folder", icon: Icons.layers },
         { kind: root.playing ? "line" : "hidden" },
@@ -198,7 +199,7 @@ export component MenuLayer inherits Rectangle {
         width: root.showing == "account" ? Piece.menu-wide : root.showing == "crossfade" ? Frame.crossfade-width : root.showing == "song" || root.showing == "playlists" || root.showing == "lyrics-offset" ? Piece.menu-song : Piece.menu-width;
         most: root.height - 2 * Piece.menu-edge;
         tiles-from: Account.signed-in ? 0 : 2;
-        tiles-to: root.showing == "song" ? 3 : self.tiles-from;
+        tiles-to: root.showing == "song" && !root.file ? 3 : self.tiles-from;
         open: Menus.open != "";
         opacity: root.openness;
         transform-scale: 0.94 + 0.06 * root.openness;

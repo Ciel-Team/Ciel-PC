@@ -4,7 +4,10 @@ use std::{fs::File, io, path::Path, sync::mpsc::Sender, thread};
 
 use anyhow::{Context, Result};
 use ciel_audio::{RemoteFile, Song, Voice};
-use ciel_core::youtube::{Download, YouTube};
+use ciel_core::{
+    addons,
+    youtube::{Download, YouTube},
+};
 
 use super::{Order, local};
 use crate::online::Online;
@@ -43,6 +46,13 @@ impl Loader {
             });
             return ticket;
         }
+        if addons::parts(&id).is_some() {
+            let (orders, online) = (self.orders.clone(), self.online.clone());
+            thread::spawn(move || {
+                let _ = orders.send(Order::Loaded(ticket, open_addon(&online, &id, from)));
+            });
+            return ticket;
+        }
         self.ask(
             move |youtube| open(youtube, &id, from),
             move |song| Order::Loaded(ticket, song),
@@ -75,6 +85,24 @@ fn open(youtube: &YouTube, id: &str, from: f64) -> Result<Loaded> {
         song,
         voice,
         seconds,
+    })
+}
+
+/// The add-on says how long a song is when it is found, so the file isn't asked.
+fn open_addon(online: &Online, id: &str, from: f64) -> Result<Loaded> {
+    let own = addons::parts(id).map(|(addon, _)| addon);
+    let mut known = online.addons().into_iter();
+    let addon = known.find(|addon| Some(&*addon.id) == own);
+    let addon = addon.context("This song’s addon was removed")?;
+    let file = online.servers.open(&addon, id)?;
+    let source = RemoteFile::new(file.bytes, move |start, end| {
+        file.read(start, end).map_err(io::Error::other)
+    });
+    let (song, voice) = Song::open(source, from)?;
+    Ok(Loaded {
+        song,
+        voice,
+        seconds: 0.0,
     })
 }
 

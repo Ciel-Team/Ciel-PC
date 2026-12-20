@@ -9,13 +9,16 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use ciel_core::pictures::sized;
+use ciel_core::{links::public_art, pictures::sized};
 use ciel_platform::discord::Discord;
 use serde_json::{Value, json};
 use slint::ComponentHandle;
 
 use super::Screen;
-use crate::{App, Discord as View, player::Now};
+use crate::{
+    App, Discord as View,
+    player::{Now, local::is_youtube},
+};
 
 const KEY: &str = "discord";
 const SITE: &str = "https://ciel.party";
@@ -60,21 +63,26 @@ impl Shown {
     fn card(&self) -> Option<Value> {
         let (now, start) = self.0.as_ref()?;
         let track = now.track.as_ref()?;
-        let address = format!("{SITE}/watch?v={}", track.video_id);
+        // Only YouTube’s songs have a page; another id could give away a folder or an add-on.
+        let page =
+            is_youtube(&track.video_id).then(|| format!("{SITE}/watch?v={}", track.video_id));
         let mut card = json!({
             "type": LISTENING,
             "status_display_type": BY_SONG,
             "details": line(&track.title),
-            "details_url": address,
             "state": line(&track.artist_line()),
             "timestamps": { "start": start, "end": start + u64::from(now.duration) * 1000 },
-            "buttons": [
-                { "label": "Listen on Ciel", "url": format!("{address}&ciel_install=1") },
-                { "label": "Visit Ciel", "url": SITE },
-            ],
+            "buttons": [{ "label": "Visit Ciel", "url": SITE }],
         });
-        if let Some(art) = &track.thumbnail {
-            card["assets"] = json!({ "large_image": sized(art, ART) });
+        if let Some(page) = page {
+            let listen =
+                json!({ "label": "Listen on Ciel", "url": format!("{page}&ciel_install=1") });
+            card["buttons"] = json!([listen, card["buttons"][0]]);
+            card["details_url"] = json!(page);
+        }
+        let art = track.thumbnail.as_deref().map(|art| sized(art, ART));
+        if let Some(art) = art.and_then(|art| public_art(&art)) {
+            card["assets"] = json!({ "large_image": art });
         }
         Some(card)
     }
@@ -215,6 +223,12 @@ mod tests {
         assert!(jumped.is_news(&before));
         let card = jumped.card().unwrap();
         assert_eq!(card["details"].as_str().unwrap().chars().count(), 2);
+        assert!(card["details_url"].is_string() && card.get("assets").is_none());
+        let song = now.track.as_mut().unwrap();
+        song.video_id = "file:C:\\Music\\a.flac".into();
+        song.thumbnail = Some("https://a.example/token/a.jpg".into());
+        let private = Shown::read(&now).card().unwrap().to_string();
+        assert!(!private.contains("Music") && !private.contains("token"));
         now.playing = false;
         assert!(Shown::read(&now).is_news(&before) && Shown::read(&now).card().is_none());
     }

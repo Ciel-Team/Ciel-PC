@@ -2,7 +2,10 @@
 
 use ciel_core::player::{Source, SourceKind, Wanted};
 
-use super::{super::Order, Engine};
+use super::{
+    super::{Order, local},
+    Engine,
+};
 
 impl Engine {
     pub fn obey(&mut self, order: Order) {
@@ -70,7 +73,8 @@ impl Engine {
     }
 
     pub(super) fn ask_radio(&self, wanted: Option<Wanted>) {
-        if let Some(wanted) = wanted {
+        let known = |wanted: &Wanted| local::is_youtube(&wanted.seed.video_id);
+        if let Some(wanted) = wanted.filter(known) {
             let id = wanted.seed.video_id.clone();
             let order = move |radio| Order::AutoPlay(wanted, radio);
             self.loader.ask(move |youtube| youtube.radio(&id), order);

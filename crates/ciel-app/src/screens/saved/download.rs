@@ -7,7 +7,7 @@ pub(super) fn download(screen: &Screen, tracks: Vec<Track>) {
     let mut inner = screen.saved.lock();
     let tracks: Vec<Track> = tracks
         .into_iter()
-        .filter(|t| !local::is_file(&t.video_id) && local::place(&t.video_id).is_none())
+        .filter(|t| local::is_youtube(&t.video_id) && local::place(&t.video_id).is_none())
         .filter(|t| inner.saving.insert(t.video_id.clone()))
         .collect();
     let count = inner.saving.len();

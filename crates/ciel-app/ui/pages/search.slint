@@ -2,7 +2,7 @@ import { Colors, Fonts, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Completion, Find } from "../finding.slint";
 import { Item, Pages } from "../state.slint";
-import { IconButton } from "../pieces/buttons.slint";
+import { Button, IconButton } from "../pieces/buttons.slint";
 import { PageMessage } from "../pieces/messages.slint";
 import { Artwork } from "../pieces/art.slint";
 import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
@@ -20,6 +20,7 @@ export component SearchField inherits Rectangle {
     in-out property <string> text;
     // With a round outline that shows before it is used.
     in property <bool> outlined;
+    in property <image> icon: Icons.search;
     callback accepted(string);
     callback edited(string);
 
@@ -34,7 +35,7 @@ export component SearchField inherits Rectangle {
     Image {
         x: Page.field-inset;
         width: Page.field-icon;
-        source: Icons.search;
+        source: root.icon;
         colorize: Colors.secondary;
     }
 
@@ -218,27 +219,35 @@ export component Search inherits Rectangle {
         HorizontalLayout {
             padding-left: Sizes.margin;
             padding-bottom: Page.field-margin;
+            spacing: Page.field-gap;
             alignment: start;
-            Segments {
+            places := Segments {
                 label: "Search in";
-                value: Find.site ? "youtube" : "music";
+                value: Find.scope;
                 choices: [
                     { value: "music", label: "YouTube Music" },
                     { value: "youtube", label: "YouTube" },
+                    { value: "addons", label: "Addons" },
                 ];
                 chosen(where) => {
-                    Find.site = where == "youtube";
+                    Find.scope = where;
                     Find.search(Find.searched);
                 }
             }
+
+            if Find.scope == "addons": Button {
+                label: "Manage…";
+                height: places.height;
+                clicked => { Pages.dialog = "addons"; }
+            }
         }
 
-        if Find.site && Find.searched == "": PageMessage {
-            title: "Search YouTube";
-            text: "Find a track to play.";
+        if Find.scope != "music" && (Find.searched == "" || (Find.scope == "addons" && !Find.has-addons)): PageMessage {
+            title: Find.scope == "youtube" ? "Search YouTube" : Find.has-addons ? "Search Your Addons" : "No Addons Yet";
+            text: Find.scope == "youtube" || Find.has-addons ? "Find a track to play." : "Choose Manage to add one by its address.";
         }
 
-        if Find.site && Find.searching: SongListSkeleton { }
+        if Find.scope != "music" && Find.searching: SongListSkeleton { }
 
         if Find.videos.length > 0: holder := HorizontalLayout {
             padding-left: Sizes.margin;
@@ -253,7 +262,7 @@ export component Search inherits Rectangle {
             }
         }
 
-        if !Find.site && Find.searched == "": VerticalLayout {
+        if Find.scope == "music" && Find.searched == "": VerticalLayout {
             for group in Find.groups: box := VerticalLayout {
                 property <int> across: Page.tiles-across;
                 property <length> tile: (body.width - 2 * Sizes.margin - (self.across - 1) * Page.grid-gap) / self.across;
@@ -280,7 +289,7 @@ export component Search inherits Rectangle {
             }
         }
 
-        if !Find.site && Find.searching: ShelfSkeleton { layout: "tracks"; }
+        if Find.scope == "music" && Find.searching: ShelfSkeleton { layout: "tracks"; }
 
         if !Find.searching && Find.top.length > 0: tops := VerticalLayout {
             property <int> across: Sizes.is-wide ? Page.top-across : 2;
@@ -314,7 +323,7 @@ export component Search inherits Rectangle {
             pressed => { Find.search(Find.searched); }
         }
 
-        if !Find.searching && Find.searched != "" && Find.problem == "" && Find.top.length + Find.shelves.length + Find.videos.length == 0: PageMessage {
+        if !Find.searching && Find.searched != "" && Find.problem == "" && (Find.scope != "addons" || Find.has-addons) && Find.top.length + Find.shelves.length + Find.videos.length == 0: PageMessage {
             title: "No Results";
             text: "Try a new search for something other than “" + Find.searched + "”.";
         }

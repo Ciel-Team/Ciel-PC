@@ -1,5 +1,6 @@
 //! What Ciel knows, without any screen, sound or operating system in it.
 
+pub mod addons;
 pub mod apple;
 pub mod canvas;
 pub mod downloads;

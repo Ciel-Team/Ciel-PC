@@ -76,7 +76,7 @@ fn label(text: &str) -> String {
 }
 
 /// A cover anyone may open, without the parts of its address that could say who shared it.
-fn public_art(address: &str) -> Option<String> {
+pub fn public_art(address: &str) -> Option<String> {
     let url = Url::parse(address).ok()?;
     let host = url.host_str()?;
     let apple = host

@@ -1,6 +1,6 @@
 //! Search: suggestions while typing, then the results grouped by kind, as today.
 //!
-//! Or YouTube itself, as one list of videos.
+//! Or YouTube itself or the add-ons, as one list of songs.
 
 use std::sync::{
     Arc,
@@ -13,7 +13,7 @@ use ciel_core::{
 };
 use slint::{ComponentHandle, Model, ModelRc};
 
-use super::{Screen, browse, card, list, pages, song, track};
+use super::{Screen, addons, browse, card, list, pages, song, track};
 use crate::{App, CategoryGroup as GroupRow, Completion, Find};
 
 pub fn join(app: &App, screen: &Screen) {
@@ -44,9 +44,14 @@ fn search(screen: &Screen, asked: &Arc<AtomicU32>, words: &str) {
     view.set_searching(true);
     let number = asked.fetch_add(1, Relaxed) + 1;
     let (newest, songs, words) = (asked.clone(), screen.songs.clone(), words.to_owned());
-    if view.get_site() {
-        return screen.ask(
-            move |youtube| youtube.search_site(&words),
+    let scope = view.get_scope();
+    if scope != "music" {
+        let site = scope == "youtube";
+        return screen.away(
+            move |online| match site {
+                true => online.youtube()?.search_site(&words),
+                false => addons::search(online, &words),
+            },
             move |app, videos: anyhow::Result<Vec<Track>>| {
                 if newest.load(Relaxed) != number {
                     return;

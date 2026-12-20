@@ -1,6 +1,7 @@
 //! Joins the window to the player and to YouTube Music.
 
 mod account;
+mod addons;
 mod apple;
 mod artist;
 mod browse;
@@ -73,6 +74,7 @@ pub fn join(
     };
     music::join(app, &screen);
     pages::join(app, &screen);
+    addons::join(app, &screen);
     account::join(app, &screen);
     song::join(app, &screen);
     covers::join(app, &screen);
@@ -95,9 +97,18 @@ impl Screen {
         question: impl FnOnce(&YouTube) -> Result<T> + Send + 'static,
         show: impl FnOnce(&App, Result<T>) + Send + 'static,
     ) {
+        self.away(|online| question(&online.youtube()?), show);
+    }
+
+    /// Does something slow away from the window, then hands the window the answer.
+    fn away<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&Online) -> Result<T> + Send + 'static,
+        show: impl FnOnce(&App, Result<T>) + Send + 'static,
+    ) {
         let (window, online) = (self.window.clone(), self.online.clone());
         thread::spawn(move || {
-            let answer = online.youtube().and_then(|youtube| question(&youtube));
+            let answer = work(&online);
             let _ = window.upgrade_in_event_loop(move |app| show(&app, answer));
         });
     }

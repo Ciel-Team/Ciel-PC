@@ -5,7 +5,7 @@ use std::thread;
 use slint::ComponentHandle;
 
 use super::{Screen, tell};
-use crate::{App, Music, online::Online};
+use crate::{App, Music, online::Online, player::local::is_youtube};
 
 pub fn join(app: &App, screen: &Screen) {
     let screen = screen.clone();
@@ -45,6 +45,9 @@ pub(super) fn show(app: &App, online: &Online, id: String) {
     music.set_converting(false);
     if music.get_show_video() {
         music.invoke_toggle_video();
+    }
+    if !is_youtube(&id) {
+        return;
     }
     let (window, online) = (app.as_weak(), online.clone());
     thread::spawn(move || {

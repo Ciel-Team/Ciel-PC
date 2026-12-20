@@ -10,6 +10,7 @@ use slint::{ComponentHandle, Model, SharedString};
 use super::{Screen, list};
 use crate::{
     Account, App, Browse, Icons, InfoRow, Lists, MenuRow, Menus, Music, Pages, Song as View, Toast,
+    player::local::is_youtube,
 };
 
 pub(super) fn join(app: &App, screen: &Screen) {
@@ -56,7 +57,7 @@ fn is_open_for(app: &App, id: &str) -> bool {
 fn load_rating(screen: &Screen, id: SharedString) {
     let app = screen.window.unwrap();
     app.global::<View>().set_rating("".into());
-    if !app.global::<Account>().get_signed_in() {
+    if !app.global::<Account>().get_signed_in() || !is_youtube(&id) {
         return;
     }
     let asked = id.clone();
@@ -270,7 +271,10 @@ fn info(track: &Track, found: &Info) -> Vec<InfoRow> {
     ];
     let id = InfoRow {
         copies: true,
-        ..row("Video ID", Some(track.video_id.clone()))
+        ..row(
+            "Video ID",
+            Some(track.video_id.clone()).filter(|id| is_youtube(id)),
+        )
     };
     let extra = [
         row("Duration", track.duration_sec.map(super::clock)),

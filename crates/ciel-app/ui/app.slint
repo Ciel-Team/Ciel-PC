@@ -32,6 +32,7 @@ import { Moving } from "motion.slint";
 import { Saved, Sound } from "saved.slint";
 import { Discord } from "discord.slint";
 import { LyricSettings } from "lyrics/settings.slint";
+import { AddonSettings } from "pages/addons.slint";
 
 export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Lyric, Menus, Moving, Music, Pages, Pictures, Saved, SignIn, Song, Sound, Toast }
 
@@ -259,6 +260,14 @@ export component App inherits Window {
         }
 
         if Pages.dialog == "song-info": SongInfo {
+            opacity: root.asking;
+            cancelled => {
+                Pages.dialog = "";
+                keys.focus();
+            }
+        }
+
+        if Pages.dialog == "addons": AddonSettings {
             opacity: root.asking;
             cancelled => {
                 Pages.dialog = "";

@@ -371,7 +371,7 @@ impl Engine {
     fn duration(&self) -> f64 {
         let known = self.queue.current().and_then(|e| e.track.duration_sec);
         let front = self.front.as_ref().map(|front| front.seconds);
-        front.or(known).unwrap_or(0.0)
+        front.filter(|s| *s > 0.0).or(known).unwrap_or(0.0)
     }
 
     pub fn close(mut self) {

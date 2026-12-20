@@ -41,6 +41,13 @@ export struct CategoryGroup {
     categories: [Category],
 }
 
+// A server somebody added to search and play songs from.
+export struct AddonRow {
+    name: string,
+    detail: string,
+    on: bool,
+}
+
 // The Search page.
 export global Find {
     in-out property <string> query;
@@ -53,9 +60,19 @@ export global Find {
     // What the results on screen are for, or empty before any search.
     in property <string> searched;
     in property <string> problem;
-    // Searching YouTube itself instead of YouTube Music, and the videos found there.
-    in-out property <bool> site;
+    // Where to search: "music", "youtube" itself or "addons", and what the last two found.
+    in-out property <string> scope: "music";
     in property <[Item]> videos;
+    in property <[AddonRow]> addons;
+    // Whether any is switched on.
+    in property <bool> has-addons;
+    // What is typed into the field for one more, and what was wrong with it.
+    in-out property <string> address;
+    in-out property <string> addon-problem;
+    in-out property <bool> adding;
+    callback add-addon(string);
+    callback turn-addon(int);
+    callback remove-addon(int);
     callback play(int);
     callback search(string);
     callback suggest(string);

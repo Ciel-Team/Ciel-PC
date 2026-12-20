@@ -23,7 +23,7 @@ use super::{
 use crate::{
     App, Music, Now as Shows, QueueRow, Toast,
     online::Online,
-    player::{Now, Player, Shown},
+    player::{Now, Player, Shown, local::is_youtube},
 };
 
 pub fn start(app: &App, online: &Online, songs: &Songs, profile: &Profile) -> Result<Player> {
@@ -69,18 +69,22 @@ fn show_now(app: &App, online: &Online, before: &Now, now: &Now) {
     let id = |now: &Now| now.track.as_ref().map(|track| track.video_id.clone());
     if id(before) != id(now) {
         music.set_liked(false);
-        // YouTube knows nothing of a file on this computer.
-        if let Some(id) = id(now).filter(|id| !crate::player::local::is_file(id)) {
-            show_liked(app, online, id.clone());
+        if let Some(id) = id(now) {
+            if is_youtube(&id) {
+                show_liked(app, online, id.clone());
+            }
             version::show(app, online, id);
         }
     }
     if let (Some(problem), Some(id)) = (&now.problem, id(now))
         && before.problem != now.problem
     {
-        let address = youtube::web_address(&id);
-        app.global::<Toast>()
-            .invoke_offer(problem.into(), address.into());
+        let toast = app.global::<Toast>();
+        if is_youtube(&id) {
+            toast.invoke_offer(problem.into(), youtube::web_address(&id).into());
+        } else {
+            toast.invoke_say(problem.into());
+        }
     }
 }
 

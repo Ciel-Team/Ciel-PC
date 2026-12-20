@@ -7,9 +7,10 @@ Connectors and lyrics. Each task ends with its own check, and a box is ticked on
 - [x] **Lyrics: choosing.** The provider list, Lyric Settings (order, switches, word timing, offset), Pronounce and Translate. *Check:* each one on a real song, and the settings survive a restart.
 - [x] **The matcher.** Tells whether a song found elsewhere is the same recording. *Check:* 2.x's own tests.
 - [x] **Apple's moving artwork and artist pictures.** *Check:* a real album and a real artist.
-- [ ] **Artist signatures.** Needs the add-ons' sign-in first. *Check:* a real artist.
+- [ ] **Artist signatures.** Needs 2.x's add-on sign-in, which isn't built. *Check:* a real artist.
 - [ ] **Canvas.** The short looping video behind a song. *Check:* a real song. *Ciel's own is built for the full player, but none of the songs, albums and artists tried has one. Spotify's, and the one behind the side lyrics, come with Spotify.*
-- [ ] **Add-ons.** With the search choices that depend on them. *Check:* a real song from one of the owner's add-ons.
+- [x] **Searching YouTube itself.** Beside YouTube Music, under the search field. *Check:* a real video plays.
+- [x] **Add-ons.** Search → Addons searches the servers the owner adds by address, and plays their songs. None come with Ciel: the addresses 2.x adds by itself are left out, also from a list it saved. *Check:* real, free songs from the Internet Archive, through a test add-on on this computer. *Left out: add-ons that ask for Ciel's phone approval, songs sent in pieces (HLS, DASH), downloading from add-ons, and playing YouTube Music's songs from them.*
 - [ ] **JioSaavn.** Left out so far: its songs only play after unlocking links it sends scrambled, which this rebuild doesn't do.
 - [ ] **Spotify.** Needs the owner to sign in. *Check:* their playlists open and play.
 - [ ] **Discord.** Needs the owner to connect. *Check:* the song shows on their profile.

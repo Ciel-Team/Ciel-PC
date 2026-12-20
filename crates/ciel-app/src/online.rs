@@ -7,6 +7,7 @@ use std::{
 
 use anyhow::Result;
 use ciel_core::{
+    addons::{Addon, Addons},
     player::ANONYMOUS,
     store::Store,
     youtube::{Accounts, Channel, Cookies, Login, YouTube},
@@ -17,6 +18,8 @@ use serde_json::json;
 const CHOICE: &str = "yt.prefs";
 /// The sign-in, sealed.
 const SESSION: &str = "yt.session";
+/// The add-ons, sealed as 2.x seals them.
+const ADDONS: &str = "sources";
 
 /// What every part of the app shares.
 #[derive(Clone)]
@@ -24,6 +27,7 @@ pub struct Online {
     youtube: Arc<Mutex<Option<YouTube>>>,
     store: Arc<Mutex<Store>>,
     seal: Arc<Seal>,
+    pub servers: Arc<Addons>,
     #[cfg(windows)]
     profile: std::path::PathBuf,
 }
@@ -34,6 +38,7 @@ impl Online {
             youtube: Arc::default(),
             store: Arc::new(Mutex::new(store)),
             seal: Arc::new(Seal::open(profile)),
+            servers: Arc::default(),
             #[cfg(windows)]
             profile: profile.to_owned(),
         }
@@ -110,6 +115,32 @@ impl Online {
         store.extension.set(CHOICE, choice);
         store.extension.remove(SESSION);
         store.extension.save()
+    }
+
+    /// The add-ons in the person's order. The ones 2.x put there by itself are left out.
+    pub fn addons(&self) -> Vec<Addon> {
+        let saved = self.store().addons.get(ADDONS).cloned().unwrap_or_default();
+        let text = saved["data"]
+            .as_str()
+            .and_then(|data| match saved["sealed"] == true {
+                true => self.seal.unseal(data),
+                false => Some(data.to_owned()),
+            });
+        let addons = text.and_then(|text| serde_json::from_str(&text).ok());
+        let mut addons: Vec<Addon> = addons.unwrap_or_default();
+        addons.retain(|addon| {
+            !(addon.id.starts_with("ciel-") && addon.host().ends_with(".ciel.party"))
+        });
+        addons
+    }
+
+    pub fn save_addons(&self, addons: &[Addon]) -> Result<()> {
+        let sealed = self.seal.seal(&serde_json::to_string(addons)?)?;
+        let mut store = self.store();
+        store
+            .addons
+            .set(ADDONS, json!({ "sealed": true, "data": sealed }));
+        store.addons.save()
     }
 
     fn replace(&self, youtube: Option<YouTube>) {
