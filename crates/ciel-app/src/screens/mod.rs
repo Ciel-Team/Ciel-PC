@@ -16,6 +16,7 @@ mod search;
 mod song;
 mod stations;
 mod tint;
+mod version;
 #[cfg(windows)]
 mod video;
 
@@ -58,6 +59,8 @@ pub fn join(app: &App, online: &Online) -> Result<Arc<Player>> {
     account::join(app, &screen);
     song::join(app, &screen);
     covers::join(app, &screen);
+    version::join(app, &screen);
+    mood_art::join(app);
     #[cfg(windows)]
     video::join(&screen);
     Ok(player)

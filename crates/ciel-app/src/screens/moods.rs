@@ -4,10 +4,10 @@ use ciel_core::{
     moods::{self, ACTIVITIES, When},
     player::{Source, SourceKind},
 };
-use slint::{ComponentHandle, Image};
+use slint::ComponentHandle;
 
 use super::{browse::Browse, list, mood_art, tell};
-use crate::{App, Browse as View, MenuRow, MoodTile};
+use crate::{App, Browse as View, Item, MenuRow, Shelf};
 
 impl Browse {
     pub(super) fn show_moods(&self, app: &App) {
@@ -15,11 +15,16 @@ impl Browse {
         let activity = view.get_activity();
         let tiles = moods::suggested(now(), &activity)
             .into_iter()
-            .map(|mood| MoodTile {
-                id: mood.id.into(),
-                title: mood.title.into(),
-                art: Image::load_from_svg_data(mood_art::svg(mood).as_bytes()).unwrap_or_default(),
-            });
+            .map(mood_art::tile)
+            .collect::<Vec<_>>();
+        view.set_mood_shelf(Shelf {
+            title: "Moods".into(),
+            layout: "moods".into(),
+            // The shelf only counts these; each tile draws itself.
+            items: list(tiles.iter().map(|_| Item::default())),
+            link: "/moods".into(),
+            ..Shelf::default()
+        });
         view.set_moods(list(tiles));
         let rows = ACTIVITIES.iter().map(|choice| MenuRow {
             id: (*choice).into(),

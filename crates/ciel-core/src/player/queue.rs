@@ -167,6 +167,13 @@ impl Queue {
         true
     }
 
+    /// The song playing becomes its other version, in the same place.
+    pub fn replace(&mut self, track: Track) {
+        if let Some(entry) = self.entries.get_mut(self.at) {
+            entry.track = track;
+        }
+    }
+
     pub fn jump(&mut self, target: usize) -> Move {
         if target == self.at {
             return Move::Stay;

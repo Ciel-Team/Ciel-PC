@@ -2,11 +2,12 @@
 
 import { Colors, Fonts, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Pages, Shelf } from "../state.slint";
+import { Browse, Pages, Shelf } from "../state.slint";
 import { Label, Pressable } from "basics.slint";
 import { IconButton } from "buttons.slint";
 import { Skeleton } from "art.slint";
 import { CircleCard, PictureCard, SongRow } from "cards.slint";
+import { MoodButton } from "mood.slint";
 import { Piece } from "tokens.slint";
 
 // How big a shelf's cards are in the room there is.
@@ -30,7 +31,7 @@ global Grid {
     }
 
     public pure function card-height(layout: string, width: length) -> length {
-        return layout == "tracks" ? Piece.row : layout == "video" ? width * 9 / 16 + Piece.card-text : layout == "circle" ? width + Piece.circle-text : width + Piece.card-text;
+        return layout == "tracks" ? Piece.row : layout == "video" ? width * 9 / 16 + Piece.card-text : layout == "circle" ? width + Piece.circle-text : layout == "moods" ? width + Piece.mood-title-gap + Fonts.mood-title.line : width + Piece.card-text;
     }
 }
 
@@ -122,6 +123,8 @@ export component ShelfView inherits Rectangle {
                     clicked => { if root.as-list { root.picked(i); } else { Pages.pick(item); } }
                     wide: root.shelf.layout == "video";
                 }
+
+                if self.near && root.shelf.layout == "moods": MoodButton { y: 0px; mood: Browse.moods[i]; }
 
                 if self.near && root.shelf.layout == "circle": CircleCard { item: item; near: true; }
             }

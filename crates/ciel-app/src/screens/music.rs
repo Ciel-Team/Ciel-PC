@@ -16,7 +16,7 @@ use slint::{ComponentHandle, SharedString};
 use super::{
     Screen, Songs, list, pages, song,
     stations::{self, Station},
-    tell,
+    tell, version,
 };
 use crate::{
     App, Music, Now as Shows, QueueRow, Toast,
@@ -64,7 +64,8 @@ fn show_now(app: &App, online: &Online, before: &Now, now: &Now) {
     if id(before) != id(now) {
         music.set_liked(false);
         if let Some(id) = id(now) {
-            show_liked(app, online, id);
+            show_liked(app, online, id.clone());
+            version::show(app, online, id);
         }
     }
     if let (Some(problem), Some(id)) = (&now.problem, id(now))

@@ -2,6 +2,7 @@
 
 mod notes;
 mod orders;
+mod swap;
 
 use std::{
     sync::{Arc, mpsc::Sender},
@@ -22,6 +23,7 @@ use super::{
     settings::Settings,
 };
 use crate::online::Online;
+use swap::Swap;
 
 /// The next song is fetched this long before it is needed.
 const EARLY: f64 = 10.0;
@@ -63,6 +65,7 @@ pub struct Engine {
     front: Option<Front>,
     waiting_for: Option<u64>,
     next: Option<Next>,
+    swap: Option<Swap>,
     playing: bool,
     /// Where to start once the song has arrived.
     from: f64,
@@ -100,6 +103,7 @@ impl Engine {
             front: None,
             waiting_for: None,
             next: None,
+            swap: None,
             playing: false,
             from: 0.0,
             by_itself: false,
@@ -169,7 +173,9 @@ impl Engine {
     }
 
     fn arrived(&mut self, ticket: u64, song: Result<Loaded>) {
-        if self.waiting_for == Some(ticket) {
+        if let Some(swap) = self.swap.take_if(|swap| swap.ticket == ticket) {
+            self.swapped(swap, song);
+        } else if self.waiting_for == Some(ticket) {
             match song {
                 Ok(loaded) => self.begin(loaded, 0.0),
                 Err(problem) => self.failed(&problem),

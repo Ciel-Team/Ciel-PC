@@ -18,8 +18,8 @@ use super::{
 
 /// Best first: Opus at about 128 kbps, then AAC for the few songs without Opus.
 const WANTED: [u64; 2] = [251, 140];
-/// The picture of a music video, H.264 so Windows decodes it itself: 480p, then 720p or 360p.
-const PICTURE: [u64; 3] = [135, 136, 134];
+/// The picture of a music video, H.264 so Windows decodes it itself: 720p, then 480p or 360p.
+const PICTURE: [u64; 3] = [136, 135, 134];
 /// YouTube slows down a single request much bigger than this.
 const PART: u64 = 4 << 20;
 /// A refusal that is about the song itself isn't asked about again for this long.

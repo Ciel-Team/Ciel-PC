@@ -21,13 +21,15 @@ Updated 19 December 2026, for whoever picks this up next.
 | Search: suggestions while typing, top results, then artists, albums, songs, playlists and videos; moods and genres before typing | `screens/search.rs` | `pages/search.slint` |
 | Home: Picked for you, Recently Played, and a Moods row after the first shelf | `screens/picks.rs`, `ciel-core/src/picks.rs` | `pages/home.slint`, `pages/picks.slint` |
 | Song menu: Open album, Open artist, Song Info, Share | `screens/music.rs` | `frame/menus.slint`, `frame/full-player.slint` |
-| Full-screen player (F, or click the bar's artwork; Esc closes), with the music video | `screens/video.rs`, `player/mod.rs` (`Clock`) | `frame/full-player.slint` |
+| Full-screen player (F, or click the bar's artwork; Esc closes), with the music video | `screens/video.rs`, `screens/version.rs`, `player/mod.rs` (`Clock`) | `frame/full-player.slint`, `frame/full-controls.slint` |
 
 ### Music videos
 
+A song from an album has no film, only a still of its cover. **Convert to Video** in the menu of the song playing finds its music video (`ciel-core/src/youtube/versions.rs`) and fades over at the same moment of the song (`player/engine/swap.rs`); **Convert to Audio** goes back. The film button shows only when the track is a video.
+
 The plan left the video decoder to this phase. Windows' own decoder (Media Foundation) is used, with no FFmpeg:
 
-1. `YouTube::video` picks YouTube's H.264 picture stream (480p first), and `YouTube::save_video` downloads it in 4 MB parts, as sound is fetched.
+1. `YouTube::video` picks YouTube's H.264 picture stream (720p first), and `YouTube::save_video` downloads it in 4 MB parts, as sound is fetched.
 2. YouTube's file is split-up (fragmented) MP4, which Windows' reader won't play: it opens it and ends at once. `ciel-platform/src/remux.rs` rewrites it as one plain MP4. The pictures are copied untouched; only the index is rebuilt.
 3. `ciel-platform/src/video.rs` decodes it to RGBA and seeks.
 4. `screens/video.rs` follows the player's new `Clock`, which counts on between the player's 50 ms looks. A picture shows when its time comes, late ones are skipped, and it jumps when it drifts more than a second from the sound. A new song loads a new video.
@@ -57,8 +59,8 @@ Albums, playlists and artists take their page colour from their picture (`screen
 Each is marked `shortcut:` in the code with its limit. The ones a person would notice:
 
 - A light album cover turns the whole window light in dark mode, player bar and menus too, where today only the page does.
-- Mood tiles, pick cards and station art hold still; today's move (phase 5).
-- The video plays in the artwork's square, at 480p. There is no lyrics column yet (phase 5).
+- Photos on the pick cards hold still; Apple's moving covers come in phase 5. Moods and stations move as today.
+- Videos play at 720p, or lower when that is all there is; choosing the quality comes with phase 6's settings. The lyrics open in the full player but say they come in phase 5.
 - Search covers YouTube Music only; the other scopes come with addons.
 - Library leaves out Downloads and Local Music (phase 6) and Replay (phase 8).
 

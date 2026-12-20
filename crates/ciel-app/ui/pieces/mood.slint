@@ -1,0 +1,159 @@
+// The moving drawings on mood and station cards, as today.
+
+import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Browse, MoodTile } from "../state.slint";
+import { Label, Pressable } from "basics.slint";
+import { Piece } from "tokens.slint";
+
+// A mood's line drawing on its colour, 140 units across.
+export component MoodDrawing inherits Rectangle {
+    in property <MoodTile> mood;
+    property <length> unit: root.width / 140;
+    property <bool> moves: Motion.quick > 0ms && root.mood.round > 0ms;
+    // Where in its round the drawing is, and how far over it has swung and is coming back.
+    property <float> moment: root.moves ? mod(animation-tick(), root.mood.round) / root.mood.round : 0;
+    property <float> swing: (1 - cos(360deg * root.moment)) / 2;
+    // Two quick beats in one: up, held, and down again.
+    property <float> beat: root.moment < 0.15 ? root.moment / 0.15 : root.moment < 0.27 ? 1 : root.moment < 0.35 ? (0.35 - root.moment) / 0.08 : 0;
+
+    background: root.mood.fill;
+
+    for layer in root.mood.layers: Image {
+        property <string> motion: root.moves ? layer.motion : "";
+
+        x: self.motion == "wave" ? (6 * root.swing - 3) * root.unit : 0px;
+        y: self.motion == "rise" ? (2 - 5 * root.swing) * root.unit : self.motion == "sway" ? -3 * root.swing * root.unit : 0px;
+        width: root.width;
+        height: root.width;
+        source: layer.art;
+        opacity: self.motion == "twinkle" ? 0.4 + 0.6 * root.swing : self.motion == "rise" ? 0.65 + 0.35 * root.swing : 1;
+        transform-origin: { x: layer.x * self.width, y: layer.y * self.height };
+        transform-rotation: self.motion == "spin" ? 360deg * root.moment : self.motion == "spin-back" ? -360deg * root.moment : self.motion == "pulse" || self.motion == "sway" ? (6 * root.swing - 3) * 1deg : 0deg;
+        transform-scale: self.motion == "pulse" ? 0.94 + 0.1 * root.swing : self.motion == "breathe" ? 0.88 + 0.16 * root.swing : self.motion == "heartbeat" ? 1 + 0.07 * root.beat : 1;
+    }
+
+    // Held still, the line is whole.
+    if root.mood.lined: Path {
+        width: root.width;
+        height: root.width;
+        viewbox-width: 140;
+        viewbox-height: 140;
+        commands: Browse.mood-line(root.mood.id, root.moves ? root.moment : 0.6);
+        stroke: root.mood.stroke;
+        stroke-width: 2 * root.unit;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+}
+
+// Red wedges for Your Station, a blue and green fan for Discovery Station.
+export component StationArt inherits Rectangle {
+    in property <bool> discovery;
+    // Out and back again, evenly.
+    property <float> out: Motion.quick > 0ms ? 1 - abs(2 * mod(animation-tick(), Motion.station) / Motion.station - 1) : 0;
+    property <float> tall: 100 * root.height / root.width;
+
+    background: root.discovery ? Colors.fan-ground : Colors.wedge-ground;
+    clip: true;
+
+    if !root.discovery: Rectangle {
+        for tip[i] in [100, 66, 43, 21]: Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: 100;
+            viewbox-height: root.tall;
+            fill: @linear-gradient(90deg, Colors.wedge-from[i], Colors.wedge-to[i]);
+
+            MoveTo { x: 0; y: 0; }
+
+            LineTo { x: tip + (i > 0 ? 7 * root.out : 0); y: root.tall / 2; }
+
+            LineTo { x: 0; y: root.tall; }
+
+            Close { }
+        }
+    }
+
+    if root.discovery: fan := Rectangle {
+        property <[float]> edges: [0, 24, 44, 62, 78, 91, 102];
+
+        for i in 12: Path {
+            property <int> at: mod(i, 6);
+            property <float> sway: self.at > 0 && self.at < 5 ? root.out : 0;
+            property <float> side: i < 6 ? 0 : root.tall;
+
+            width: 100%;
+            height: 100%;
+            viewbox-width: 100;
+            viewbox-height: root.tall;
+            fill: i < 6 ? Colors.fan-top[self.at] : Colors.fan-foot[self.at];
+
+            MoveTo { x: 100; y: root.tall / 2; }
+
+            LineTo { x: fan.edges[at] + 4 * sway; y: side; }
+
+            LineTo { x: fan.edges[at + 1] - 3 * sway; y: side; }
+
+            Close { }
+        }
+
+        for inner in [false, true]: Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: 100;
+            viewbox-height: root.tall;
+            fill: inner ? Colors.fan-inner : Colors.fan-outer;
+
+            MoveTo { x: 0; y: inner ? root.tall * 0.0857 : 0; }
+
+            LineTo { x: inner ? 79 : 100; y: root.tall / 2; }
+
+            LineTo { x: 0; y: inner ? root.tall * 0.9143 : root.tall; }
+
+            Close { }
+        }
+    }
+}
+
+// A mood's square, its title under it. Plays a mix.
+export component MoodButton inherits Pressable {
+    in property <MoodTile> mood;
+
+    height: self.width + Piece.mood-title-gap + Fonts.mood-title.line;
+    radius: Piece.mood-radius;
+    label: "Play " + root.mood.title + " mood";
+    clicked => { Browse.play-mood(root.mood.id); }
+
+    Rectangle {
+        y: 0px;
+        height: root.width;
+        border-radius: root.radius;
+        clip: true;
+
+        MoodDrawing { mood: root.mood; }
+
+        Image {
+            x: parent.width - self.width - Piece.mood-brand-inset;
+            y: Piece.mood-brand-inset;
+            width: Piece.mood-brand;
+            height: Piece.mood-brand;
+            source: Icons.ciel;
+            colorize: Colors.on-color;
+        }
+
+        Rectangle {
+            border-radius: root.radius;
+            border-width: Sizes.hairline;
+            border-color: Colors.mood-edge;
+        }
+    }
+
+    Label {
+        x: 0px;
+        y: root.width + Piece.mood-title-gap;
+        width: root.width;
+        text: Browse.starting == root.mood.id ? "Starting…" : root.mood.title;
+        style: Fonts.mood-title;
+    }
+}

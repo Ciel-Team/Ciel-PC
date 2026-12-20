@@ -119,7 +119,7 @@ export component App inherits Window {
             return accept;
         }
         if event.text.to-lowercase() == "l" {
-            bar.panel = bar.panel == "lyrics" ? "" : "lyrics";
+            if Music.full { Music.toggle-panel("lyrics"); } else { bar.panel = bar.panel == "lyrics" ? "" : "lyrics"; }
             return accept;
         }
         reject
@@ -146,6 +146,22 @@ export component App inherits Window {
         }
     }
     changed width => { Sizes.window-now = root.width; }
+    // The full player grows out of the bar, its cover a little slower, and goes back into it.
+    property <float> sheet: Music.full ? 1 : 0;
+    property <float> sheet-art: Music.full ? 1 : 0;
+    property <float> sheet-fade: Music.full ? 1 : 0;
+    animate sheet {
+        duration: Music.full ? Motion.sheet-open : Motion.sheet-close;
+        easing: Motion.glide;
+    }
+    animate sheet-art {
+        duration: Music.full ? Motion.sheet-art : Motion.sheet-close;
+        easing: Motion.ease;
+    }
+    animate sheet-fade {
+        delay: Music.full ? 0ms : Motion.sheet-hold;
+        duration: Music.full ? 0ms : Motion.sheet-fade;
+    }
     // Only the player fills the screen.
     property <bool> full: Music.full;
     changed full => { if !root.full { root.full-screen = false; } }
@@ -219,15 +235,16 @@ export component App inherits Window {
             }
         }
 
-        if Music.full: FullPlayer {
+        if root.sheet > 0 || root.sheet-art > 0 || root.sheet-fade > 0: FullPlayer {
+            open: Music.full;
+            openness: root.sheet;
+            flight: root.sheet-art;
+            opacity: root.sheet-fade;
+            bar: { x: bar.x, y: bar.y, width: bar.width, height: bar.height, art-x: bar.x + bar.art-x, art-y: bar.y + bar.art-y };
             maximized: root.maximized;
             filled: root.full-screen;
             fill => { root.full-screen = !root.full-screen; }
             closed => { Music.full = false; }
-            panel(which) => {
-                Music.full = false;
-                bar.panel = which;
-            }
         }
 
         MenuLayer {

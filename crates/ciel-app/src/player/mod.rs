@@ -21,7 +21,7 @@ use anyhow::{Context, Result};
 use ciel_core::{
     model::{Radio, Track},
     player::{Entry, Move, Queue, Repeat, Resume, Wanted},
-    youtube::Play,
+    youtube::{Play, Version},
 };
 use engine::Engine;
 use loading::Loaded;
@@ -36,6 +36,8 @@ type Edit = Box<dyn FnOnce(&mut Queue, f64) -> Move + Send>;
 enum Order {
     Edit(Edit),
     StartRadio(Track),
+    /// The song with this id, for its other version.
+    Swap(String, Version),
     PlayPause,
     Seek(f64),
     Volume(f64),
@@ -132,6 +134,10 @@ impl Player {
 
     pub fn start_radio(&self, track: Track) {
         self.order(Order::StartRadio(track));
+    }
+
+    pub fn swap(&self, id: String, version: Version) {
+        self.order(Order::Swap(id, version));
     }
 
     pub fn play_pause(&self) {

@@ -16,7 +16,7 @@ fn windows_decodes_a_music_video() {
     let plain = ciel_platform::remux::unfragment(&std::fs::read(&file).unwrap()).unwrap();
     std::fs::write(&file, plain).unwrap();
     let mut video = Video::open(file.to_str().unwrap()).unwrap();
-    let first = video.read().unwrap().unwrap();
+    let first = video.read(0.0).unwrap().unwrap();
     assert!(first.width >= 640 && first.height >= 360);
     assert_eq!(
         first.pixels.len(),
@@ -24,15 +24,16 @@ fn windows_decodes_a_music_video() {
     );
     // Not one flat colour.
     assert!(
-        first.pixels.chunks(4).any(|p| p != &first.pixels[..4]) || video.read().unwrap().is_some()
+        first.pixels.chunks(4).any(|p| p != &first.pixels[..4])
+            || video.read(0.0).unwrap().is_some()
     );
     video.seek(60.0).unwrap();
-    let later = video.read().unwrap().unwrap();
+    let later = video.read(60.0).unwrap().unwrap();
     println!(
         "{}x{} first at {:.2}s, after seeking at {:.2}s",
         first.width, first.height, first.at, later.at
     );
-    assert!((later.at - 60.0).abs() < 5.0);
+    assert!((60.0..60.5).contains(&later.at));
     // Each row belongs under the one above, not slid to its side.
     let (row, shift) = (later.width as usize * 4, 10 * 4);
     let change = |by: usize| -> u64 {

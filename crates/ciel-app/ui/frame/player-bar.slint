@@ -162,6 +162,9 @@ component Track inherits Rectangle {
 }
 
 export component PlayerBar inherits Rectangle {
+    // Where the song’s cover is, for the full player to grow out of.
+    out property <length> art-x: Frame.track-x;
+    out property <length> art-y: track.y + Frame.art-y;
     // Which side panel is open: "lyrics", "up-next" or none.
     in-out property <string> panel;
 
@@ -221,7 +224,7 @@ export component PlayerBar inherits Rectangle {
 
     Transport { x: Frame.pill-inset; }
 
-    Track {
+    track := Track {
         x: Frame.track-x;
         width: actions.x - self.x - Frame.track-gap;
     }

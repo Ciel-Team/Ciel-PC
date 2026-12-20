@@ -118,7 +118,32 @@ export global Frame {
     out property <length> welcome-foot: 24px;
     out property <length> welcome-foot-short: 8px;
 
-    // The full-screen player.
+    // The full-screen player, and how far it gives when pulled down.
+    out property <length> pull-from: 128px;
+    out property <length> pull-least: 6px;
+    out property <length> pull-full: 240px;
+    out property <float> pull-share: 0.55;
+    out property <float> pull-shrink: 0.035;
+    out property <length> pull-radius: 24px;
+    out property <length> pull-enough: 64px;
+    out property <length> pull-flick: 28px;
+    // A quick pull goes this far in this long.
+    out property <length> flick-way: 35px;
+    out property <duration> flick-time: 100ms;
+    // The list or the lyrics beside the artwork, and the lyrics over a video.
+    out property <float> beside-share: 0.38;
+    out property <float> beside-gap-share: 0.07;
+    out property <length> beside-gap-least: 48px;
+    out property <length> beside-edge-least: 24px;
+    out property <float> beside-edge-share: 0.09;
+    out property <length> beside-most: 144px;
+    out property <length> beside-top: 64px;
+    out property <length> over-video: 340px;
+    out property <length> over-video-blur: 28px;
+    out property <length> theatre-width: 720px;
+    out property <length> theatre-inset: 24px;
+    out property <length> theatre-top: 128px;
+    out property <length> theatre-bottom: 64px;
     out property <float> full-share: 0.32;
     out property <length> full-rest: 300px;
     out property <length> full-art-least: 120px;
@@ -155,7 +180,6 @@ export global Frame {
     out property <length> grabber-top: 10px;
     out property <length> grabber-area: 112px;
     out property <length> grabber-reach: 36px;
-    out property <length> grabber-pull: 64px;
 
     out property <length> info-width: 390px;
     out property <length> info-margin: 32px;

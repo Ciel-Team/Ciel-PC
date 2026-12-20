@@ -10,7 +10,7 @@ use crate::model::{Candidate, Radio, Track};
 
 /// The songs YouTube Music would play after `seed`.
 pub fn radio(seed: &str, reply: &Value) -> Radio {
-    let rows = list(&find(&reply["contents"], "playlistPanelRenderer")["contents"]);
+    let rows = rows(reply);
     let mut cuts = rows.iter().flat_map(cuts);
     let seed_is_video = cuts
         .find(|cut| cut["videoId"] == seed)
@@ -22,8 +22,12 @@ pub fn radio(seed: &str, reply: &Value) -> Radio {
     }
 }
 
+pub(super) fn rows(reply: &Value) -> &[Value] {
+    list(&find(&reply["contents"], "playlistPanelRenderer")["contents"])
+}
+
 /// A row's versions: most pair the song with its music video.
-fn cuts(row: &Value) -> Vec<&Value> {
+pub(super) fn cuts(row: &Value) -> Vec<&Value> {
     let pair = &row["playlistPanelVideoWrapperRenderer"];
     let others = list(&pair["counterpart"]).iter();
     [row, &pair["primaryRenderer"]]
@@ -33,7 +37,7 @@ fn cuts(row: &Value) -> Vec<&Value> {
         .collect()
 }
 
-fn is_music_video(cut: &Value) -> bool {
+pub(super) fn is_music_video(cut: &Value) -> bool {
     match video_type(&cut["navigationEndpoint"]) {
         Some(kind) => kind != "MUSIC_VIDEO_TYPE_ATV",
         None => linked(&cut["longBylineText"], "MPR").is_empty(),
@@ -50,7 +54,7 @@ fn candidate(row: &Value, want_video: bool) -> Option<Candidate> {
     })
 }
 
-fn cut_track(cut: &Value) -> Option<Track> {
+pub(super) fn cut_track(cut: &Value) -> Option<Track> {
     Some(Track {
         video_id: string(&cut["videoId"])?,
         title: raw_text(&cut["title"]),
@@ -65,7 +69,6 @@ fn cut_track(cut: &Value) -> Option<Track> {
 
 /// One song of a queue, with its links.
 pub fn watched(id: &str, reply: &Value) -> Option<Track> {
-    let rows = list(&find(&reply["contents"], "playlistPanelRenderer")["contents"]);
-    let mut cuts = rows.iter().flat_map(cuts);
+    let mut cuts = rows(reply).iter().flat_map(cuts);
     cut_track(cuts.find(|cut| cut["videoId"] == id)?)
 }

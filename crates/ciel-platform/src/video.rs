@@ -85,8 +85,24 @@ impl Video {
         }
     }
 
-    /// The next picture, or none at the end.
-    pub fn read(&mut self) -> Result<Option<Frame>> {
+    /// The next picture from `from` seconds on, or none at the end. Those before it are passed
+    /// over without copying them, which is most of the work.
+    pub fn read(&mut self, from: f64) -> Result<Option<Frame>> {
+        loop {
+            if let Some((at, sample)) = self.decode()? {
+                let at = at as f64 / 1e7;
+                // A gap in the stream has no sample; the next one goes on.
+                if let Some(sample) = sample.filter(|_| at >= from) {
+                    return Ok(Some(self.frame(at, &sample)?));
+                }
+            } else {
+                return Ok(None);
+            }
+        }
+    }
+
+    /// When the next sample belongs, and the sample; nothing at the end.
+    fn decode(&mut self) -> Result<Option<(i64, Option<IMFSample>)>> {
         unsafe {
             let (mut flags, mut at, mut sample) = (0u32, 0i64, None::<IMFSample>);
             self.reader.ReadSample(
@@ -104,10 +120,12 @@ impl Video {
             if flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED.0 as u32 != 0 {
                 self.size = Size::of(&self.reader)?;
             }
-            let Some(sample) = sample else {
-                // A gap in the stream; the next read goes on.
-                return self.read();
-            };
+            Ok(Some((at, sample)))
+        }
+    }
+
+    fn frame(&self, at: f64, sample: &IMFSample) -> Result<Frame> {
+        unsafe {
             let buffer = sample.ConvertToContiguousBuffer()?;
             let pixels = match buffer.cast::<IMF2DBuffer>() {
                 Ok(flat) => {
@@ -125,12 +143,12 @@ impl Video {
                     pixels
                 }
             };
-            Ok(Some(Frame {
-                at: at as f64 / 1e7,
+            Ok(Frame {
+                at,
                 width: self.size.width,
                 height: self.size.height,
                 pixels,
-            }))
+            })
         }
     }
 

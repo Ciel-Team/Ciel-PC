@@ -25,8 +25,11 @@ use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 use super::Screen;
 use crate::Music;
 
-/// How far apart the picture and the sound may drift before the picture jumps.
+/// How far ahead of the sound the picture may be before it jumps back.
 const DRIFT: f64 = 1.0;
+/// How far behind it may be before it jumps ahead. Nearer, reading on is quicker, since a jump
+/// lands up to five seconds early: on a slow computer it would jump again before catching up.
+const BEHIND: f64 = 10.0;
 const NAP: Duration = Duration::from_millis(10);
 
 pub fn join(screen: &Screen) {
@@ -119,7 +122,10 @@ fn watch(screen: &Screen, running: &AtomicBool) {
                 match &clip {
                     Ok(_) => "",
                     Err(problem) if problem.is::<Refusal>() => "missing",
-                    Err(_) => "failed",
+                    Err(problem) => {
+                        eprintln!("video {id}: {problem:#}");
+                        "failed"
+                    }
                 },
             );
             playing = Some((id, clip.ok()));
@@ -128,17 +134,19 @@ fn watch(screen: &Screen, running: &AtomicBool) {
         let Some((_, Some(Clip { video, .. }))) = playing.as_mut() else {
             continue;
         };
-        if next
-            .as_ref()
-            .is_none_or(|frame| (frame.at - seconds).abs() > DRIFT)
-        {
+        let gap = next.as_ref().map(|frame| frame.at - seconds);
+        if gap.is_none_or(|gap| !(-BEHIND..=DRIFT).contains(&gap)) {
             let _ = video.seek(seconds);
-            next = video.read().ok().flatten();
+            next = video.read(seconds).ok().flatten();
+            // At once, even while paused.
+            if let Some(frame) = &next {
+                show(screen, frame);
+            }
         }
-        // Late pictures are passed over; the one due now is shown.
-        while let Some(frame) = next.take_if(|frame| frame.at <= seconds) {
-            next = video.read().ok().flatten();
-            if next.as_ref().is_none_or(|later| later.at > seconds) {
+        if let Some(frame) = next.take_if(|frame| frame.at <= seconds) {
+            // Late pictures are passed over.
+            next = video.read(seconds).ok().flatten();
+            if seconds - frame.at < DRIFT {
                 show(screen, &frame);
             }
         }

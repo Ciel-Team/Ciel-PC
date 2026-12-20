@@ -1,4 +1,4 @@
-// The full-screen player (F).
+// The full-screen player (F): a sheet that grows out of the player bar and pulls down.
 
 import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
@@ -7,307 +7,351 @@ import { Label, Pressable, SongTitle } from "../pieces/basics.slint";
 import { IconButton } from "../pieces/buttons.slint";
 import { Slider } from "../pieces/controls.slint";
 import { Artwork } from "../pieces/art.slint";
-import { PlayButton } from "player-bar.slint";
+import { Controls, CornerButton, Film, Grabber, VolumeCorner } from "full-controls.slint";
+import { Lyrics, UpNext } from "side-panel.slint";
 import { Frame } from "tokens.slint";
 
-component CornerButton inherits IconButton {
-    width: Frame.full-button;
-    height: Frame.full-button;
+// Where the player bar and the cover in it are.
+export struct BarPlace {
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    art-x: length,
+    art-y: length,
 }
 
-// The short bar at the top: a click or a pull down puts the player away.
-component Grabber inherits Pressable {
-    out property <length> pulled;
-
-    width: Frame.grabber-area;
-    height: Frame.grabber-reach;
-    label: "Minimize player";
-    draggable: true;
-    dragged(by) => { root.pulled = max(0px, by); }
-    dropped => {
-        if root.pulled >= Frame.grabber-pull { root.clicked(); }
-        root.pulled = 0px;
-    }
-
-    Rectangle {
-        y: Frame.grabber-top;
-        width: root.hovered ? Frame.grabber-hover : Frame.grabber;
-        height: Frame.grabber-height;
-        border-radius: self.height / 2;
-        background: root.hovered ? Colors.grabber-hover : Colors.grabber;
-        animate width, background { duration: Motion.quick; }
-    }
-}
-
-component Controls inherits Rectangle {
-    // The space left over is shared out between the five.
-    property <length> gap: (root.width - 2 * Frame.full-side - 2 * Frame.full-skip - Frame.full-play) / 4;
-
-    height: Frame.full-controls-height;
-
-    for button[i] in [
-        { label: "Shuffle", icon: Icons.shuffle, on: Music.now.shuffle, side: true },
-        { label: "Previous", icon: Icons.previous, on: false, side: false },
-        { label: "Next", icon: Icons.next, on: false, side: false },
-        { label: Music.now.repeat == "one" ? "Repeat one" : Music.now.repeat == "all" ? "Repeat all" : "Repeat", icon: Music.now.repeat == "one" ? Icons.repeat-one : Icons.repeat, on: Music.now.repeat != "off", side: true },
-    ]: IconButton {
-        x: i == 0 ? 0px : i == 1 ? Frame.full-side + root.gap : i == 2 ? root.width - Frame.full-side - root.gap - self.width : root.width - self.width;
-        width: button.side ? Frame.full-side : Frame.full-skip;
-        height: self.width;
-        label: button.label;
-        icon: button.icon;
-        icon-size: button.side ? Frame.full-side-icon : Frame.full-skip-icon;
-        tint: button.side ? Colors.secondary : Colors.primary;
-        on: button.on;
-        enabled: button.side || Music.has-song;
-        clicked => {
-            if i == 0 { Music.shuffle(); }
-            if i == 1 { Music.back(); }
-            if i == 2 { Music.next(); }
-            if i == 3 { Music.repeat(); }
-        }
-    }
-
-    PlayButton {
-        width: Frame.full-play;
-        height: Frame.full-play;
-        size: Frame.full-play-icon;
-        enabled: Music.has-song;
-        playing: Music.now.playing;
-        loading: Music.now.loading;
-        clicked => { Music.play-pause(); }
-    }
-}
-
-// The speaker. Its level opens to the left while the pointer is near.
-component VolumeCorner inherits Rectangle {
-    property <bool> open: near.has-hover || speaker.hovered || speaker.focused || level.active;
-
-    width: root.open ? Frame.volume-width + Frame.full-button + Frame.volume-slide : Frame.full-button;
-    height: Frame.full-button;
-
-    near := TouchArea { }
-
-    level := Slider {
-        x: 0px;
-        width: Frame.volume-width;
-        label: "Volume";
-        live: true;
-        value: Music.level;
-        value-text: round(Music.level * 100) + "%";
-        visible: root.open;
-        enabled: root.open;
-        reachable: root.open;
-        set(value) => { Music.set-volume(value); }
-    }
-
-    speaker := CornerButton {
-        x: root.width - self.width;
-        label: Music.now.muted ? "Unmute" : "Mute";
-        icon: Music.level <= 0 ? Icons.volume-off : Music.level < 0.5 ? Icons.volume-low : Icons.volume;
-        clicked => { Music.mute(); }
-        scrolled(event) => {
-            if event.delta-y == 0px { return reject; }
-            Music.nudge(event.delta-y > 0px ? 0.05 : -0.05);
-            accept
-        }
-    }
-}
-
-// shortcut: the video plays in the artwork's square; its wide view and the words beside
-// the artwork come with phase 5.
+// shortcut: the choice of a video's quality comes with phase 6's settings.
 export component FullPlayer inherits Rectangle {
+    // False while it goes back into the bar.
+    in property <bool> open;
+    // How far the sheet, and the cover on it, are from the bar (0) to the whole window (1).
+    in property <float> openness;
+    in property <float> flight;
+    in property <BarPlace> bar;
     // The window already fills the screen's work area, or the whole screen.
     in property <bool> maximized;
     in property <bool> filled;
     callback fill;
     callback closed;
-    callback panel(string);
     property <length> art: clamp(min(root.width * Frame.full-share, root.height - Frame.full-rest), Frame.full-art-least, Frame.full-art-most);
     property <length> words-gap: clamp(root.height * Frame.full-gap-share, Frame.full-gap-least, Frame.full-gap-most);
     property <int> second: round(line.shown * Music.now.duration);
 
-    background: Colors.page;
+    // A music video fills the window, and hides everything else while nobody moves.
+    property <bool> theatre: Music.show-video && Music.full-panel != "up-next";
+    // The lyrics lie over a video; anything else goes beside the artwork, which makes room.
+    property <bool> split: Music.full-panel != "" && !root.theatre;
+    property <float> beside: root.split ? 1 : 0;
+    property <float> over: root.theatre && Music.full-panel == "lyrics" ? 1 : 0;
+    property <length> covered: Frame.over-video * root.over;
+    property <length> gap: clamp(root.width * Frame.beside-gap-share, Frame.beside-gap-least, Frame.beside-most);
+    property <length> edge: clamp(root.width * Frame.beside-edge-share, Frame.beside-edge-least, Frame.beside-most);
+    property <length> side: min(root.width * Frame.beside-share, root.width - 2 * root.edge - root.gap - root.art);
+    animate beside { duration: Motion.beside; easing: Motion.settle; }
+    animate over { duration: Motion.panel; easing: Motion.ease; }
+    property <bool> idle;
+    property <float> chrome: root.theatre && Music.now.playing && root.idle ? 0 : 1;
+    animate chrome { duration: Motion.panel; }
 
-    // The artwork, blurred, fills the window behind everything.
-    Artwork {
-        width: 100%;
-        height: 100%;
-        border-radius: 0px;
-        source: Music.now.item.art;
+    property <length> pulled;
+    property <bool> pulling;
+    property <float> pull: min(1, root.pulled / Frame.pull-full);
+    property <duration> pulled-at;
+    property <bool> quick;
+    animate pulled {
+        duration: root.pulling ? 0ms : Motion.sheet-settle;
+        easing: Motion.ease;
     }
 
-    Rectangle {
-        backdrop-blur: Frame.full-blur;
-        background: Colors.full-tint;
+    function pull-to(by: length) {
+        root.quick = (by - root.pulled) * Frame.flick-time >= Frame.flick-way * max(0ms, animation-tick() - root.pulled-at) && by > root.pulled;
+        root.pulled-at = animation-tick();
+        root.pulling = true;
+        root.pulled = max(0px, by);
     }
 
-    TouchArea { }
-
-    WindowMoveArea {
-        y: 0px;
-        height: Sizes.drag-height;
+    function let-go() {
+        let closes = root.pulled >= Frame.pull-enough || (root.pulled >= Frame.pull-flick && root.quick);
+        root.pulling = false;
+        root.pulled = 0px;
+        if closes { root.closed(); }
     }
 
-    grabber := Grabber {
-        y: 0px;
-        clicked => { root.closed(); }
+    function wake() {
+        root.idle = false;
+        // Slint’s restart() does nothing to a timer that is off, so start it first.
+        rest.start(); rest.restart();
     }
 
-    CornerButton {
-        x: Frame.full-corner;
-        y: Frame.full-top;
-        label: "Close";
-        icon: Icons.chevron-down;
-        icon-size: Frame.full-close-icon;
-        clicked => { root.closed(); }
+    changed theatre => { root.wake(); }
+
+    rest := Timer {
+        running: false;
+        interval: Motion.idle;
+        triggered => {
+            self.running = false;
+            root.idle = !line.active;
+        }
     }
 
-    CornerButton {
-        x: Frame.full-video;
-        y: Frame.full-top;
-        label: Music.show-video ? "Show artwork" : "Show music video";
-        icon: Icons.video;
-        on: Music.show-video;
-        enabled: Music.has-song;
-        clicked => { Music.toggle-video(); }
+    // Under the sheet and never moving with it, so a pull is measured from a place that
+    // stays. What the sheet's own buttons don't take arrives here.
+    floor := TouchArea {
+        enabled: root.open;
+        mouse-cursor: root.chrome == 0 ? none : default;
+        property <bool> from-top;
+        moved => {
+            if self.from-top && (root.pulling || self.mouse-y - self.pressed-y > max(Frame.pull-least, abs(self.mouse-x - self.pressed-x))) { root.pull-to(self.mouse-y - self.pressed-y); }
+        }
+        pointer-event(event) => {
+            root.wake();
+            if event.kind == PointerEventKind.down { self.from-top = event.button == PointerEventButton.left && self.mouse-y <= Frame.pull-from; }
+            if event.kind != PointerEventKind.down && event.kind != PointerEventKind.move && root.pulling { root.let-go(); }
+        }
+        scroll-event => { accept }
     }
 
-    if root.filled || !root.maximized: CornerButton {
-        x: root.width - self.width - Frame.full-corner;
-        y: Frame.full-top;
-        label: root.filled ? "Exit full screen" : "Full screen";
-        icon: root.filled ? Icons.shrink : Icons.expand;
-        clicked => { root.fill(); }
-    }
+    sheet := Rectangle {
+        property <float> left: 1 - root.openness;
 
-    column := Rectangle {
-        y: (root.height - self.height) / 2 + grabber.pulled;
-        width: root.art;
-        height: controls.y + controls.height;
+        x: root.bar.x * self.left;
+        y: root.bar.y * self.left + root.pulled * Frame.pull-share;
+        width: root.bar.width + (root.width - root.bar.width) * root.openness;
+        height: root.bar.height + (root.height - root.bar.height) * root.openness;
+        border-radius: root.bar.height / 2 * self.left + Frame.pull-radius * root.pull;
+        transform-scale: 1 - Frame.pull-shrink * root.pull;
+        clip: true;
 
+        // As big as the window all along: the sheet only shows more of it.
         Rectangle {
-            y: 0px;
-            height: root.art;
-            border-radius: Frame.full-art-radius;
-            background: Colors.placeholder;
-            drop-shadow-blur: Frame.full-art-shadow;
-            drop-shadow-color: Colors.full-art-shadow;
-            transform-scale: Music.now.playing || Music.now.loading || Music.show-video ? 1 : Frame.full-paused;
-            animate transform-scale { duration: Motion.sidebar-open; easing: Motion.settle; }
+            x: -root.bar.x * sheet.left;
+            y: -root.bar.y * sheet.left;
+            width: root.width;
+            height: root.height;
+            background: Colors.page;
 
-            Artwork {
-                border-radius: Frame.full-art-radius;
+            // The artwork, blurred, fills the window behind everything.
+            if !root.theatre: Artwork {
+                width: 100%;
+                height: 100%;
+                border-radius: 0px;
                 source: Music.now.item.art;
             }
 
-            if Music.show-video: Rectangle {
-                border-radius: Frame.full-art-radius;
-                background: Colors.video-fill;
-                clip: true;
+            if !root.theatre: Rectangle {
+                backdrop-blur: Frame.full-blur;
+                background: Colors.full-tint;
+            }
 
-                Image {
-                    width: 100%;
-                    height: 100%;
-                    source: Music.video;
-                    image-fit: contain;
+            if root.theatre: Film { }
+
+            Rectangle {
+                opacity: root.chrome;
+                visible: root.chrome > 0;
+
+                Grabber { pointed: handle.hovered || handle.held; }
+
+                CornerButton {
+                    x: Frame.full-corner;
+                    y: Frame.full-top;
+                    label: "Close";
+                    icon: Icons.chevron-down;
+                    icon-size: Frame.full-close-icon;
+                    clicked => { root.closed(); }
                 }
 
-                if Music.video-state != "": Label {
-                    horizontal-alignment: center;
-                    text: Music.video-state == "loading" ? "Loading the video…" : Music.video-state == "failed" ? "The video couldn’t load." : "This song has no video.";
-                    color: Colors.on-color;
+                if Music.version == "video": CornerButton {
+                    x: Frame.full-video;
+                    y: Frame.full-top;
+                    label: Music.show-video ? "Show artwork" : "Show music video";
+                    icon: Music.show-video ? Icons.image : Icons.video;
+                    clicked => { Music.toggle-video(); }
+                }
+
+                if root.filled || !root.maximized: CornerButton {
+                    x: root.width - self.width - Frame.full-corner - root.covered;
+                    y: Frame.full-top;
+                    label: root.filled ? "Exit full screen" : "Full screen";
+                    icon: root.filled ? Icons.shrink : Icons.expand;
+                    clicked => { root.fill(); }
+                }
+
+                if root.theatre: Rectangle {
+                    y: column.y - Frame.theatre-top;
+                    height: root.height - self.y;
+                    background: @linear-gradient(0deg, Colors.theatre-foot 0%, Colors.theatre-middle 55%, transparent 100%);
+                }
+
+                column := Rectangle {
+                    // The artwork, the film or nothing.
+                    property <length> slot: root.theatre ? 0px : Music.show-video ? root.art * 9 / 16 : root.art;
+
+                    x: (root.width - root.covered - self.width - (root.gap + root.side) * root.beside) / 2;
+                    y: root.theatre ? root.height - self.height - Frame.theatre-bottom : (root.height - self.height) / 2;
+                    width: root.theatre ? min(Frame.theatre-width, root.width - root.covered - 2 * Frame.theatre-inset) : root.art;
+                    height: controls.y + controls.height;
+
+                    // Flies between the bar's cover and its own place, and shrinks a touch while paused.
+                    if !root.theatre: Rectangle {
+                        property <float> size: Music.now.playing || Music.now.loading ? 1 : Frame.full-paused;
+
+                        x: (root.bar.art-x + Frame.art / 2 - column.x - root.art / 2) * (1 - root.flight);
+                        y: (root.bar.art-y + Frame.art / 2 - column.y - column.slot / 2) * (1 - root.flight);
+                        height: column.slot;
+                        border-radius: Frame.full-art-radius;
+                        background: Colors.placeholder;
+                        drop-shadow-blur: Frame.full-art-shadow;
+                        drop-shadow-color: Colors.full-art-shadow;
+                        transform-scale: self.size * root.flight + Frame.art / root.art * (1 - root.flight);
+                        animate size { duration: Motion.sidebar-open; easing: Motion.settle; }
+
+                        if !Music.show-video: Artwork {
+                            border-radius: Frame.full-art-radius;
+                            source: Music.now.item.art;
+                        }
+
+                        if Music.show-video: Film {
+                            border-radius: Frame.full-art-radius;
+                            clip: true;
+                        }
+                    }
+
+                    words := VerticalLayout {
+                        x: 0px;
+                        y: root.theatre ? 0px : column.slot + root.words-gap;
+                        width: parent.width - 2 * Frame.full-button - 2 * Frame.full-line-gap;
+                        height: Fonts.player-title.line + Fonts.player-line.line;
+
+                        SongTitle {
+                            text: Music.now.item.title;
+                            explicit: Music.now.item.explicit;
+                            style: Fonts.player-title;
+                        }
+
+                        Label {
+                            text: Music.now.problem != "" ? Music.now.problem : Music.now.item.detail + (Music.now.item.album != "" ? " • " + Music.now.item.album : "");
+                            style: Fonts.player-line;
+                            color: Music.now.problem != "" ? Colors.key : Colors.secondary;
+                        }
+                    }
+
+                    for action[i] in [
+                        { label: Music.liked ? "Unfavorite" : "Favorite", icon: Music.liked ? Icons.star-fill : Icons.star },
+                        { label: "More options", icon: Icons.more },
+                    ]: IconButton {
+                        x: parent.width - (2 - i) * Frame.full-button - (1 - i) * Frame.full-line-gap;
+                        y: words.y + (words.height - self.height) / 2;
+                        width: Frame.full-button;
+                        height: Frame.full-button;
+                        label: action.label;
+                        icon: action.icon;
+                        tint: Colors.primary;
+                        fill: Colors.quaternary;
+                        visible: i == 1 || Account.signed-in;
+                        enabled: Music.has-song && self.visible;
+                        clicked => {
+                            if i == 0 {
+                                Music.like();
+                            } else {
+                                Menus.show-song("song", Music.now.item, -1, self.absolute-position, self.width);
+                            }
+                        }
+                    }
+
+                    line := Slider {
+                        y: words.y + words.height + Frame.full-seek - self.height / 2;
+                        label: "Seek";
+                        enabled: Music.now.duration > 0;
+                        brightens: false;
+                        value: Music.now.duration > 0 ? Music.now.position / Music.now.duration : 0;
+                        value-text: Music.clock(Music.now.position);
+                        step: 5 / max(1, Music.now.duration);
+                        big-step: 30 / max(1, Music.now.duration);
+                        set(value) => { Music.seek(value * Music.now.duration); }
+                    }
+
+                    for side in 2: Label {
+                        x: side == 0 ? 0px : parent.width - self.width;
+                        y: line.y + line.height / 2 + Frame.full-time;
+                        width: self.preferred-width;
+                        text: side == 0 ? Music.clock(root.second) : "−" + Music.clock(max(0, Music.now.duration - root.second));
+                        style: Fonts.subhead;
+                        color: Colors.tertiary;
+                    }
+
+                    controls := Controls {
+                        y: line.y + line.height / 2 + Frame.full-controls-gap;
+                        width: min(parent.width, Frame.full-controls);
+                    }
+                }
+
+                CornerButton {
+                    x: Frame.full-corner;
+                    y: root.height - self.height - Frame.full-corner;
+                    label: "Lyrics";
+                    icon: Music.full-panel == "lyrics" ? Icons.lyrics-fill : Icons.lyrics;
+                    on: Music.full-panel == "lyrics";
+                    clicked => { Music.toggle-panel("lyrics"); }
+                }
+
+                if root.split: Rectangle {
+                    x: column.x + column.width + root.gap;
+                    y: Frame.beside-top;
+                    width: root.side;
+                    height: root.height - 2 * self.y;
+                    opacity: root.beside;
+                    clip: true;
+
+                    if Music.full-panel == "up-next": UpNext { }
+
+                    if Music.full-panel == "lyrics": Lyrics { }
+                }
+
+                VolumeCorner {
+                    x: up-next.x - self.width - Frame.full-action-gap;
+                    y: up-next.y;
+                }
+
+                up-next := CornerButton {
+                    x: root.width - self.width - Frame.full-corner - root.covered;
+                    y: root.height - self.height - Frame.full-corner;
+                    label: "Up Next";
+                    icon: Icons.up-next;
+                    on: Music.full-panel == "up-next";
+                    clicked => { Music.toggle-panel("up-next"); }
                 }
             }
-        }
 
-        words := VerticalLayout {
-            x: 0px;
-            y: root.art + root.words-gap;
-            width: parent.width - 2 * Frame.full-button - 2 * Frame.full-line-gap;
-            height: Fonts.player-title.line + Fonts.player-line.line;
+            if root.over > 0: Rectangle {
+                x: root.width - root.covered;
+                width: Frame.over-video;
+                background: Colors.over-video;
+                backdrop-blur: Frame.over-video-blur;
 
-            SongTitle {
-                text: Music.now.item.title;
-                explicit: Music.now.item.explicit;
-                style: Fonts.player-title;
-            }
+                TouchArea { }
 
-            Label {
-                text: Music.now.problem != "" ? Music.now.problem : Music.now.item.detail + (Music.now.item.album != "" ? " • " + Music.now.item.album : "");
-                style: Fonts.player-line;
-                color: Music.now.problem != "" ? Colors.key : Colors.secondary;
-            }
-        }
+                Lyrics { }
 
-        for action[i] in [
-            { label: Music.liked ? "Unfavorite" : "Favorite", icon: Music.liked ? Icons.star-fill : Icons.star },
-            { label: "More options", icon: Icons.more },
-        ]: IconButton {
-            x: parent.width - (2 - i) * Frame.full-button - (1 - i) * Frame.full-line-gap;
-            y: words.y + (words.height - self.height) / 2;
-            width: Frame.full-button;
-            height: Frame.full-button;
-            label: action.label;
-            icon: action.icon;
-            tint: Colors.primary;
-            fill: Colors.quaternary;
-            visible: i == 1 || Account.signed-in;
-            enabled: Music.has-song && self.visible;
-            clicked => {
-                if i == 0 {
-                    Music.like();
-                } else {
-                    Menus.show-song("song", Music.now.item, -1, self.absolute-position, self.width);
+                Rectangle {
+                    x: 0px;
+                    width: Sizes.hairline;
+                    background: Colors.over-video-edge;
                 }
             }
-        }
-
-        line := Slider {
-            y: words.y + words.height + Frame.full-seek - self.height / 2;
-            label: "Seek";
-            enabled: Music.now.duration > 0;
-            brightens: false;
-            value: Music.now.duration > 0 ? Music.now.position / Music.now.duration : 0;
-            value-text: Music.clock(Music.now.position);
-            step: 5 / max(1, Music.now.duration);
-            big-step: 30 / max(1, Music.now.duration);
-            set(value) => { Music.seek(value * Music.now.duration); }
-        }
-
-        for side in 2: Label {
-            x: side == 0 ? 0px : parent.width - self.width;
-            y: line.y + line.height / 2 + Frame.full-time;
-            width: self.preferred-width;
-            text: side == 0 ? Music.clock(root.second) : "−" + Music.clock(max(0, Music.now.duration - root.second));
-            style: Fonts.subhead;
-            color: Colors.tertiary;
-        }
-
-        controls := Controls {
-            y: line.y + line.height / 2 + Frame.full-controls-gap;
-            width: min(parent.width, Frame.full-controls);
         }
     }
 
-    CornerButton {
-        x: Frame.full-corner;
-        y: root.height - self.height - Frame.full-corner;
-        label: "Lyrics";
-        icon: Icons.lyrics;
-        clicked => { root.panel("lyrics"); }
-    }
-
-    VolumeCorner {
-        x: up-next.x - self.width - Frame.full-action-gap;
-        y: up-next.y;
-    }
-
-    up-next := CornerButton {
-        x: root.width - self.width - Frame.full-corner;
-        y: root.height - self.height - Frame.full-corner;
-        label: "Up Next";
-        icon: Icons.up-next;
-        clicked => { root.panel("up-next"); }
+    // The short bar's place: a click, Return or a pull puts the player away.
+    handle := Pressable {
+        y: 0px;
+        width: Frame.grabber-area;
+        height: Frame.grabber-reach;
+        enabled: root.open;
+        label: "Minimize player";
+        draggable: true;
+        clicked => { root.closed(); }
+        dragged(by) => { root.pull-to(by); }
+        dropped => { root.let-go(); }
     }
 }

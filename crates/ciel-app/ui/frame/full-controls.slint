@@ -1,0 +1,120 @@
+// The buttons of the full-screen player.
+
+import { Colors, Motion } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Music } from "../state.slint";
+import { Label } from "../pieces/basics.slint";
+import { IconButton } from "../pieces/buttons.slint";
+import { Slider } from "../pieces/controls.slint";
+import { PlayButton } from "player-bar.slint";
+import { Frame } from "tokens.slint";
+
+export component CornerButton inherits IconButton {
+    width: Frame.full-button;
+    height: Frame.full-button;
+}
+
+// The short bar at the top of the sheet; the player does the pulling.
+export component Grabber inherits Rectangle {
+    in property <bool> pointed;
+
+    y: Frame.grabber-top;
+    width: root.pointed ? Frame.grabber-hover : Frame.grabber;
+    height: Frame.grabber-height;
+    border-radius: self.height / 2;
+    background: root.pointed ? Colors.grabber-hover : Colors.grabber;
+    animate width, background { duration: Motion.quick; }
+}
+
+export component Controls inherits Rectangle {
+    // The space left over is shared out between the five.
+    property <length> gap: (root.width - 2 * Frame.full-side - 2 * Frame.full-skip - Frame.full-play) / 4;
+
+    height: Frame.full-controls-height;
+
+    for button[i] in [
+        { label: "Shuffle", icon: Icons.shuffle, on: Music.now.shuffle, side: true },
+        { label: "Previous", icon: Icons.previous, on: false, side: false },
+        { label: "Next", icon: Icons.next, on: false, side: false },
+        { label: Music.now.repeat == "one" ? "Repeat one" : Music.now.repeat == "all" ? "Repeat all" : "Repeat", icon: Music.now.repeat == "one" ? Icons.repeat-one : Icons.repeat, on: Music.now.repeat != "off", side: true },
+    ]: IconButton {
+        x: i == 0 ? 0px : i == 1 ? Frame.full-side + root.gap : i == 2 ? root.width - Frame.full-side - root.gap - self.width : root.width - self.width;
+        width: button.side ? Frame.full-side : Frame.full-skip;
+        height: self.width;
+        label: button.label;
+        icon: button.icon;
+        icon-size: button.side ? Frame.full-side-icon : Frame.full-skip-icon;
+        tint: button.side ? Colors.secondary : Colors.primary;
+        on: button.on;
+        enabled: button.side || Music.has-song;
+        clicked => {
+            if i == 0 { Music.shuffle(); }
+            if i == 1 { Music.back(); }
+            if i == 2 { Music.next(); }
+            if i == 3 { Music.repeat(); }
+        }
+    }
+
+    PlayButton {
+        width: Frame.full-play;
+        height: Frame.full-play;
+        size: Frame.full-play-icon;
+        enabled: Music.has-song;
+        playing: Music.now.playing;
+        loading: Music.now.loading;
+        clicked => { Music.play-pause(); }
+    }
+}
+
+// The speaker. Its level opens to the left while the pointer is near.
+export component VolumeCorner inherits Rectangle {
+    property <bool> open: near.has-hover || speaker.hovered || speaker.focused || level.active;
+
+    width: root.open ? Frame.volume-width + Frame.full-button + Frame.volume-slide : Frame.full-button;
+    height: Frame.full-button;
+
+    near := TouchArea { }
+
+    level := Slider {
+        x: 0px;
+        width: Frame.volume-width;
+        label: "Volume";
+        live: true;
+        value: Music.level;
+        value-text: round(Music.level * 100) + "%";
+        visible: root.open;
+        enabled: root.open;
+        reachable: root.open;
+        set(value) => { Music.set-volume(value); }
+    }
+
+    speaker := CornerButton {
+        x: root.width - self.width;
+        label: Music.now.muted ? "Unmute" : "Mute";
+        icon: Music.level <= 0 ? Icons.volume-off : Music.level < 0.5 ? Icons.volume-low : Icons.volume;
+        clicked => { Music.mute(); }
+        scrolled(event) => {
+            if event.delta-y == 0px { return reject; }
+            Music.nudge(event.delta-y > 0px ? 0.05 : -0.05);
+            accept
+        }
+    }
+}
+
+// The music video, whole.
+export component Film inherits Rectangle {
+    background: Colors.video-fill;
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: Music.video;
+        image-fit: contain;
+    }
+
+    if Music.video-state != "": Label {
+        horizontal-alignment: center;
+        text: Music.video-state == "loading" ? "Loading the video…" : Music.video-state == "failed" ? "The video couldn’t load." : "This song has no video.";
+        color: Colors.on-color;
+    }
+}

@@ -1,5 +1,5 @@
 import { Browse, Pages } from "../state.slint";
-import { MoodShelf, PickedForYou } from "picks.slint";
+import { PickedForYou } from "picks.slint";
 import { PageMessage } from "../pieces/messages.slint";
 import { ShelfSkeleton, ShelfView } from "../pieces/shelf.slint";
 import { Piece } from "../pieces/tokens.slint";
@@ -34,7 +34,9 @@ export component Home inherits PageBody {
             near: holder.y + self.height > root.scrolled - Piece.ahead && holder.y < root.scrolled + root.height + Piece.ahead;
         }
 
-        moods := MoodShelf {
+        moods := ShelfView {
+            shelf: Browse.mood-shelf;
+            near: holder.y + self.y + self.height > root.scrolled && holder.y + self.y < root.scrolled + root.height;
             y: holder.hidden ? 0px : view.height;
             visible: holder.moods-here;
         }

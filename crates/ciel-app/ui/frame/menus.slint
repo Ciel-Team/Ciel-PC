@@ -32,6 +32,8 @@ export component MenuLayer inherits Rectangle {
     property <string> adding;
     property <string> came-from;
 
+    // The menu is for the song playing, which can become its music video.
+    property <bool> playing: Menus.item.id != "" && Menus.item.id == Music.now.item.id;
     property <[MenuRow]> song: [
         { kind: "tile", id: "like", text: Song.rating == "liked" ? "Liked" : "Like", icon: Song.rating == "liked" ? Icons.star-fill : Icons.star, checked: Song.rating == "liked", disabled: Song.rating == "" },
         { kind: "tile", id: "dislike", text: Song.rating == "disliked" ? "Disliked" : "Dislike", icon: Song.rating == "disliked" ? Icons.dislike-fill : Icons.dislike, checked: Song.rating == "disliked", disabled: Song.rating == "" },
@@ -48,6 +50,8 @@ export component MenuLayer inherits Rectangle {
         { id: "album", text: "Open album", icon: Icons.album },
         { id: "artist", text: "Open artist", icon: Icons.artist },
         { id: "info", text: "Song Info", icon: Icons.info },
+        { kind: root.playing ? "line" : "hidden" },
+        { kind: root.playing ? "" : "hidden", id: "convert", text: Music.converting ? "Converting…" : Music.only-version ? (Music.version == "video" ? "No Audio Version" : "No Video Version") : Music.version == "video" ? "Convert to Audio" : "Convert to Video", icon: Music.version == "video" ? Icons.note : Icons.video, disabled: Music.version == "" || Music.converting || Music.only-version },
     ];
     property <[MenuRow]> album-order: [
         { id: "default", text: "Default order", checked: Lists.order == "default" },
@@ -131,6 +135,8 @@ export component MenuLayer inherits Rectangle {
         } else if id == "info" {
             Song.load-info(Menus.item.id);
             Pages.dialog = "song-info";
+        } else if id == "convert" {
+            Music.convert();
         } else if id == "share" {
             root.copy(Song.link(Menus.item.id));
         }

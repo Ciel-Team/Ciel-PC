@@ -22,6 +22,7 @@ impl Engine {
                 let order = move |radio| Order::Radio(track, radio);
                 self.loader.ask(move |y| y.radio(&id), order);
             }
+            Order::Swap(id, version) => self.swap(&id, version),
             Order::PlayPause => self.play_pause(),
             Order::Seek(seconds) => self.seek(seconds),
             Order::Volume(volume) => {

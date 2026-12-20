@@ -7,8 +7,8 @@ use serde_json::Value;
 use super::{
     YouTube,
     client::persist,
-    details::plain,
     read::{list, string},
+    versions::same_recording,
 };
 use crate::model::Track;
 
@@ -36,10 +36,11 @@ impl YouTube {
     }
 
     /// The same song on YouTube Music, by the same artist.
-    /// shortcut: compares plain names; phase 5's matcher, which lyrics need too, takes over.
     pub fn chart_track(&self, song: &ChartSong) -> Result<Option<Track>> {
         let found = self.search_songs(&format!("{} {}", song.title, song.artist))?;
-        Ok(found.into_iter().find(|track| is_same(song, track)))
+        Ok(found
+            .into_iter()
+            .find(|track| same_recording(&song.title, &song.artist, track)))
     }
 }
 
@@ -55,18 +56,6 @@ fn read(reply: &Value) -> Vec<ChartSong> {
         })
     });
     songs.collect()
-}
-
-fn is_same(song: &ChartSong, track: &Track) -> bool {
-    // Without "(feat. …)", which the two services word differently.
-    let core = |title: &str| plain(title.split(['(', '[']).next().unwrap_or(title));
-    let artist = plain(&song.artist);
-    let shares = |name: &str| artist.contains(name) || name.contains(&artist);
-    core(&song.title) == core(&track.title)
-        && track
-            .artists
-            .iter()
-            .any(|named| shares(&plain(&named.name)))
 }
 
 #[cfg(test)]
@@ -94,6 +83,8 @@ mod tests {
             }],
             ..Track::default()
         };
+        let is_same =
+            |song: &ChartSong, track: &Track| same_recording(&song.title, &song.artist, track);
         assert!(is_same(&songs[0], &track("Hello", "Zoe")));
         assert!(!is_same(&songs[0], &track("Hello", "Adele")));
         assert!(!is_same(&songs[0], &track("Hello Again", "Zoe")));

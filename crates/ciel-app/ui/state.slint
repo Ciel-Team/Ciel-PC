@@ -19,11 +19,33 @@ export struct Item {
 export struct Shelf {
     title: string,
     strapline: string,
-    // "tracks", "square", "video" or "circle".
+    // "tracks", "square", "video", "circle" or "moods".
     layout: string,
     items: [Item],
     // The page its title leads to, if any.
     link: string,
+}
+
+// A part of a mood's drawing: how it moves, and the point it moves about, from 0 to 1.
+export struct MoodLayer {
+    art: image,
+    motion: string,
+    x: float,
+    y: float,
+}
+
+// One of Ciel's moods, which plays a mix when picked.
+export struct MoodTile {
+    id: string,
+    title: string,
+    fill: color,
+    stroke: color,
+    eyebrow: color,
+    // How long its drawing takes to come round.
+    round: duration,
+    layers: [MoodLayer],
+    // Has a line that is drawn or dashed as it goes.
+    lined: bool,
 }
 
 // A card in Home's Picked for you: a photo, or a drawing for stations and moods.
@@ -32,7 +54,9 @@ export struct PickCard {
     title: string,
     subtitle: string,
     art: string,
-    drawn: image,
+    // Drawn instead of a photo: a mood with an id, or a station, "personal" or "discovery".
+    mood: MoodTile,
+    station: string,
     branded: bool,
 }
 
@@ -73,6 +97,19 @@ export global Music {
     // "loading", "missing", "failed" or "" once pictures arrive.
     in property <string> video-state;
     callback toggle-video;
+    // What the full player shows beside the artwork: "lyrics", "up-next" or nothing.
+    in-out property <string> full-panel;
+
+    public function toggle-panel(which: string) {
+        root.full-panel = root.full-panel == which ? "" : which;
+    }
+
+    // "song", "video" or "" until YouTube has said which this is.
+    in property <string> version;
+    in property <bool> converting;
+    // Nothing to convert to was found.
+    in property <bool> only-version;
+    callback convert;
     out property <bool> has-song: root.now.item.id != "";
     out property <float> level: root.now.muted ? 0 : root.now.volume;
 
@@ -314,13 +351,6 @@ export struct Category {
     page: string,
 }
 
-// One of Ciel's moods, which plays a mix when picked.
-export struct MoodTile {
-    id: string,
-    title: string,
-    art: image,
-}
-
 // Explore, Moods and every See All page.
 export global Browse {
     in property <string> title;
@@ -333,6 +363,10 @@ export global Browse {
     in property <bool> loading;
     in property <string> problem;
     in property <[MoodTile]> moods;
+    // The same ones as a shelf on Home.
+    in property <Shelf> mood-shelf;
+    // The moving line of a mood at a moment of its round.
+    pure callback mood-line(string, float) -> string;
     in property <string> activity;
     in property <[MenuRow]> activities;
     // The mood whose mix is on its way.

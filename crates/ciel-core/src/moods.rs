@@ -18,46 +18,51 @@ pub struct Mood {
     pub words: &'static [&'static str],
     pub background: u32,
     pub stroke: u32,
+    /// The colour of the small line on its card.
+    pub eyebrow: u32,
+    /// How long one round of its drawing takes, in milliseconds.
+    pub duration: u32,
 }
 
 macro_rules! moods {
-    ($($id:literal $title:literal $params:literal [$($word:literal),*] $background:literal $stroke:literal;)*) => {
+    ($($id:literal $title:literal $params:literal [$($word:literal),*] $background:literal $stroke:literal $eyebrow:literal $duration:literal;)*) => {
         pub const MOODS: &[Mood] = &[$(Mood {
             id: $id, title: $title, params: $params, words: &[$($word),*], background: $background, stroke: $stroke,
+            eyebrow: $eyebrow, duration: $duration,
         }),*];
     };
 }
 
 // From today's liveMoods.ts, which took them from Ciel's Android mood shelf.
 moods! {
-    "ENERGY" "Energy" "ggMPOg1uX2lRZUZiMnNrQnJW" [] 0x1EBD38 0xE2F6A2;
-    "RELAX" "Relax" "ggMPOg1uX1JOQWZFeDByc2Jm" ["unwind", "peaceful", "relaxing", "laidback"] 0x31AFF3 0xB4E9FF;
-    "FEELING_BLUE" "Blue" "ggMPOg1uX0JLQ0gySWZKZVY1" ["sad", "melanchol", "lonely"] 0x253AB2 0x6CC4FF;
-    "FEEL_GOOD" "Feel good" "ggMPOg1uXzZQbDB5eThLRTQ3" [] 0xF2A900 0xFFE8A0;
-    "FOCUS" "Focus" "ggMPOg1uX0NvNGNhWThMYWRh" [] 0xF28400 0xFFD6A4;
-    "HEARTBREAK" "Heartbreak" "ggMPOg1uX0JLQ0gySWZKZVY1" ["heartbreak", "breakup", "break-up", "broken", "heartache"] 0xEA3520 0xFFA690;
-    "LOVE" "Love" "ggMPOg1uX0FzQ2FhZWtUY211" [] 0xF34CA0 0xFFB8DC;
-    "AFTER_HOURS" "After hours" "ggMPOg1uX1JOQWZFeDByc2Jm" ["deep grooves", "electronic", "jazz", "r&b"] 0x3A1F78 0xC9B6FF;
-    "ALONE_TIME" "Me time" "ggMPOg1uX1JOQWZFeDByc2Jm" ["mellow", "acoustic", "laidback"] 0x2C6E8C 0xA9E2F5;
-    "CHILL" "Chill" "ggMPOg1uX1JOQWZFeDByc2Jm" ["chill", "chilled"] 0x138A86 0xA6F0E6;
-    "COMMUTING" "On the way" "ggMPOg1uX044Z2o5WERLckpU" [] 0x17855F 0xA8EFD0;
-    "EATING_COOKING" "Cooking and dinner" "ggMPOg1uX1JOQWZFeDByc2Jm" ["coffee", "soul", "jazz", "r&b"] 0xD9621A 0xFFD3A8;
-    "EVENING" "Evening" "ggMPOg1uX1JOQWZFeDByc2Jm" ["unwind", "acoustic", "laidback", "jazz"] 0x2A3A8C 0xB8C6FF;
-    "FITNESS" "Workout" "ggMPOg1uX09LWkhnTjRGRUJh" ["gym", "cardio", "essentials"] 0x8DB014 0xEFFFA8;
-    "GAMING" "Gaming" "ggMPOg1uX3NmUVV4Vzl3WGQ0" [] 0x239A2A 0xB8FFB0;
-    "HOME" "At home" "ggMPOg1uX1JOQWZFeDByc2Jm" ["coffee shop", "chill pop", "laidback"] 0x0E8A6C 0xA8F2DB;
-    "MORNING" "Morning" "ggMPOg1uXzZQbDB5eThLRTQ3" ["happy", "confident", "pop"] 0xF08C1A 0xFFE2A6;
-    "MOTIVATION" "Motivation" "ggMPOg1uX2lRZUZiMnNrQnJW" ["motivation", "power", "beast"] 0xC01E4A 0xFFB3C6;
-    "OUTDOORS" "Outdoors" "ggMPOg1uX09LWkhnTjRGRUJh" ["outdoor", "running"] 0x4C8A1E 0xD4F5A8;
-    "PARTY" "Party" "ggMPOg1uX0pmQ0s2V0JRclZs" [] 0xC2287A 0xFFC0E0;
-    "SLEEP" "Sleep" "ggMPOg1uX1MxaFQ3Z0JMZkN4" [] 0x26266E 0xC2C6FF;
-    "SOCIAL" "Get-together" "ggMPOg1uX0pmQ0s2V0JRclZs" ["party today", "chill party", "throwback"] 0xE0507A 0xFFD0DE;
-    "SPORTS" "Sports" "ggMPOg1uX2lRZUZiMnNrQnJW" ["beast", "power", "hip-hop"] 0x1C6CD0 0xB8D8FF;
-    "SUMMERTIME" "Summer" "ggMPOg1uXzZQbDB5eThLRTQ3" ["dance", "kicking back", "feel-good pop"] 0xFF8C00 0xFFE6A8;
-    "HOLIDAY" "Holidays" "ggMPOg1uXzZQbDB5eThLRTQ3" ["throwback", "happy"] 0xC62828 0xFFC8C8;
-    "WEEKEND" "Weekend" "ggMPOg1uX0pmQ0s2V0JRclZs" ["party today", "dance"] 0x7A3CC2 0xE2CCFF;
-    "WELLBEING" "Wellbeing" "ggMPOg1uX1JOQWZFeDByc2Jm" ["mindfulness", "meditation", "yoga"] 0x36A98A 0xC6F7E6;
-    "WORK" "Work" "ggMPOg1uX0NvNGNhWThMYWRh" ["flow", "instrumental", "reading"] 0x3E63C9 0xC4D2FF;
+    "ENERGY" "Energy" "ggMPOg1uX2lRZUZiMnNrQnJW" [] 0x1EBD38 0xE2F6A2 0xE8FF9C 3000;
+    "RELAX" "Relax" "ggMPOg1uX1JOQWZFeDByc2Jm" ["unwind", "peaceful", "relaxing", "laidback"] 0x31AFF3 0xB4E9FF 0xD6F3FF 5600;
+    "FEELING_BLUE" "Blue" "ggMPOg1uX0JLQ0gySWZKZVY1" ["sad", "melanchol", "lonely"] 0x253AB2 0x6CC4FF 0xA9DBFF 3700;
+    "FEEL_GOOD" "Feel good" "ggMPOg1uXzZQbDB5eThLRTQ3" [] 0xF2A900 0xFFE8A0 0xFFF27A 4000;
+    "FOCUS" "Focus" "ggMPOg1uX0NvNGNhWThMYWRh" [] 0xF28400 0xFFD6A4 0xFFE2B8 3600;
+    "HEARTBREAK" "Heartbreak" "ggMPOg1uX0JLQ0gySWZKZVY1" ["heartbreak", "breakup", "break-up", "broken", "heartache"] 0xEA3520 0xFFA690 0xFFC9BC 2700;
+    "LOVE" "Love" "ggMPOg1uX0FzQ2FhZWtUY211" [] 0xF34CA0 0xFFB8DC 0xFFD0EA 1700;
+    "AFTER_HOURS" "After hours" "ggMPOg1uX1JOQWZFeDByc2Jm" ["deep grooves", "electronic", "jazz", "r&b"] 0x3A1F78 0xC9B6FF 0xC9B6FF 4500;
+    "ALONE_TIME" "Me time" "ggMPOg1uX1JOQWZFeDByc2Jm" ["mellow", "acoustic", "laidback"] 0x2C6E8C 0xA9E2F5 0xA9E2F5 4000;
+    "CHILL" "Chill" "ggMPOg1uX1JOQWZFeDByc2Jm" ["chill", "chilled"] 0x138A86 0xA6F0E6 0xA6F0E6 5000;
+    "COMMUTING" "On the way" "ggMPOg1uX044Z2o5WERLckpU" [] 0x17855F 0xA8EFD0 0xA8EFD0 2400;
+    "EATING_COOKING" "Cooking and dinner" "ggMPOg1uX1JOQWZFeDByc2Jm" ["coffee", "soul", "jazz", "r&b"] 0xD9621A 0xFFD3A8 0xFFD3A8 3200;
+    "EVENING" "Evening" "ggMPOg1uX1JOQWZFeDByc2Jm" ["unwind", "acoustic", "laidback", "jazz"] 0x2A3A8C 0xB8C6FF 0xB8C6FF 6000;
+    "FITNESS" "Workout" "ggMPOg1uX09LWkhnTjRGRUJh" ["gym", "cardio", "essentials"] 0x8DB014 0xEFFFA8 0xEFFFA8 2000;
+    "GAMING" "Gaming" "ggMPOg1uX3NmUVV4Vzl3WGQ0" [] 0x239A2A 0xB8FFB0 0xB8FFB0 6000;
+    "HOME" "At home" "ggMPOg1uX1JOQWZFeDByc2Jm" ["coffee shop", "chill pop", "laidback"] 0x0E8A6C 0xA8F2DB 0xA8F2DB 4000;
+    "MORNING" "Morning" "ggMPOg1uXzZQbDB5eThLRTQ3" ["happy", "confident", "pop"] 0xF08C1A 0xFFE2A6 0xFFE2A6 5000;
+    "MOTIVATION" "Motivation" "ggMPOg1uX2lRZUZiMnNrQnJW" ["motivation", "power", "beast"] 0xC01E4A 0xFFB3C6 0xFFB3C6 1800;
+    "OUTDOORS" "Outdoors" "ggMPOg1uX09LWkhnTjRGRUJh" ["outdoor", "running"] 0x4C8A1E 0xD4F5A8 0xD4F5A8 6000;
+    "PARTY" "Party" "ggMPOg1uX0pmQ0s2V0JRclZs" [] 0xC2287A 0xFFC0E0 0xFFC0E0 3000;
+    "SLEEP" "Sleep" "ggMPOg1uX1MxaFQ3Z0JMZkN4" [] 0x26266E 0xC2C6FF 0xC2C6FF 4500;
+    "SOCIAL" "Get-together" "ggMPOg1uX0pmQ0s2V0JRclZs" ["party today", "chill party", "throwback"] 0xE0507A 0xFFD0DE 0xFFD0DE 3000;
+    "SPORTS" "Sports" "ggMPOg1uX2lRZUZiMnNrQnJW" ["beast", "power", "hip-hop"] 0x1C6CD0 0xB8D8FF 0xB8D8FF 3000;
+    "SUMMERTIME" "Summer" "ggMPOg1uXzZQbDB5eThLRTQ3" ["dance", "kicking back", "feel-good pop"] 0xFF8C00 0xFFE6A8 0xFFE6A8 8000;
+    "HOLIDAY" "Holidays" "ggMPOg1uXzZQbDB5eThLRTQ3" ["throwback", "happy"] 0xC62828 0xFFC8C8 0xFFC8C8 8000;
+    "WEEKEND" "Weekend" "ggMPOg1uX0pmQ0s2V0JRclZs" ["party today", "dance"] 0x7A3CC2 0xE2CCFF 0xE2CCFF 2400;
+    "WELLBEING" "Wellbeing" "ggMPOg1uX1JOQWZFeDByc2Jm" ["mindfulness", "meditation", "yoga"] 0x36A98A 0xC6F7E6 0xC6F7E6 5000;
+    "WORK" "Work" "ggMPOg1uX0NvNGNhWThMYWRh" ["flow", "instrumental", "reading"] 0x3E63C9 0xC4D2FF 0xC4D2FF 2000;
 }
 
 /// The activities a person can say they're doing, as today.

@@ -13,6 +13,7 @@ mod read;
 mod regions;
 mod session;
 mod streams;
+mod versions;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -24,6 +25,7 @@ pub use history::{History, Play, Report, State};
 pub use regions::Feed;
 pub use session::{Account, Accounts, Channel, Cookies, Login};
 pub use streams::{Download, Refusal, Stream};
+pub use versions::Version;
 
 pub(crate) fn now() -> u64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);

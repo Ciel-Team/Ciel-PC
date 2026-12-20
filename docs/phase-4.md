@@ -12,7 +12,7 @@ Everything below is built. A box is ticked once its check was done on screen wit
 - [x] **Radio.** *Check:* `radio.jpg`.
 - [ ] **Library.** Still to try signed in: the sections and Recently Added. The page and its sections: recent, playlists, songs, albums, artists, made for you. *Check:* the six `library-*.jpg`.
 - [ ] **Not Found.** Built, but no link leads there: Ciel ignores addresses it does not know. For any address Ciel doesn't know. *Check:* `not-found.jpg`.
-- [ ] **The rest of Home.** Still to try signed in: Recently Played. *Check:* `home.jpg`.
+- [x] **The rest of Home.** Recently Played was checked signed in. *Check:* `home.jpg`.
 - [ ] **The song menu.** Still to try signed in: Like, Dislike, Add to playlist, Remove. Go to album, go to artist, share and the rest. *Check:* each item on a real song.
 - [x] **Full-screen player and song info.** With the F key. *Check:* `player.jpg`.
 - [ ] **Watch.** Plays with its picture straight; the owner still has to judge by ear whether it stays in step. The video page. The plan leaves the decoder to this phase: the computer's own decoder first (Media Foundation on Windows), FFmpeg only if that fails. *Check:* `watch.jpg`, and a music video plays in step with its sound.

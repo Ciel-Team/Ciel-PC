@@ -24,8 +24,14 @@ fn reply(name: &str) -> Value {
 
 #[track_caller]
 fn same<T: DeserializeOwned + PartialEq + Debug>(ours: T, name: &str) {
+    same_but(ours, name, |_| {});
+}
+
+#[track_caller]
+fn same_but<T: DeserializeOwned + PartialEq + Debug>(ours: T, name: &str, but: impl Fn(&mut T)) {
     let file = File::open(folder().join(format!("expected/{name}.json"))).unwrap();
-    let theirs: T = serde_json::from_reader(file).unwrap();
+    let mut theirs: T = serde_json::from_reader(file).unwrap();
+    but(&mut theirs);
     if ours != theirs {
         let (ours, theirs) = (format!("{ours:#?}"), format!("{theirs:#?}"));
         let mut lines = ours.lines().zip(theirs.lines()).enumerate();
@@ -54,7 +60,16 @@ fn categories() {
 
 #[test]
 fn album() {
-    same(pages::album("MPREb_test", &reply("browse-album")), "album");
+    let ours = pages::album("MPREb_test", &reply("browse-album"));
+    // 2.x takes the token of "Save to library" for the one that removes from history.
+    for track in &ours.tracks {
+        assert_eq!(track.history_token, None);
+    }
+    same_but(ours, "album", |theirs| {
+        for track in &mut theirs.tracks {
+            track.history_token = None;
+        }
+    });
 }
 
 #[test]

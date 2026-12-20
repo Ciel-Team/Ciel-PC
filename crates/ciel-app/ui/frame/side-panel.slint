@@ -86,7 +86,7 @@ component Row inherits Pressable {
     }
 }
 
-component UpNext inherits VerticalLayout {
+export component UpNext inherits VerticalLayout {
     // The row being dragged, and the one it would take the place of.
     property <int> from: -1;
     property <int> to: -1;
@@ -200,6 +200,21 @@ component UpNext inherits VerticalLayout {
     }
 }
 
+// shortcut: says when the words come, until phase 5 brings them.
+export component Lyrics inherits VerticalLayout {
+    padding-top: Frame.panel-top;
+    HorizontalLayout {
+        padding-left: Frame.panel-inset;
+        Label { text: "Lyrics"; style: Fonts.title-2-bold; }
+    }
+
+    PageMessage {
+        vertical-stretch: 1;
+        title: "Lyrics come later";
+        text: "They arrive with the connectors, in phase 5.";
+    }
+}
+
 export component SidePanel inherits Rectangle {
     // "lyrics", "up-next" or none.
     in property <string> panel;
@@ -223,19 +238,7 @@ export component SidePanel inherits Rectangle {
 
     if root.visible && root.showing == "up-next": UpNext { }
 
-    if root.visible && root.showing == "lyrics": VerticalLayout {
-        padding-top: Frame.panel-top;
-        HorizontalLayout {
-            padding-left: Frame.panel-inset;
-            Label { text: "Lyrics"; style: Fonts.title-2-bold; }
-        }
-
-        PageMessage {
-            vertical-stretch: 1;
-            title: "Lyrics come later";
-            text: "They arrive with the connectors, in phase 5.";
-        }
-    }
+    if root.visible && root.showing == "lyrics": Lyrics { }
 
     Rectangle {
         x: 0px;

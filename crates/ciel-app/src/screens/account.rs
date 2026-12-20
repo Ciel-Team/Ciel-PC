@@ -2,7 +2,10 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use ciel_core::youtube::{self, Channel, YouTube};
+use ciel_core::{
+    player::ANONYMOUS,
+    youtube::{self, Channel, YouTube},
+};
 use slint::ComponentHandle;
 
 use super::{Screen, list, tell};
@@ -15,7 +18,8 @@ type Channels = Arc<Mutex<Vec<Channel>>>;
 
 pub fn join(app: &App, screen: &Screen) {
     let channels = Channels::default();
-    show(app, &[], "", false);
+    // Known at once, since Home asks before YouTube has answered.
+    show(app, &[], "", screen.online.account() != ANONYMOUS);
     refresh(screen, &channels);
 
     #[cfg(windows)]
@@ -38,6 +42,8 @@ pub fn join(app: &App, screen: &Screen) {
                 tell(&app, screen.online.sign_out());
                 screen.player.account_changed();
                 refresh(&screen, &channels);
+                app.global::<Account>().set_signed_in(false);
+                app.global::<Pages>().invoke_load_home();
             }
             id => choose(&app, &screen, &channels, id),
         }
@@ -52,6 +58,7 @@ fn choose(app: &App, screen: &Screen, channels: &Channels, id: &str) {
         tell(app, screen.online.sign_in(cookies, &channel));
         screen.player.account_changed();
         refresh(screen, channels);
+        app.global::<Pages>().invoke_load_home();
     }
 }
 
@@ -60,18 +67,25 @@ fn refresh(screen: &Screen, channels: &Channels) {
     let (online, channels) = (screen.online.clone(), channels.clone());
     let chosen = online.account();
     let find = move |youtube: &YouTube| match youtube.cookies() {
-        Some(cookies) => Ok((online.accounts(&cookies)?.list, true)),
+        // Still signed in when YouTube won’t say as whom.
+        Some(cookies) => {
+            let found = online.accounts(&cookies).map(|found| found.list);
+            Ok((found.unwrap_or_else(unknown), true))
+        }
         None => Ok((Vec::new(), false)),
     };
     screen.ask(find, move |app, found| {
-        let (accounts, signed_in) = found.unwrap_or_else(|problem| {
-            eprintln!("account: {problem:#}");
-            (Vec::new(), false)
-        });
+        let was = app.global::<Account>().get_signed_in();
+        let (accounts, signed_in) = found.unwrap_or_else(|problem| (unknown(problem), was));
         show(app, &accounts, &chosen, signed_in);
         let all = accounts.into_iter().flat_map(|account| account.channels);
         *channels.lock().unwrap_or_else(PoisonError::into_inner) = all.collect();
     });
+}
+
+fn unknown(problem: anyhow::Error) -> Vec<youtube::Account> {
+    eprintln!("account: {problem:#}");
+    Vec::new()
 }
 
 fn show(app: &App, accounts: &[youtube::Account], chosen: &str, signed_in: bool) {
@@ -159,6 +173,7 @@ fn sign_in(screen: &Screen, channels: &Channels) -> impl Fn() + 'static {
             asks.ask(
                 move |_| online.sign_in_first(cookies),
                 move |app, done| {
+                    app.global::<Account>().set_signed_in(done.is_ok());
                     tell(app, done);
                     screen.player.account_changed();
                     refresh(&screen, &channels);

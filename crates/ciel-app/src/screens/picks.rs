@@ -1,6 +1,7 @@
 //! Home's "Picked for you" cards and its Recently Played, as today.
 //!
-//! shortcut: the cards hold still and an artist collage shows one picture; motion comes in phase 5.
+//! shortcut: photos hold still and an artist collage shows one picture; Apple’s moving covers
+//! come in phase 5.
 
 use std::{
     collections::HashSet,
@@ -14,7 +15,7 @@ use ciel_core::{
     player::{Source, SourceKind},
     youtube::Library,
 };
-use slint::{ComponentHandle, Image};
+use slint::ComponentHandle;
 
 use super::{Screen, list, mood_art, song, tell};
 use crate::{Account, Browse, Pages as View, PickCard, Shelf as ShelfRow};
@@ -46,9 +47,16 @@ impl Picks {
         self.screen.ask(
             move |youtube| {
                 let history = match signed_in {
-                    true => recent(youtube.library(Library::Recent)?.data.tracks),
-                    false => Vec::new(),
+                    true => youtube
+                        .library(Library::Recent)
+                        .map(|page| recent(page.data.tracks)),
+                    false => Ok(Vec::new()),
                 };
+                // The cards can do without it.
+                let history = history.unwrap_or_else(|problem| {
+                    eprintln!("history: {problem:#}");
+                    Vec::new()
+                });
                 let ids = picks::artists(&history, &shelves);
                 let artists: Vec<_> = ids
                     .iter()
@@ -130,21 +138,18 @@ fn recent(tracks: Vec<Track>) -> Vec<Track> {
 }
 
 fn card(pick: &Pick) -> PickCard {
-    let drawn = match (pick.kind, pick.mood) {
-        (_, Some(mood)) => Some(mood_art::svg(mood)),
-        (PickKind::Personal | PickKind::Discovery, _) => {
-            Some(mood_art::station(pick.kind == PickKind::Discovery))
-        }
-        _ => None,
-    };
     PickCard {
         eyebrow: pick.eyebrow.as_str().into(),
         title: pick.title.as_str().into(),
         subtitle: pick.subtitle.as_str().into(),
         art: pick.image.as_deref().unwrap_or_default().into(),
-        drawn: drawn
-            .and_then(|svg| Image::load_from_svg_data(svg.as_bytes()).ok())
-            .unwrap_or_default(),
+        mood: pick.mood.map(mood_art::tile).unwrap_or_default(),
+        station: match pick.kind {
+            PickKind::Personal => "personal",
+            PickKind::Discovery => "discovery",
+            _ => "",
+        }
+        .into(),
         branded: !matches!(
             pick.kind,
             PickKind::Release | PickKind::Artist | PickKind::Mix
