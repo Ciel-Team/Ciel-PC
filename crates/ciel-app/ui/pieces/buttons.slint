@@ -1,4 +1,4 @@
-import { Colors, Fonts, Motion } from "../tokens.slint";
+import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Label, Pressable } from "basics.slint";
 import { Piece } from "tokens.slint";
@@ -12,6 +12,7 @@ export component IconButton inherits Pressable {
     in property <color> fill: transparent;
     in property <color> hover-fill: root.fill;
     in property <bool> on;
+    in property <color> ring: transparent;
 
     width: Piece.icon-button;
     height: Piece.icon-button;
@@ -21,6 +22,8 @@ export component IconButton inherits Pressable {
     Rectangle {
         border-radius: root.radius;
         background: root.on ? Colors.quinary : root.hovered ? root.hover-fill : root.fill;
+        border-width: root.ring == transparent ? 0px : Sizes.hairline;
+        border-color: root.ring;
         animate background { duration: Motion.quick; easing: Motion.glide; }
     }
 

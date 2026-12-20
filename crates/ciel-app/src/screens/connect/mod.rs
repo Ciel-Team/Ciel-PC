@@ -4,6 +4,7 @@ mod control;
 mod devices;
 mod live;
 mod pairing;
+pub mod phone;
 mod session;
 
 use std::sync::{Arc, OnceLock};
@@ -88,7 +89,10 @@ pub fn start(app: &App, online: &Online, player: &Arc<Player>) -> Session {
     let _ = shown.set(session.clone());
     let heard = session.clone();
     let (online, liking) = (online.clone(), window.clone());
+    let relaying = session.clone();
+    let _ = ciel_core::addons::RELAY.set(Box::new(move |url| phone::relay(&relaying, url)));
     devices.run(move |from, message| {
+        phone::heard(&heard, from, &message);
         match &message {
             // The phone's star: the same song here follows it.
             Message::Favorite { id, liked } => {

@@ -203,6 +203,37 @@ pub enum Message {
         id: String,
         liked: bool,
     },
+    /// The computer asking the phone for a song's lyrics; answered with [`Message::Lyrics`].
+    LyricsRequest {
+        id: String,
+        title: String,
+        artist: String,
+        duration_ms: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        album: Option<String>,
+    },
+    Lyrics {
+        id: String,
+        found: bool,
+        #[serde(default)]
+        source: Option<String>,
+        #[serde(default)]
+        label: Option<String>,
+        #[serde(default)]
+        lines: Vec<super::lyrics::WireLine>,
+    },
+    /// The phone fetching an addon's address for the computer.
+    AddonRelayRequest {
+        id: String,
+        url: String,
+    },
+    AddonRelayResponse {
+        id: String,
+        status: u16,
+        body: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        content_type: Option<String>,
+    },
     /// Asks for the other side's addons; answered with [`Message::Addons`].
     AddonsRequest,
     Addons {
@@ -269,7 +300,7 @@ mod tests {
         assert!(matches!(liked, Message::Favorite { liked: true, .. }));
         let asked = serde_json::to_value(Message::AddonsRequest).unwrap();
         assert_eq!(asked, serde_json::json!({ "t": "addonsRequest" }));
-        let unknown: Message = serde_json::from_str(r#"{"t":"lyricsRequest","id":"x"}"#).unwrap();
+        let unknown: Message = serde_json::from_str(r#"{"t":"somethingNew","id":"x"}"#).unwrap();
         assert_eq!(unknown, Message::Other);
     }
 

@@ -6,6 +6,12 @@ import { Sizes } from "../tokens.slint";
 import { Switch } from "../pieces/controls.slint";
 import { Group, Line, SettingRow } from "appearance.slint";
 
+export struct Country {
+    code: string,
+    name: string,
+    picked: bool,
+}
+
 export global Preferences {
     in property <bool> hide-ai-music;
     in property <bool> prefer-music-only;
@@ -18,6 +24,14 @@ export global Preferences {
     in property <string> listenbrainz-problem;
     callback listenbrainz-token(string);
     callback listenbrainz-forget();
+    // Feed countries: those shown for the search, and the chosen ones in words.
+    in property <[Country]> countries;
+    in property <string> feed-countries;
+    in property <bool> any-country;
+    in-out property <bool> editing-countries;
+    callback search-countries(string);
+    callback toggle-country(string);
+    callback reset-countries();
     // The setting's name in Ciel Desktop, and its new value.
     callback set(string, bool);
 }

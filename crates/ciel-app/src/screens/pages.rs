@@ -113,7 +113,7 @@ impl Pages {
             let mut feed = feed.lock().unwrap_or_else(PoisonError::into_inner);
             let mut next = match &*feed {
                 Some(feed) if !again => youtube.more_home(feed)?,
-                _ => youtube.home(&[])?,
+                _ => youtube.home(&ciel_core::choices::feed_countries())?,
             };
             let shelves = mem::take(&mut next.shelves);
             songs.know(shelves.iter().flat_map(|s| &s.items).filter_map(track));

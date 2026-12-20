@@ -113,4 +113,11 @@ Each is marked `shortcut:` in the code with its limit. The ones a person would n
    - **Playback**: Show Stats for Nerds (the stream line under the artist in the full player) and Sync Song.
    - **Settings** grouped as the desktop groups it: Accounts, General, Your Data.
    - **Ciel Connect with the phone**: the star follows both ways (`favorite`), and the phone's `addonsRequest` is answered. Discovery, pairing, encryption and the rest already matched the phone's `ConnectProtocol.kt`.
-   Still missing by name: Feed countries (Content Preference), Full Screen Theme, Search settings, the Audio pipeline dialog, Lyric Sources Access, asking the phone for lyrics (`lyricsRequest`), the phone's addon relay, and Last.fm (needs Ciel's own API key).
+   Still missing by name: Last.fm (needs Ciel's own API key, which isn't copied from the phone build), and Lyric Sources Access, which 2.x shows only on the web.
+8. The rest of that list, built and tested but not seen on screen yet:
+   - Feed countries under Content Preference (`screens/countries.rs`, `feedCountries`). Home and New releases ask YouTube for those countries.
+   - Full Screen Theme, Simple or Glassy, under Appearance (`fullScreenTheme`). Glassy gives the full player's round buttons frosted fills.
+   - Search settings at the top of Settings (`screens/settings_search.rs`). Each row also matches the words inside it, so "equalizer" finds Sound and Downloads.
+   - Audio Pipeline: click the Stats for Nerds line in the full player. It reuses the Song Info dialog, with one row for each of 2.x's five stages (`screens/pipeline.rs`).
+   - Ciel Connect asks the phone for lyrics first, waiting up to 12 s (`lyricsRequest`/`lyrics`). Addon requests that are refused (401/403/429/5xx) go through a connected phone that has the same addon and allows relaying (`addonRelayRequest`/`addonRelayResponse`, `screens/connect/phone.rs`). Neither has been tried against a real phone.
+   - Settings set from these pages are now written to disk at once (`Online::keep`). Before, Content Preference and ListenBrainz only stayed in memory until something else saved.

@@ -176,11 +176,22 @@ impl Addons {
 
     /// Problems never name the address, which may hold a token.
     fn ask(&self, address: &Url) -> Result<Value> {
-        let request = self.agent.get(address.as_str());
-        let mut answer = request
+        let asked = self
+            .agent
+            .get(address.as_str())
             .header("Accept", "application/json")
-            .call()
-            .map_err(|_| anyhow!("The addon didn’t answer"))?;
+            .call();
+        let refused = asked.as_ref().map_or(true, |a| {
+            matches!(a.status().as_u16(), 401 | 403 | 429 | 500..)
+        });
+        // What the server won't answer here, a connected phone with the same addon may fetch.
+        if refused
+            && let Some((200..=299, body)) = RELAY.get().and_then(|relay| relay(address.as_str()))
+        {
+            return serde_json::from_str(&body)
+                .map_err(|_| anyhow!("The addon sent something unreadable"));
+        }
+        let mut answer = asked.map_err(|_| anyhow!("The addon didn’t answer"))?;
         match answer.status().as_u16() {
             200..=299 => answer
                 .body_mut()
@@ -192,6 +203,45 @@ impl Addons {
             status => bail!("The addon answered with error {status}"),
         }
     }
+}
+
+/// Fetches an addon address through a connected phone: its status and body, if one could.
+pub type Relay = Box<dyn Fn(&str) -> Option<(u16, String)> + Send + Sync>;
+pub static RELAY: std::sync::OnceLock<Relay> = std::sync::OnceLock::new();
+
+/// Only an address of the phone's own addon goes to it (`matchesAddonRelayUrl`).
+pub fn relayed_by(address: &str, base: &str) -> bool {
+    let (Ok(url), Ok(root)) = (Url::parse(address), Url::parse(base)) else {
+        return false;
+    };
+    if url.scheme() != "https"
+        || url.origin() != root.origin()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return false;
+    }
+    let pairs: Vec<(String, String)> = url.query_pairs().into_owned().collect();
+    if !root
+        .query_pairs()
+        .into_owned()
+        .all(|pair| pairs.contains(&pair))
+    {
+        return false;
+    }
+    let prefix = root.path().trim_end_matches('/');
+    let Some(rest) = url
+        .path()
+        .strip_prefix(prefix)
+        .and_then(|r| r.strip_prefix('/'))
+    else {
+        return false;
+    };
+    rest == "manifest.json"
+        || rest == "search"
+        || rest
+            .strip_prefix("stream/")
+            .is_some_and(|id| !id.is_empty() && !id.contains('/'))
 }
 
 /// A song's file on somebody's server, read a stretch at a time.

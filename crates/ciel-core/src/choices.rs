@@ -2,7 +2,7 @@
 //! from Settings when Ciel starts and when they change.
 
 use std::sync::{
-    LazyLock,
+    LazyLock, RwLock,
     atomic::{AtomicBool, Ordering::Relaxed},
 };
 
@@ -22,6 +22,20 @@ pub static PREMIUM_AUDIO: AtomicBool = AtomicBool::new(false);
 pub static SYNC_SONG: AtomicBool = AtomicBool::new(true);
 /// In Listen Together, where everyone hears the same cut, so Prefer Music Only waits.
 pub static IN_PARTY: AtomicBool = AtomicBool::new(false);
+
+/// Content Preference › Feed countries: Home and Explore as these countries see them;
+/// none means the one YouTube sees this computer in.
+static FEED_COUNTRIES: RwLock<Vec<String>> = RwLock::new(Vec::new());
+
+pub fn feed_countries() -> Vec<String> {
+    FEED_COUNTRIES.read().map(|c| c.clone()).unwrap_or_default()
+}
+
+pub fn set_feed_countries(countries: Vec<String>) {
+    if let Ok(mut kept) = FEED_COUNTRIES.write() {
+        *kept = countries;
+    }
+}
 
 pub fn on(choice: &AtomicBool) -> bool {
     choice.load(Relaxed)

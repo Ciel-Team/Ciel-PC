@@ -1,6 +1,6 @@
 // The buttons of the full-screen player.
 
-import { Colors, Motion } from "../tokens.slint";
+import { Colors, Look, Motion } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Music } from "../state.slint";
 import { Label } from "../pieces/basics.slint";
@@ -10,8 +10,12 @@ import { PlayButton } from "player-bar.slint";
 import { Frame } from "tokens.slint";
 
 export component CornerButton inherits IconButton {
+    property <bool> glassy: Look.full-screen-theme == "glassy";
     width: Frame.full-button;
     height: Frame.full-button;
+    fill: root.glassy ? Colors.frost : transparent;
+    hover-fill: root.glassy ? Colors.frost-hover : transparent;
+    ring: root.glassy ? Colors.frost-ring : transparent;
 }
 
 // The short bar at the top of the sheet; the player does the pulling.

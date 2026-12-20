@@ -4,6 +4,7 @@
 pub mod crypto;
 pub mod discovery;
 pub mod link;
+pub mod lyrics;
 pub mod protocol;
 
 #[cfg(test)]

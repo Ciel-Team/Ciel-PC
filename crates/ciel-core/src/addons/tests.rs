@@ -107,3 +107,32 @@ fn keeps_what_2x_saved() {
     let addon: Addon = serde_json::from_value(saved.clone()).unwrap();
     assert_eq!((addon.name().as_str(), json!(addon)), ("a.example", saved));
 }
+
+#[test]
+fn only_the_phones_own_addon_is_relayed() {
+    let base = "https://addon.example/u/tok?key=1";
+    assert!(super::relayed_by(
+        "https://addon.example/u/tok/search?q=x&key=1",
+        base
+    ));
+    assert!(super::relayed_by(
+        "https://addon.example/u/tok/stream/abc?key=1",
+        base
+    ));
+    assert!(!super::relayed_by(
+        "https://addon.example/u/tok/search?q=x",
+        base
+    ));
+    assert!(!super::relayed_by(
+        "https://addon.example/u/other/search?key=1",
+        base
+    ));
+    assert!(!super::relayed_by(
+        "http://addon.example/u/tok/search?key=1",
+        base
+    ));
+    assert!(!super::relayed_by(
+        "https://addon.example/u/tok/stream/a/b?key=1",
+        base
+    ));
+}

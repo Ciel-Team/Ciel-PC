@@ -40,7 +40,7 @@ pub struct Found {
 }
 
 impl Found {
-    fn new(source: Source, lines: Vec<Line>) -> Option<Self> {
+    pub fn new(source: Source, lines: Vec<Line>) -> Option<Self> {
         let empty = lines.iter().all(Line::is_gap) || model::is_notice(&lines);
         let lines = lines.into_iter().map(model::with_backing);
         (!empty).then(|| Self {

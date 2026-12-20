@@ -312,6 +312,26 @@ export component Appearance inherits PageBody {
                         }
                     }
                 }
+
+                Line { }
+
+                SettingRow {
+                    icon: Icons.layers;
+                    title: "Full Screen Theme";
+                    detail: "Glassy gives the full-screen player frosted round buttons.";
+                    Segments {
+                        label: "Full Screen Theme";
+                        value: Look.full-screen-theme;
+                        choices: [
+                            { value: "simple", label: "Simple" },
+                            { value: "glassy", label: "Glassy" },
+                        ];
+                        chosen(theme) => {
+                            Look.full-screen-theme = theme;
+                            Look.save();
+                        }
+                    }
+                }
             }
         }
 

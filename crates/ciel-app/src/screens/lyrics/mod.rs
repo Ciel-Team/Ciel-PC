@@ -140,9 +140,15 @@ fn load(on: &Desk, again: bool) {
                 }
             });
         });
-        let found = on
-            .finder
-            .find(youtube.as_ref(), query, sources, words, tell);
+        // As 2.x: a connected phone's own lookup first, unless a source was picked.
+        let phone = picked
+            .is_none()
+            .then(|| super::connect::phone::lyrics_of(&on.screen.connect, &query))
+            .flatten();
+        let found = phone.or_else(|| {
+            on.finder
+                .find(youtube.as_ref(), query, sources, words, tell)
+        });
         let window = on.screen.window.clone();
         let _ = window.upgrade_in_event_loop(move |app| {
             if on.lyrics().asked == asked {

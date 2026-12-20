@@ -2,8 +2,8 @@
 
 import { Colors, Fonts, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Menus, Toast } from "../state.slint";
-import { InfoRow, Song } from "../song.slint";
+import { Menus, Music, Pages, Toast } from "../state.slint";
+import { InfoRow, Pipeline, Song } from "../song.slint";
 import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
 import { IconButton } from "../pieces/buttons.slint";
 import { Loader } from "../pieces/art.slint";
@@ -79,6 +79,12 @@ component FootButton inherits Pressable {
 
 export component SongInfo inherits Rectangle {
     callback cancelled;
+    // The Audio Pipeline is shown the same way (screens/pipeline.rs).
+    property <bool> pipeline: Pages.dialog == "pipeline";
+    property <string> heading: root.pipeline ? "Audio Pipeline" : "Song Info";
+    property <string> name: root.pipeline ? Music.now.item.title : Menus.item.title;
+    property <string> about: root.pipeline ? Music.now.item.detail : Menus.item.detail;
+    property <[InfoRow]> rows: root.pipeline ? Pipeline.rows : Song.info;
 
     background: Colors.info-scrim;
     backdrop-blur: Frame.info-scrim-blur;
@@ -118,21 +124,21 @@ export component SongInfo inherits Rectangle {
 
                 Label {
                     horizontal-alignment: center;
-                    text: "Song Info";
+                    text: root.heading;
                     style: Fonts.title-2-bold;
                     color: Colors.on-color;
                 }
 
                 Label {
                     horizontal-alignment: center;
-                    text: Menus.item.title;
+                    text: root.name;
                     style: Fonts.body-bold;
                     color: Colors.on-color;
                 }
 
                 Label {
                     horizontal-alignment: center;
-                    text: Menus.item.detail;
+                    text: root.about;
                     color: Colors.info-soft;
                 }
             }
@@ -149,7 +155,7 @@ export component SongInfo inherits Rectangle {
                     padding-left: Frame.info-inset;
                     padding-right: Frame.info-inset;
 
-                    for row[i] in Song.info: Row {
+                    for row[i] in root.rows: Row {
                         line: row;
                         first: i == 0;
                         copy => {

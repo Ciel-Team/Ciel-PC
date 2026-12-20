@@ -37,7 +37,7 @@ pub(super) fn join(app: &App, screen: &Screen) {
 
     let on = screen.clone();
     app.global::<Preferences>().on_set(move |key, value| {
-        on.online.store().settings.set(&key, json!(value));
+        on.online.keep(&key, json!(value));
         show(&on.window.unwrap(), &key, value);
     });
 }
@@ -90,7 +90,7 @@ fn listenbrainz(app: &App, screen: &Screen) {
             move |online| {
                 let user = ciel_core::scrobble::user_of(&token)?;
                 online.keep_secret(LISTENBRAINZ, &token)?;
-                online.store().settings.set(LISTENBRAINZ_USER, json!(user));
+                online.keep(LISTENBRAINZ_USER, json!(user));
                 Ok(user)
             },
             move |app, kept| {

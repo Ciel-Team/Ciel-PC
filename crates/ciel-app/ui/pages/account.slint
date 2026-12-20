@@ -1,14 +1,15 @@
 // Account & Integrations and Content Preference, grouped as Ciel Desktop groups them.
 
-import { Colors, Sizes } from "../tokens.slint";
+import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Account } from "../state.slint";
-import { Paragraph } from "../pieces/basics.slint";
+import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
 import { Button } from "../pieces/buttons.slint";
 import { Group, Line, SettingRow } from "appearance.slint";
 import { Heading, SettingsBody } from "settings.slint";
 import { SearchField } from "search.slint";
-import { Preferences, Toggle } from "preferences.slint";
+import { Country, Preferences, Toggle } from "preferences.slint";
+import { Page } from "tokens.slint";
 
 export component AccountSettings inherits SettingsBody {
     title: "Account & Integrations";
@@ -68,12 +69,93 @@ export component AccountSettings inherits SettingsBody {
     }
 }
 
+component CountryLine inherits Pressable {
+    in property <Country> country;
+    height: Page.library-row;
+    label: root.country.name;
+    clicked => { Preferences.toggle-country(root.country.code); }
+
+    Rectangle { background: root.hovered ? Colors.row-hover : transparent; }
+
+    HorizontalLayout {
+        padding-left: Page.group-inset;
+        padding-right: Page.group-inset;
+        spacing: Page.row-gap;
+        Image {
+            width: Page.library-icon;
+            source: Icons.check;
+            colorize: Colors.key;
+            opacity: root.country.picked ? 1 : 0;
+            animate opacity { duration: Motion.quick; easing: Motion.glide; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Label { text: root.country.name; overflow: elide; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Label { text: root.country.code; style: Fonts.callout; color: Colors.secondary; }
+        }
+    }
+}
+
+// Feed countries, as Ciel Desktop's FeedCountriesSetting.
+component FeedCountries inherits VerticalLayout {
+    SettingRow {
+        icon: Icons.explore;
+        title: "Feed countries";
+        detail: Preferences.feed-countries;
+        Button {
+            label: Preferences.editing-countries ? "Done" : "Edit";
+            clicked => { Preferences.editing-countries = !Preferences.editing-countries; }
+        }
+    }
+
+    if Preferences.editing-countries: VerticalLayout {
+        padding-left: Page.group-inset;
+        padding-right: Page.group-inset;
+        padding-bottom: Page.row-inset;
+        spacing: Page.row-text-gap;
+        Paragraph {
+            text: "Select countries for Home, Explore and Radio. Reset returns to the device region automatically.";
+            color: Colors.secondary;
+        }
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                label: "Reset";
+                enabled: Preferences.any-country;
+                clicked => { Preferences.reset-countries(); }
+            }
+        }
+        SearchField {
+            outlined: true;
+            placeholder: "Search countries";
+            edited(text) => { Preferences.search-countries(text); }
+            accepted(text) => { Preferences.search-countries(text); }
+        }
+        Flickable {
+            height: min(Page.countries-height, Preferences.countries.length * Page.library-row);
+            VerticalLayout {
+                for country in Preferences.countries: CountryLine { country: country; }
+            }
+        }
+        if Preferences.countries.length == 0: Paragraph {
+            text: "No countries found.";
+            color: Colors.secondary;
+        }
+    }
+}
+
 export component ContentSettings inherits SettingsBody {
     title: "Content Preference";
 
     Group {
         VerticalLayout {
             padding: Sizes.hairline;
+            FeedCountries { }
+            Line { }
             Toggle {
                 icon: Icons.sparkles;
                 title: "Hide AI music";

@@ -177,8 +177,17 @@ impl Online {
             true => serde_json::Value::Null,
             false => serde_json::Value::String(self.seal.seal(secret)?),
         };
-        self.store().settings.set(key, value);
+        self.keep(key, value);
         Ok(())
+    }
+
+    /// Sets a setting and writes the file at once.
+    pub fn keep(&self, key: &str, value: serde_json::Value) {
+        let mut store = self.store();
+        store.settings.set(key, value);
+        if let Err(problem) = store.settings.save() {
+            eprintln!("settings: {problem:#}");
+        }
     }
 
     /// The add-ons in the person's order. The ones 2.x put there by itself are left out.

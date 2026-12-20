@@ -3,7 +3,8 @@
 
 import { Colors, Fonts, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Label, Pressable } from "../pieces/basics.slint";
+import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
+import { SearchField } from "search.slint";
 import { Segments, Switch } from "../pieces/controls.slint";
 import { Music, Pages } from "../state.slint";
 import { Outside } from "../outside/state.slint";
@@ -61,9 +62,77 @@ export component SettingsBody inherits PageBody {
     }
 }
 
+// Search settings: which rows match, worked out in screens/settings_search.rs.
+export global SettingsSearch {
+    in property <[bool]> shown;
+    in property <bool> nothing;
+    callback search(string);
+}
+
+struct Entry {
+    icon: image,
+    title: string,
+    detail: string,
+    page: string,
+}
+
 export component SettingsPage inherits SettingsBody {
     title: "Settings";
     back: false;
+    // In the order of screens/settings_search.rs.
+    property <[Entry]> entries: [
+        { icon: Icons.person, title: "Account & Integrations", detail: "YouTube history, Premium audio and ListenBrainz", page: "/settings/account" },
+        { icon: Icons.people, title: "Listen Together", detail: "Play the same songs with friends", page: "/listen-together" },
+        { icon: Icons.mini, title: "Ciel Connect", detail: "Your phone as a remote, and music handed over", page: "/settings/connect" },
+        { icon: Icons.layers, title: "Addons", detail: "Where songs come from", page: "addons" },
+        { icon: Icons.play, title: "Playback", detail: "AutoPlay, crossfade, Automix", page: "/settings/playback" },
+        { icon: Icons.waveform, title: "Sound and Downloads", detail: "Exclusive output, downloads, Audio Lab", page: "/settings/sound" },
+        { icon: Icons.video, title: "Content Preference", detail: "AI music and music-only playback", page: "/settings/content" },
+        { icon: Icons.sparkles, title: "AI Models", detail: "Download and remove the models Ciel runs here", page: "/settings/ai-models" },
+        { icon: Icons.palette, title: "Appearance", detail: "Theme, artwork, lyrics and Discord", page: "/settings/appearance" },
+        { icon: Icons.mini, title: "Desktop", detail: "System tray and taskbar", page: "/settings/desktop" },
+        { icon: Icons.history, title: "Replay", detail: "Your listening history and statistics", page: "/replay" },
+    ];
+    property <string> query;
+
+    SearchField {
+        outlined: true;
+        placeholder: "Search settings";
+        edited(text) => {
+            root.query = text;
+            SettingsSearch.search(text);
+        }
+        accepted(text) => {
+            root.query = text;
+            SettingsSearch.search(text);
+        }
+    }
+
+    if root.query != "": Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            for entry[i] in root.entries: VerticalLayout {
+                if SettingsSearch.shown[i]: LinkRow {
+                    icon: entry.icon;
+                    title: entry.title;
+                    detail: entry.detail;
+                    opened => {
+                        if entry.page == "addons" {
+                            Pages.dialog = "addons";
+                        } else {
+                            Pages.open(entry.page);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if root.query != "" && SettingsSearch.nothing: Paragraph {
+        text: "No settings match “" + root.query + "”";
+        color: Colors.secondary;
+        horizontal-alignment: center;
+    }
 
     if SoftwareUpdate.version != "": Group {
         VerticalLayout {
@@ -77,9 +146,9 @@ export component SettingsPage inherits SettingsBody {
         }
     }
 
-    Heading { text: "Accounts"; }
+    if root.query == "": Heading { text: "Accounts"; }
 
-    Group {
+    if root.query == "": Group {
         VerticalLayout {
             padding: Sizes.hairline;
             LinkRow {
@@ -109,9 +178,9 @@ export component SettingsPage inherits SettingsBody {
         }
     }
 
-    Heading { text: "General"; }
+    if root.query == "": Heading { text: "General"; }
 
-    Group {
+    if root.query == "": Group {
         VerticalLayout {
             padding: Sizes.hairline;
             LinkRow {
@@ -177,9 +246,9 @@ export component SettingsPage inherits SettingsBody {
         }
     }
 
-    Heading { text: "Your Data"; }
+    if root.query == "": Heading { text: "Your Data"; }
 
-    Group {
+    if root.query == "": Group {
         VerticalLayout {
             padding: Sizes.hairline;
             LinkRow {

@@ -84,7 +84,7 @@ pub(super) fn join(app: &App, screen: &Screen) {
             .iter()
             .map(|item| json!({ "name": item.title, "browseId": item.id }))
             .collect();
-        online.store().settings.set(KEY, json!(kept));
+        online.keep(KEY, json!(kept));
     });
 }
 

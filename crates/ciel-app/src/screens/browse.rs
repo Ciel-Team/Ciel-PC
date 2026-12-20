@@ -123,7 +123,9 @@ impl Browse {
                 }
                 Wanted::Shelf => Ok((newest(youtube)?, Vec::new(), None)),
                 Wanted::Explore => {
-                    let releases = youtube.new_releases(&[])?.shelves;
+                    let releases = youtube
+                        .new_releases(&ciel_core::choices::feed_countries())?
+                        .shelves;
                     let page = BrowsePage {
                         title: "Explore".into(),
                         shelves: releases,

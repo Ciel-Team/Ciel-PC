@@ -1,0 +1,144 @@
+//! What a connected phone answers for the computer, as 2.x asks it: lyrics from its own
+//! lookup, and addon addresses fetched through the phone (`addonRelay.ts`, version 1).
+
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{
+        Mutex, PoisonError,
+        mpsc::{Sender, channel},
+    },
+    time::Duration,
+};
+
+use ciel_core::{
+    addons::relayed_by,
+    connect::{
+        lyrics,
+        protocol::{ConnectAddon, Message, is_portable},
+    },
+    lyrics::{Found, Query},
+};
+
+use super::Session;
+
+const LYRICS_WAIT: Duration = Duration::from_secs(12);
+const RELAY_WAIT: Duration = Duration::from_secs(45);
+
+#[derive(Default)]
+struct Phones {
+    /// Answers waited for, by the id they carry.
+    waiting: HashMap<String, Sender<Message>>,
+    /// Each phone's addons, once it said which; asked once a link.
+    addons: HashMap<String, Vec<ConnectAddon>>,
+    asked: HashSet<String>,
+}
+
+static PHONES: Mutex<Option<Phones>> = Mutex::new(None);
+
+fn with<T>(work: impl FnOnce(&mut Phones) -> T) -> T {
+    let mut phones = PHONES.lock().unwrap_or_else(PoisonError::into_inner);
+    work(phones.get_or_insert_with(Phones::default))
+}
+
+/// Called with every message from a phone.
+pub fn heard(session: &Session, from: &str, message: &Message) {
+    if with(|p| p.asked.insert(from.to_owned())) {
+        session.devices.send(from, Message::AddonsRequest);
+    }
+    let id = match message {
+        Message::Lyrics { id, .. } | Message::AddonRelayResponse { id, .. } => id,
+        Message::Addons {
+            addons,
+            relay_version,
+        } => {
+            let usable = addons.iter().filter(|a| {
+                relay_version.unwrap_or(0) >= 1 && a.relay_enabled && a.kind != "module"
+            });
+            let usable = usable.cloned().collect();
+            return with(|p| drop(p.addons.insert(from.to_owned(), usable)));
+        }
+        _ => return,
+    };
+    if let Some(waiting) = with(|p| p.waiting.remove(id)) {
+        let _ = waiting.send(message.clone());
+    }
+}
+
+/// Asks one phone and waits for its answer, carrying `id`.
+fn ask(
+    session: &Session,
+    peer: &str,
+    id: String,
+    message: Message,
+    wait: Duration,
+) -> Option<Message> {
+    let (send, receive) = channel();
+    with(|p| p.waiting.insert(id.clone(), send));
+    let answer = match session.devices.send(peer, message) {
+        true => receive.recv_timeout(wait).ok(),
+        false => None,
+    };
+    with(|p| p.waiting.remove(&id));
+    answer
+}
+
+/// The song's lyrics from the phone being used, or the first connected: None when
+/// there is no phone, it has none, or it took too long.
+pub fn lyrics_of(session: &Session, query: &Query) -> Option<Found> {
+    let connected = session.devices.connected();
+    let remote = session.remote().filter(|r| connected.contains(r));
+    let peer = remote.or_else(|| connected.into_iter().next())?;
+    if !is_portable(&query.id) {
+        return None;
+    }
+    let message = Message::LyricsRequest {
+        id: query.id.clone(),
+        title: query.title.clone(),
+        artist: query.artist.clone(),
+        duration_ms: (query.seconds * 1000.0) as i64,
+        album: query.album.clone(),
+    };
+    match ask(session, &peer, query.id.clone(), message, LYRICS_WAIT)? {
+        Message::Lyrics {
+            found: true,
+            source,
+            lines,
+            ..
+        } => lyrics::found(source.as_deref(), lines),
+        _ => None,
+    }
+}
+
+/// An addon address fetched by a phone that has that addon and lets it be relayed.
+pub fn relay(session: &Session, url: &str) -> Option<(u16, String)> {
+    let peers: Vec<String> = with(|p| {
+        let has = |addons: &Vec<ConnectAddon>| addons.iter().any(|a| relayed_by(url, &a.url));
+        p.addons
+            .iter()
+            .filter(|(_, addons)| has(addons))
+            .map(|(peer, _)| peer.clone())
+            .collect()
+    });
+    let connected = session.devices.connected();
+    let mut last = None;
+    for peer in peers.iter().filter(|peer| connected.contains(peer)) {
+        let id = format!("{:032x}", fastrand::u128(..));
+        let message = Message::AddonRelayRequest {
+            id: id.clone(),
+            url: url.to_owned(),
+        };
+        if let Some(Message::AddonRelayResponse { status, body, .. }) =
+            ask(session, peer, id, message, RELAY_WAIT)
+            && (100..600).contains(&status)
+            && body.len() <= 4_000_000
+        {
+            // A refusal may be this phone's alone, so the next one is asked.
+            let settled = !matches!(status, 401 | 403 | 429 | 500..);
+            last = Some((status, body));
+            if settled {
+                break;
+            }
+        }
+    }
+    last
+}

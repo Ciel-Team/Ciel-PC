@@ -1,6 +1,6 @@
 // The full-screen player (F): a sheet that grows out of the player bar and pulls down.
 
-import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
+import { Colors, Fonts, Look, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Account, Menus, Music, Pages } from "../state.slint";
 import { Label, Pressable, SongTitle } from "../pieces/basics.slint";
@@ -12,6 +12,7 @@ import { UpNext } from "side-panel.slint";
 import { SongMotion } from "../motion.slint";
 import { LyricsView } from "../lyrics/view.slint";
 import { Lines } from "../lyrics/tokens.slint";
+import { Pipeline } from "../song.slint";
 import { Preferences } from "../pages/preferences.slint";
 import { Frame } from "tokens.slint";
 
@@ -245,6 +246,14 @@ export component FullPlayer inherits Rectangle {
                             style: Fonts.callout;
                             color: Colors.secondary;
                             overflow: elide;
+
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    Pipeline.open();
+                                    Pages.dialog = "pipeline";
+                                }
+                            }
                         }
                     }
 
@@ -259,7 +268,9 @@ export component FullPlayer inherits Rectangle {
                         label: action.label;
                         icon: action.icon;
                         tint: Colors.primary;
-                        fill: Colors.quaternary;
+                        fill: Look.full-screen-theme == "glassy" ? Colors.frost : Colors.quaternary;
+                        hover-fill: Look.full-screen-theme == "glassy" ? Colors.frost-hover : self.fill;
+                        ring: Look.full-screen-theme == "glassy" ? Colors.frost-ring : transparent;
                         visible: i == 1 || Account.signed-in;
                         enabled: Music.has-song && self.visible;
                         clicked => {

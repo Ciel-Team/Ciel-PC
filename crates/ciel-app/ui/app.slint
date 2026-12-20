@@ -3,7 +3,7 @@ import { Icons } from "icons.slint";
 import { Account, Artist, Lists, Menus, Music, Pages, Pictures, Toast } from "state.slint";
 import { Browse } from "explore.slint";
 import { Find, Radio } from "finding.slint";
-import { Song } from "song.slint";
+import { Pipeline, Song } from "song.slint";
 import { Button } from "pieces/buttons.slint";
 import { Dialog, PageMessage, ToastView } from "pieces/messages.slint";
 import { Piece } from "pieces/tokens.slint";
@@ -20,9 +20,9 @@ import { WindowControls } from "frame/window-controls.slint";
 import { ListPageView } from "pages/list.slint";
 import { Appearance } from "pages/appearance.slint";
 import { SoundSettings } from "pages/sound.slint";
-import { DesktopSettings, PlaybackSettings, SettingsPage } from "pages/settings.slint";
+import { DesktopSettings, PlaybackSettings, SettingsPage, SettingsSearch } from "pages/settings.slint";
 import { AccountSettings, ContentSettings } from "pages/account.slint";
-import { Preferences } from "pages/preferences.slint";
+import { Country, Preferences } from "pages/preferences.slint";
 import { Replay, ReplayPage, ReplayStory } from "pages/replay.slint";
 import { ReplayCard, ReplayCards } from "pages/replay-cards.slint";
 import { Party, ListenTogetherPage } from "pages/listen-together.slint";
@@ -56,8 +56,8 @@ import { TaskbarPlayer } from "outside/taskbar.slint";
 import { MiniPlayer } from "outside/mini.slint";
 
 export { MiniPlayer, Outside, TaskbarPlayer, TrayMenu }
-export { AiModels, ArtistChoice, ModelRow, Preferences, ReplayCard, ReplayCards, Starter, Studio, StudioRow }
-export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Connect, Lyric, Menus, Mix, Moving, Music, Pages, Party, Pictures, Replay, Saved, SignIn, SoftwareUpdate, Song, Sound, Spotify, Toast }
+export { AiModels, ArtistChoice, Country, ModelRow, Preferences, SettingsSearch, ReplayCard, ReplayCards, Starter, Studio, StudioRow }
+export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Connect, Lyric, Menus, Mix, Moving, Music, Pages, Party, Pictures, Replay, Saved, SignIn, SoftwareUpdate, Pipeline, Song, Sound, Spotify, Toast }
 
 export component App inherits Window {
     property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || Pages.page == "/settings/sound" || Pages.page == "/settings" || Pages.page == "/settings/playback" || Pages.page == "/settings/desktop" || Pages.page == "/replay" || Pages.page == "/listen-together" || Pages.page == "/settings/connect" || Pages.page == "/settings/ai-models" || Pages.page == "/studio" || Pages.page == "/settings/account" || Pages.page == "/settings/content" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library" || Pages.page == "/spotify" || Pages.page == "/radio" || Pages.page.starts-with("/watch");
@@ -272,7 +272,7 @@ export component App inherits Window {
             closed => { keys.focus(); }
         }
 
-        if Pages.dialog == "song-info": SongInfo {
+        if Pages.dialog == "song-info" || Pages.dialog == "pipeline": SongInfo {
             opacity: root.asking;
             cancelled => {
                 Pages.dialog = "";

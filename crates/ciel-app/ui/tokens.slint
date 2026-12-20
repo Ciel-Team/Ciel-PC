@@ -11,6 +11,8 @@ export global Look {
     in-out property <string> accent: "neutral";
     in-out property <bool> sidebar-collapsed;
     in-out property <bool> welcomed: true;
+    // Full Screen Theme: "simple", or "glassy" for frosted round buttons.
+    in-out property <string> full-screen-theme: "simple";
     in property <bool> contrast;
     // Reduced motion.
     in property <bool> still;
@@ -112,6 +114,10 @@ export global Colors {
     out property <color> fan-outer: #502798;
     out property <color> fan-inner: #3c19818c;
     out property <color> full-tint: #0a0f2e99;
+    // Full Screen Theme › Glassy: frosted round buttons.
+    out property <color> frost: #ffffff1a;
+    out property <color> frost-hover: #ffffff2e;
+    out property <color> frost-ring: #ffffff2e;
     out property <color> video-fill: #000;
     out property <color> over-video: #12121699;
     out property <color> over-video-edge: #ffffff24;

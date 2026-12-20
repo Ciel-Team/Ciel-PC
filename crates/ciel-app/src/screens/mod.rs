@@ -7,6 +7,7 @@ mod apple;
 mod artist;
 mod browse;
 mod connect;
+mod countries;
 mod covers;
 mod discord;
 mod list_info;
@@ -23,12 +24,14 @@ mod outside;
 mod pages;
 mod party;
 mod picks;
+mod pipeline;
 mod preferences;
 mod radio;
 mod replay;
 mod replay_cards;
 mod saved;
 mod search;
+mod settings_search;
 mod song;
 mod sound;
 mod spotify;
@@ -128,6 +131,9 @@ pub fn join(
     ai_models::join(app, &screen);
     studio::join(app, &screen);
     preferences::join(app, &screen);
+    countries::join(app, &screen);
+    settings_search::join(app);
+    pipeline::join(app, &screen);
     #[cfg(windows)]
     {
         video::join(&screen);

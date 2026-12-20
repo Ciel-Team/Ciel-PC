@@ -29,3 +29,9 @@ export global Song {
     callback remove(string);
     callback load-info(string);
 }
+
+// The Audio Pipeline: what the sound goes through, stage by stage (screens/pipeline.rs).
+export global Pipeline {
+    in property <[InfoRow]> rows;
+    callback open();
+}
