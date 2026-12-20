@@ -4,7 +4,7 @@ Updated 19 December 2026, for whoever picks this up next.
 
 ## Where things are
 
-- **Local copy:** `C:\Users\abbas\Documents\Codex\Ciel-Slint`, on `phase-6` (phases 5 and 6, not committed). `C:\Users\abbas\Ciel-Slint` is an older copy: don't work there.
+- **Local copy:** `C:\Users\abbas\Documents\Codex\Ciel-Slint`, on `main`. `C:\Users\abbas\Ciel-Slint` is an older copy: don't work there.
 - **GitHub:** everything is on `main`, the only branch.
 - **Today's app to copy from** is Ciel Desktop 2.0.5 (commit `dfdb167`): `C:\Users\abbas\Documents\Codex\2026-12-19\https-github-com-diimhaze-ciel-desktop\work\Ciel-Desktop\app\src`. Its files have Windows line endings, so read them with `tr -d '\r'`. The folder `C:\Users\abbas\cb-clean-20261217\Ciel-Desktop` is an **older** copy: don't copy from it.
 - **The owner's rule:** finish the whole phase before stopping, then ask about the next one.
@@ -51,7 +51,7 @@ Albums, playlists and artists take their page colour from their picture (`screen
 
 ### Phase 6: downloads, Local Music, Audio Lab, exclusive output
 
-On branch `phase-6`, uncommitted, on top of phase 5. `docs/phase-6.md` has what was checked and what wasn't. Settings → Appearance → Sound and Downloads opens the new page (`ui/pages/sound.slint`, `ui/pages/lab.slint`, `screens/sound.rs`); downloads and Local Music are `screens/saved/`, the effects `ciel-audio/src/lab/`, exclusive output `ciel-platform/src/exclusive.rs`.
+Committed on `main` with phase 5. `docs/phase-6.md` has what was checked and what wasn't. Settings → Appearance → Sound and Downloads opens the new page (`ui/pages/sound.slint`, `ui/pages/lab.slint`, `screens/sound.rs`); downloads and Local Music are `screens/saved/`, the effects `ciel-audio/src/lab/`, exclusive output `ciel-platform/src/exclusive.rs`.
 
 ## Checked
 
