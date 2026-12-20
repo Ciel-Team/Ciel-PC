@@ -101,6 +101,11 @@ impl Speaker {
         self.order(Order::Fade(voice, seconds as f32));
     }
 
+    /// Mixes from the song in front into the next, as `mix` plans.
+    pub fn mix(&self, mix: crate::automix::Mix) {
+        self.order(Order::Mix(Box::new(mix)));
+    }
+
     pub fn stop(&self) {
         self.order(Order::Stop);
     }

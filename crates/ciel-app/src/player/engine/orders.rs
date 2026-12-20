@@ -37,6 +37,13 @@ impl Engine {
                 self.settings.crossfade_sec = seconds.clamp(0.0, 12.0);
                 self.settings.keep(&mut self.online.store().settings);
             }
+            Order::AutoMix(on) => {
+                self.settings.automix = on;
+                self.cancel_mix();
+                self.settings.keep(&mut self.online.store().settings);
+            }
+            Order::Analysed => {}
+            Order::LoopPrepared(pair, prepared) => self.loop_prepared(pair, prepared),
             Order::Lab(settings) => self.set_lab(*settings),
             Order::Exclusive(on) => self.set_exclusive(on),
             Order::AccountChanged => self.reporter.finish(),

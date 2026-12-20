@@ -1,6 +1,7 @@
 //! Joins the queue, the downloads and the speakers. It runs on a thread of its own, so
 //! the window never waits for the internet and the music never waits for the window.
 
+mod analyser;
 mod engine;
 mod loading;
 pub mod local;
@@ -45,6 +46,10 @@ enum Order {
     Volume(f64),
     Mute,
     Crossfade(f64),
+    AutoMix(bool),
+    /// An AutoMix analysis finished.
+    Analysed,
+    LoopPrepared((String, String), Option<Box<engine::automix::Prepared>>),
     Lab(Box<ciel_audio::lab::Settings>),
     Exclusive(bool),
     /// Somebody signed in or out.
@@ -79,6 +84,12 @@ pub struct Now {
     pub repeat: Repeat,
     pub autoplay: bool,
     pub crossfade: f64,
+    pub automix: bool,
+    pub automix_bars: f64,
+    /// The stretch of the song the next AutoMix mix covers, in its seconds.
+    pub mix_window: Option<(f64, f64)>,
+    /// How the coming mix goes: blend, filter, crossfade or loop.
+    pub mix_style: Option<String>,
     pub radio: bool,
     /// Why the song won't play.
     pub problem: Option<String>,
@@ -166,6 +177,10 @@ impl Player {
 
     pub fn mute(&self) {
         self.order(Order::Mute);
+    }
+
+    pub fn set_automix(&self, on: bool) {
+        self.order(Order::AutoMix(on));
     }
 
     pub fn set_crossfade(&self, seconds: f64) {

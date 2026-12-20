@@ -69,6 +69,11 @@ impl Song {
         }
     }
 
+    /// The outgoing song's frames heard when it reaches `seconds`, for timing a mix.
+    pub fn frame_at(&self, seconds: f64) -> u64 {
+        ((seconds - self.from).max(0.0) * f64::from(RATE)).round() as u64
+    }
+
     /// The second being heard.
     pub fn position(&self) -> f64 {
         self.from + self.heard.frames.load(Relaxed) as f64 / f64::from(RATE)

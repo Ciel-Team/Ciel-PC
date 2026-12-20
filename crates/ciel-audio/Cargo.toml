@@ -13,8 +13,13 @@ workspace = true
 anyhow.workspace = true
 cpal = "0.18.2"
 ropus = "0.13"
+# The prebuilt ONNX Runtime it fetches needs a processor with AVX2 (2013 on).
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "copy-dylibs", "tls-native", "api-31"] }
 symphonia = { version = "0.6.1", default-features = false, features = ["aac", "aiff", "alac", "flac", "id3v1", "id3v2", "isomp4", "mkv", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 serde.workspace = true
+
+[build-dependencies]
+cc = "1"
 
 [dev-dependencies]
 serde_json.workspace = true

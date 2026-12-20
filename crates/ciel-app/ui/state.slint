@@ -80,6 +80,10 @@ export struct Now {
     repeat: string,
     autoplay: bool,
     crossfade: int,
+    automix: bool,
+    // The stretch of the song the coming AutoMix mix covers, in seconds; equal when none.
+    mix-from: float,
+    mix-to: float,
     problem: string,
 }
 
@@ -123,6 +127,7 @@ export global Music {
     callback repeat;
     callback autoplay;
     callback set-crossfade(int);
+    callback set-automix(bool);
     callback like;
     callback jump(int);
     callback play-next-again(int);

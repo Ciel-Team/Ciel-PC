@@ -153,6 +153,8 @@ component Track inherits Rectangle {
         visible: Music.has-song;
         enabled: Music.now.duration > 0;
         brightens: false;
+        mark-from: Music.now.duration > 0 ? Music.now.mix-from / Music.now.duration : 0;
+        mark-to: Music.now.duration > 0 ? Music.now.mix-to / Music.now.duration : 0;
         value: Music.now.duration > 0 ? Music.now.position / Music.now.duration : 0;
         value-text: Music.clock(Music.now.position);
         step: 5 / max(1, Music.now.duration);

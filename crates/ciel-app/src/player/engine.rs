@@ -1,5 +1,6 @@
 //! What the player does with each order, and each time it looks at the song.
 
+pub mod automix;
 mod notes;
 mod orders;
 pub mod sound;
@@ -19,6 +20,7 @@ use ciel_core::{
 
 use super::{
     Clock, Now, Order, Shown,
+    analyser::Analyser,
     loading::{Loaded, Loader},
     report::Reporter,
     settings::Settings,
@@ -81,6 +83,7 @@ pub struct Engine {
     asked: Instant,
     clock: Arc<Clock>,
     sound: sound::Sound,
+    automix: automix::AutoMix,
 }
 
 impl Engine {
@@ -99,6 +102,7 @@ impl Engine {
         drop(store);
         Self {
             loader: Loader::new(online.clone(), orders.clone()),
+            automix: automix::AutoMix::new(Analyser::new(online.clone(), orders.clone())),
             reporter: Reporter::new(online.clone(), orders),
             online,
             show,
@@ -157,6 +161,7 @@ impl Engine {
 
     /// Starts the queue's current song, at once if it is ready.
     fn load(&mut self, from: f64, fade: f64) {
+        self.cancel_mix();
         let Some(id) = self.queue.current().map(|e| e.track.video_id.clone()) else {
             return;
         };
@@ -182,6 +187,11 @@ impl Engine {
     }
 
     fn arrived(&mut self, ticket: u64, song: Result<Loaded>) {
+        let mut song = Some(song);
+        if self.mix_arrived(ticket, &mut song) {
+            return;
+        }
+        let Some(song) = song else { return };
         if let Some(swap) = self.swap.take_if(|swap| swap.ticket == ticket) {
             self.swapped(swap, song);
         } else if self.waiting_for == Some(ticket) {
@@ -267,6 +277,7 @@ impl Engine {
     }
 
     fn seek(&mut self, seconds: f64) {
+        self.cancel_mix();
         let seconds = match self.duration() {
             0.0 => seconds.max(0.0),
             duration => seconds.clamp(0.0, duration),
@@ -289,6 +300,7 @@ impl Engine {
         }
         self.open_speaker();
         self.follow_song();
+        self.mix_ahead();
         if let Some(entry) = self.queue.current() {
             let moving = self.playing && self.front.is_some() && self.waiting_for.is_none();
             self.clock
@@ -327,7 +339,7 @@ impl Engine {
         if let Some(problem) = front.song.problem().filter(|_| front.song.ended()) {
             (self.from, self.by_itself) = (position, false);
             self.failed(&Error::msg(problem));
-        } else if front.song.ended() || self.can_fade() {
+        } else if !self.automix.holds() && (front.song.ended() || self.can_fade()) {
             self.advance(true);
         }
     }
@@ -365,7 +377,9 @@ impl Engine {
 
     fn position(&self) -> f64 {
         let front = self.front.as_ref();
-        front.map_or(self.from, |front| front.song.position())
+        let offset = self.heard_offset();
+        let heard = front.map_or(self.from, |front| front.song.position() - offset);
+        self.mix_position().unwrap_or(heard)
     }
 
     fn duration(&self) -> f64 {

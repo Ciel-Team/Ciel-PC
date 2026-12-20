@@ -17,6 +17,9 @@ export component Slider inherits Rectangle {
     in property <bool> reachable: true;
     // Brightens when pointed at, as the volume does.
     in property <bool> brightens: true;
+    // A stretch to mark, from 0 to 1; none when they are equal.
+    in property <float> mark-from;
+    in property <float> mark-to;
     out property <bool> active: touch.has-hover || touch.pressed || root.focused;
     out property <float> shown: touch.pressed ? root.held : root.value;
     callback set(float);
