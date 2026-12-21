@@ -31,6 +31,11 @@ pub fn join(app: &App, online: &Online) {
     look.set_welcomed(saved["welcomed"] == true);
     look.set_full_screen_theme(one_of(&["simple", "glassy"], &saved["fullScreenTheme"]).into());
     look.set_liquid_glass(saved["liquidGlass"] != false);
+    let strength = saved["glassStrength"]
+        .as_f64()
+        .unwrap_or(0.5)
+        .clamp(0.0, 1.0);
+    look.set_glass_strength(strength as f32);
 
     let (window, online) = (app.as_weak(), online.clone());
     look.on_save(move || {
@@ -54,6 +59,7 @@ fn save(look: &Look, file: &mut JsonFile) {
         "welcomed": look.get_welcomed(),
         "fullScreenTheme": look.get_full_screen_theme().as_str(),
         "liquidGlass": look.get_liquid_glass(),
+        "glassStrength": look.get_glass_strength(),
     });
     file.set(KEY, look);
 }

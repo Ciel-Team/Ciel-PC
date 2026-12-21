@@ -247,7 +247,7 @@ export component PlayerBar inherits Rectangle {
     height: Frame.pill-height;
     border-radius: self.height / 2;
     background: Colors.glass;
-    backdrop-blur: Frame.pill-blur;
+    backdrop-blur: Frame.pill-blur * Colors.glass-blur;
     border-width: Sizes.hairline;
     border-color: Colors.glass-rim;
     drop-shadow-offset-y: Frame.pill-drop;

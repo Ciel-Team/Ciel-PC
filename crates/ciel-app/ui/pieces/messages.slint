@@ -40,7 +40,7 @@ export component Dialog inherits Rectangle {
             height: layout.preferred-height;
             border-radius: Piece.dialog-radius;
             background: Colors.popup;
-            backdrop-blur: Colors.liquid ? Piece.menu-blur : 0px;
+            backdrop-blur: Colors.liquid ? Piece.menu-blur * Colors.glass-blur : 0px;
             border-width: Sizes.hairline;
             border-color: Colors.liquid ? Colors.glass-rim : Colors.card-edge;
             drop-shadow-blur: Colors.liquid ? Piece.menu-blur : 0px;

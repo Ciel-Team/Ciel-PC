@@ -15,6 +15,8 @@ export global Look {
     in-out property <string> full-screen-theme: "simple";
     // Liquid Glass, as on the phone: clear glass on the player bar and popups; off, frosted and tinted.
     in-out property <bool> liquid-glass: true;
+    // How frosted it is, from clear (0) to thick (1); the phone's 40% fill at the middle.
+    in-out property <float> glass-strength: 0.5;
     in property <bool> contrast;
     // Reduced motion.
     in property <bool> still;
@@ -84,10 +86,12 @@ export global Colors {
     // Frosted glass. High contrast makes it solid; Liquid Glass makes it clear, after Glasmio's
     // regular material: a light frost, the phone's 40% fill, and a bright rim along the top.
     out property <bool> liquid: Look.liquid-glass && !Look.contrast;
-    out property <color> glass: Look.contrast ? root.pick(#f2f2f2, #0e0e0e) : root.liquid ? root.pick(#fafafa66, #1c1c1e66) : root.tinted(#f5f5f78c, #26262899, #121b3099, #0e0e0e99);
+    out property <color> glass: Look.contrast ? root.pick(#f2f2f2, #0e0e0e) : root.liquid ? root.pick(#fafafa, #1c1c1e).with-alpha(0.15 + 0.5 * Look.glass-strength) : root.tinted(#f5f5f78c, #26262899, #121b3099, #0e0e0e99);
     out property <brush> glass-rim: root.liquid ? @linear-gradient(180deg, root.pick(#ffffffe6, #ffffff70) 0%, root.pick(#ffffff40, #ffffff12) 100%) : root.glass-edge;
     // Dialogs: the page's colour, or glass a little thicker than the bar's, for reading.
-    out property <color> popup: root.liquid ? root.pick(#fafafad9, #1c1c1ed9) : root.page;
+    out property <color> popup: root.liquid ? root.pick(#fafafa, #1c1c1e).with-alpha(0.7 + 0.3 * Look.glass-strength) : root.page;
+    // How far glass blurs, against its usual: half at the clearest, one and a half at the thickest.
+    out property <float> glass-blur: root.liquid ? 0.5 + Look.glass-strength : 1;
     out property <color> glass-edge: root.clear(#0000000d, #ffffff40, #000000c2, #ffffffb3);
     out property <color> glass-shadow: root.pick(#0000001a, #00000033);
     out property <color> thick-platter: Look.contrast ? root.pick(#f2f2f2, #0e0e0e) : root.tinted(#f6f6f6b8, #282828b3, #121b30b3, #0e0e0eb3);
@@ -102,7 +106,7 @@ export global Colors {
     out property <color> tile-shade: #00000073;
     out property <color> chart-shade: #00000033;
     out property <color> title-shadow: #00000059;
-    out property <color> info: root.liquid ? #1c1c1e80 : #18181c94;
+    out property <color> info: root.liquid ? #1c1c1e.with-alpha(0.25 + 0.5 * Look.glass-strength) : #18181c94;
     out property <brush> info-edge: root.liquid ? @linear-gradient(180deg, #ffffff70 0%, #ffffff12 100%) : #ffffff38;
     out property <color> info-line: #ffffff1c;
     out property <color> info-soft: #ffffff99;

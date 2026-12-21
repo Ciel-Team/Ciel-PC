@@ -1,0 +1,42 @@
+// Appearance's Liquid Glass, as on the phone: on by default, frosted, with how strong.
+
+import { Colors, Look, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Slider, Switch } from "../pieces/controls.slint";
+import { Line, SettingRow } from "rows.slint";
+import { Page } from "tokens.slint";
+
+export component GlassRows inherits VerticalLayout {
+    SettingRow {
+        icon: Icons.layers;
+        title: "Liquid Glass";
+        detail: "Blurred glass on the player bar, the Audio Pipeline, Song Info, menus and popups. Off, they're tinted.";
+        Switch {
+            label: "Liquid Glass";
+            checked: Look.liquid-glass;
+            clicked => {
+                Look.liquid-glass = !Look.liquid-glass;
+                Look.save();
+            }
+        }
+    }
+
+    if Look.liquid-glass: Line { }
+
+    if Look.liquid-glass: SettingRow {
+        icon: Icons.layers;
+        title: "Glass Strength";
+        detail: "Clearer, or more blurred and frosted.";
+        Slider {
+            width: Page.connect-name;
+            label: "Glass Strength";
+            value: Look.glass-strength;
+            value-text: Math.round(Look.glass-strength * 100) + "%";
+            step: 0.1;
+            set(value) => {
+                Look.glass-strength = value;
+                Look.save();
+            }
+        }
+    }
+}
