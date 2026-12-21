@@ -1,0 +1,34 @@
+# Keeps Ciel-Team's copy the same as this repository: every branch and tag, on every push or
+# deletion, made anywhere (this computer, github.com or another one).
+# It needs the CIEL_TEAM_TOKEN secret: a token allowed to write code and workflows to Ciel-Team.
+name: Mirror to Ciel-Team
+
+on:
+  push:
+  delete:
+  workflow_dispatch:
+
+concurrency:
+  group: mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    # Only the original copies; the team's own copy of this file stays quiet.
+    if: github.repository_owner == 'diimhaze'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Copy every branch and tag
+        env:
+          TOKEN: ${{ secrets.CIEL_TEAM_TOKEN }}
+          SOURCE: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add the CIEL_TEAM_TOKEN secret to mirror to Ciel-Team."
+            exit 1
+          fi
+          name="${SOURCE#*/}"
+          git clone --bare "https://x-access-token:${GH_TOKEN}@github.com/${SOURCE}.git" source.git
+          git -C source.git push --mirror "https://x-access-token:${TOKEN}@github.com/Ciel-Team/${name}.git"
