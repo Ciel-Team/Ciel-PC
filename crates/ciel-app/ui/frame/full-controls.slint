@@ -1,6 +1,8 @@
 // The buttons of the full-screen player.
 
-import { Colors, Look, Motion } from "../tokens.slint";
+import { Colors, Look, Motion, Sizes } from "../tokens.slint";
+import { LyricsView } from "../lyrics/view.slint";
+import { Lines } from "../lyrics/tokens.slint";
 import { Icons } from "../icons.slint";
 import { Music } from "../state.slint";
 import { Label } from "../pieces/basics.slint";
@@ -120,5 +122,22 @@ export component Film inherits Rectangle {
         horizontal-alignment: center;
         text: Music.video-state == "loading" ? "Loading the video…" : Music.video-state == "failed" ? "The video couldn’t load." : "This song has no video.";
         color: Colors.on-color;
+    }
+}
+
+// The lyrics over a music video, at the window's right.
+export component OverVideo inherits Rectangle {
+    width: Frame.over-video;
+    background: Colors.over-video;
+    backdrop-blur: Frame.over-video-blur;
+
+    TouchArea { }
+
+    LyricsView { picker-top: Lines.pill-over; }
+
+    Rectangle {
+        x: 0px;
+        width: Sizes.hairline;
+        background: Colors.over-video-edge;
     }
 }

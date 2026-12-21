@@ -2,6 +2,7 @@ import { Colors, Fonts, Motion, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Account, Menus, Music } from "../state.slint";
 import { Label, SongTitle } from "../pieces/basics.slint";
+import { QualityBadge } from "../pieces/quality.slint";
 import { IconButton } from "../pieces/buttons.slint";
 import { Slider } from "../pieces/controls.slint";
 import { Artwork, Loader } from "../pieces/art.slint";
@@ -121,11 +122,19 @@ component Track inherits Rectangle {
             title := SongTitle {
                 x: 0px;
                 y: Frame.title-y;
-                width: min(self.preferred-width, parent.width);
+                // Room for the quality badge after it.
+                width: min(self.preferred-width, parent.width - (Music.now.quality == "" ? 0px : Frame.quality-room));
                 height: self.preferred-height;
                 text: Music.now.item.title;
                 explicit: Music.now.item.explicit;
                 style: Fonts.body-bold;
+            }
+
+            QualityBadge {
+                x: title.width + Frame.quality-gap;
+                y: title.y + (title.height - self.height) / 2;
+                quality: Music.now.quality;
+                compact: true;
             }
 
             TouchArea {
@@ -240,7 +249,7 @@ export component PlayerBar inherits Rectangle {
     background: Colors.glass;
     backdrop-blur: Frame.pill-blur;
     border-width: Sizes.hairline;
-    border-color: Colors.glass-edge;
+    border-color: Colors.glass-rim;
     drop-shadow-offset-y: Frame.pill-drop;
     drop-shadow-blur: Frame.pill-shadow;
     drop-shadow-color: Colors.glass-shadow;

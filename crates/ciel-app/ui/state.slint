@@ -100,6 +100,8 @@ export struct Now {
     problem: string,
     // Stats for Nerds: the stream, and what Automix is doing.
     stream: string,
+    // The badge beside the song: dolby, hi-res, lossless, high or "" (screens/pipeline).
+    quality: string,
 }
 
 export global Music {
@@ -116,6 +118,10 @@ export global Music {
     // "loading", "missing", "failed" or "" once pictures arrive.
     in property <string> video-state;
     callback toggle-video;
+    // The heights the video comes in, tallest first, and the one it plays at (screens/video).
+    in property <[int]> video-heights;
+    in property <int> video-height: 720;
+    callback set-video-height(int);
     // What the full player shows beside the artwork: "lyrics", "up-next" or nothing.
     in-out property <string> full-panel;
 

@@ -177,10 +177,10 @@ export component MenuPanel inherits Rectangle {
 
     height: min(root.most, list.preferred-height);
     border-radius: Piece.menu-radius;
-    background: Colors.menu;
+    background: Colors.liquid ? Colors.popup : Colors.menu;
     backdrop-blur: Piece.menu-blur;
     border-width: Sizes.hairline;
-    border-color: Colors.menu-edge;
+    border-color: Colors.liquid ? Colors.glass-rim : Colors.menu-edge;
     drop-shadow-offset-y: Piece.menu-drop;
     drop-shadow-blur: Piece.menu-shadow;
     drop-shadow-color: Colors.menu-shadow;

@@ -30,6 +30,7 @@ pub fn join(app: &App, online: &Online) {
     look.set_sidebar_collapsed(saved["sidebarCollapsed"] == true);
     look.set_welcomed(saved["welcomed"] == true);
     look.set_full_screen_theme(one_of(&["simple", "glassy"], &saved["fullScreenTheme"]).into());
+    look.set_liquid_glass(saved["liquidGlass"] != false);
 
     let (window, online) = (app.as_weak(), online.clone());
     look.on_save(move || {
@@ -52,6 +53,7 @@ fn save(look: &Look, file: &mut JsonFile) {
         "sidebarCollapsed": look.get_sidebar_collapsed(),
         "welcomed": look.get_welcomed(),
         "fullScreenTheme": look.get_full_screen_theme().as_str(),
+        "liquidGlass": look.get_liquid_glass(),
     });
     file.set(KEY, look);
 }

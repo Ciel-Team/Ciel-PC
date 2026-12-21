@@ -11,7 +11,7 @@ fn windows_decodes_a_music_video() {
     let file = std::env::temp_dir().join("ciel-video-test.mp4");
     YouTube::connect()
         .unwrap()
-        .save_video("XFkzRNyygfk", &file)
+        .save_video("XFkzRNyygfk", 720, &file)
         .unwrap();
     let plain = ciel_platform::remux::unfragment(&std::fs::read(&file).unwrap()).unwrap();
     std::fs::write(&file, plain).unwrap();

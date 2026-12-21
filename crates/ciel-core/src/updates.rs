@@ -19,6 +19,9 @@ use ureq::Agent;
 /// The Rust app's own repository: its installers and AI models are published here.
 pub const REPOSITORY: &str = "diimhaze/Ciel-PC";
 pub const RELEASES_PAGE: &str = "https://github.com/diimhaze/Ciel-PC/releases/latest";
+/// Ciel Desktop 2.x's: its installers take back the place this one took over, so going
+/// back to 2.x needs no uninstall.
+pub const ELECTRON_REPOSITORY: &str = "diimhaze/Ciel-Desktop";
 const PATIENCE: Duration = Duration::from_secs(15);
 
 /// The installer this computer takes from a release.
@@ -122,29 +125,61 @@ pub fn read_release(release: &Value, current: &str, arm: bool) -> Option<Update>
     })
 }
 
-/// Asks GitHub for the latest release.
-pub fn check(current: &str) -> Result<Option<Update>> {
+/// GitHub's answer at path, or None when there is nothing there (no release yet).
+fn ask_github(path: &str) -> Result<Option<Value>> {
     let agent: Agent = Agent::config_builder()
         .timeout_global(Some(PATIENCE))
         .build()
         .into();
     let answer = agent
-        .get(format!(
-            "https://api.github.com/repos/{REPOSITORY}/releases/latest"
-        ))
+        .get(format!("https://api.github.com/repos/{path}"))
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
         .call();
-    // No release published yet is nothing to update to, not a failure.
-    let release: Value = match answer {
-        Err(ureq::Error::StatusCode(404)) => return Ok(None),
-        answer => answer?.body_mut().read_json()?,
+    match answer {
+        Err(ureq::Error::StatusCode(404)) => Ok(None),
+        answer => Ok(Some(answer?.body_mut().read_json()?)),
+    }
+}
+
+/// Asks GitHub for the latest release.
+pub fn check(current: &str) -> Result<Option<Update>> {
+    let Some(release) = ask_github(&format!("{REPOSITORY}/releases/latest"))? else {
+        return Ok(None);
     };
     Ok(read_release(
         &release,
         current,
         cfg!(target_arch = "aarch64"),
     ))
+}
+
+/// Every version with an installer for this computer other than current, newest first:
+/// this app's, then 2.x's. Installing an older one goes back to it, settings and all.
+pub fn versions(current: &str) -> Result<Vec<Update>> {
+    let mut all = Vec::new();
+    for repository in [REPOSITORY, ELECTRON_REPOSITORY] {
+        if let Some(releases) = ask_github(&format!("{repository}/releases?per_page=30"))? {
+            all.extend(read_versions(
+                &releases,
+                current,
+                cfg!(target_arch = "aarch64"),
+            ));
+        }
+    }
+    Ok(all)
+}
+
+pub fn read_versions(releases: &Value, current: &str, arm: bool) -> Vec<Update> {
+    let releases = releases.as_array().map(Vec::as_slice).unwrap_or_default();
+    // Any full release counts, older or newer, so long as it has an installer.
+    let usable = releases
+        .iter()
+        .filter_map(|release| read_release(release, "0", arm));
+    let usable = usable.filter(|update| update.asset.is_some());
+    usable
+        .filter(|update| parts(&update.version) != parts(current))
+        .collect()
 }
 
 /// A file's SHA-256, as lowercase hex.
@@ -225,6 +260,33 @@ mod tests {
         assert!(is_newer("3.0.0", "3.0.0-dev"));
         assert!(!is_newer("3.0.0-beta", "3.0.0"));
         assert!(!is_newer("2.0.5", "3.0.0-dev"));
+    }
+
+    #[test]
+    #[ignore = "asks GitHub"]
+    fn ciel_desktop_2_can_be_gone_back_to() {
+        let found = versions("3.0.0").unwrap();
+        println!("{:?}", found.iter().map(|u| &u.version).collect::<Vec<_>>());
+        let two = found
+            .iter()
+            .find(|u| u.version == "2.0.5")
+            .expect("2.0.5 is listed");
+        assert!(two.asset.as_ref().unwrap().name.ends_with("-win-x64.exe"));
+    }
+
+    #[test]
+    fn older_versions_with_an_installer_can_be_gone_back_to() {
+        let digest = format!("sha256:{}", "b".repeat(64));
+        let release = |tag: &str, file: &str| json!({ "tag_name": tag, "assets": [{ "name": file, "browser_download_url": "https://x", "digest": digest }] });
+        let releases = json!([
+            release("v3.0.0", "Ciel-3.0.0-win-x64.exe"),
+            release("v2.0.5", "Ciel-2.0.5-win-x64.exe"),
+            release("v2.0.4", "Ciel-2.0.4-mac-x64.dmg"),
+        ]);
+        let found = read_versions(&releases, "3.0.0", false);
+        let versions: Vec<&str> = found.iter().map(|u| u.version.as_str()).collect();
+        // Not the one running, and not one without a Windows installer.
+        assert_eq!(versions, ["2.0.5"]);
     }
 
     #[test]

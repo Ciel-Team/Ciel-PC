@@ -41,7 +41,10 @@ pub struct Pick {
 /// Until this many songs were played, the artists picked on the welcome screen lead.
 pub const FEW_PLAYED: usize = 5;
 
-/// Up to three artists to feature: from what was played and the welcome's picks (those
+/// How many artists get a card: 2.x and the phone stop at three; asked for more here.
+pub const ARTISTS: usize = 6;
+
+/// Up to `ARTISTS` artists to feature: from what was played and the welcome's picks (those
 /// first while little was played), then from the feed.
 pub fn artists(history: &[Track], chosen: &[String], shelves: &[Shelf]) -> Vec<String> {
     let played = history
@@ -65,7 +68,7 @@ pub fn artists(history: &[Track], chosen: &[String], shelves: &[Shelf]) -> Vec<S
         .into_iter()
         .chain(shown)
         .filter(|id| id.starts_with("UC") && seen.insert(id.clone()))
-        .take(3)
+        .take(ARTISTS)
         .collect()
 }
 

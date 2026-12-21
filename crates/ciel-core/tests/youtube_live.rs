@@ -139,8 +139,14 @@ fn every_song_plays_or_says_why_not() {
 fn a_music_video_has_a_picture() {
     let youtube = YouTube::connect().unwrap();
     // Radiohead, "Creep", the music video.
-    let video = youtube.video("XFkzRNyygfk").unwrap();
+    let video = youtube.video("XFkzRNyygfk", 720).unwrap();
     assert!(video.bytes > 1_000_000 && video.seconds > 60.0);
+    let heights = youtube.video_heights("XFkzRNyygfk");
+    println!("heights: {heights:?}");
+    assert!(heights.contains(&360));
+    // A smaller choice is a smaller file.
+    let small = youtube.video("XFkzRNyygfk", 360).unwrap();
+    assert!(small.bytes < video.bytes);
 }
 
 #[test]

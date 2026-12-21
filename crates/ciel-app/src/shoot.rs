@@ -291,6 +291,37 @@ pub fn run(shooter: &Shooter, app: &App, folder: &Path) -> Result<()> {
     pages.invoke_open("/".into());
     shooter.wait(1.0);
 
+    // The update popup with release notes as GitHub writes them.
+    let update = app.global::<crate::SoftwareUpdate>();
+    update.set_version("3.1.0".into());
+    update.set_has_installer(true);
+    update.set_has_notes(true);
+    let notes = "## What’s new\n- **Replay** stories with sound\n- A [quality badge](https://ciel.party) beside the song\n\n## Fixed\n- Phones show their *addons*";
+    update.set_notes(crate::screens::release_notes(notes));
+    pages.set_dialog("update".into());
+    shooter.wait(1.5);
+    shooter.save(folder, "71-update-notes")?;
+    pages.set_dialog("".into());
+
+    // Settings → Desktop's versions to go back to, as GitHub lists them.
+    let row = |version: &str| crate::VersionRow {
+        version: version.into(),
+        older: true,
+    };
+    let rows = vec![row("2.0.5"), row("2.0.4"), row("2.0.3")];
+    update.set_versions(slint::ModelRc::new(slint::VecModel::from(rows)));
+    pages.invoke_open("/settings/desktop".into());
+    shooter.wait(1.5);
+    shooter.save(folder, "72-versions")?;
+    update.set_older(true);
+    update.set_version("2.0.5".into());
+    update.set_has_notes(false);
+    pages.set_dialog("update".into());
+    shooter.wait(1.5);
+    shooter.save(folder, "73-go-back")?;
+    pages.set_dialog("".into());
+    pages.invoke_open("/".into());
+
     // The Replay story, a page at a time, silent: a shoot plays nothing aloud.
     let story = app.global::<crate::Story>();
     story.invoke_open("intro".into());

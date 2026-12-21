@@ -8,11 +8,18 @@ import { Scroller } from "pieces/scroller.slint";
 import { Deck } from "mix/tokens.slint";
 import { Page } from "pages/tokens.slint";
 
+export struct VersionRow {
+    version: string,
+    older: bool,
+}
+
 export global SoftwareUpdate {
     // Empty until a newer release is found.
     in property <string> version;
     in property <string> current;
-    in property <string> notes;
+    // The release notes, formatted (screens/updates).
+    in property <styled-text> notes;
+    in property <bool> has-notes;
     // Whether the release has an installer for this computer.
     in property <bool> has-installer;
     // "", "downloading", "ready" or "failed".
@@ -24,15 +31,23 @@ export global SoftwareUpdate {
     callback cancel();
     callback install();
     callback open-releases();
+    // Settings → Desktop's versions, to go back to one (screens/updates).
+    in property <[VersionRow]> versions;
+    in property <bool> listing;
+    // The one in the popup is older than this copy: installing it goes back.
+    in property <bool> older;
+    callback list-versions();
+    callback choose-version(string);
 }
 
 export component UpdateDialog inherits Dialog {
     property <string> name: "Ciel " + SoftwareUpdate.version;
 
-    title: "Software Update";
+    title: SoftwareUpdate.older ? "Go Back" : "Software Update";
     text: SoftwareUpdate.state == "downloading" ? "Downloading " + root.name + "…"
-        : SoftwareUpdate.state == "ready" ? root.name + " is ready to install. Ciel will close, update and open again."
+        : SoftwareUpdate.state == "ready" ? root.name + " is ready to install. Ciel will close, install it and open again."
         : SoftwareUpdate.state == "failed" ? "Couldn’t download " + root.name + "."
+        : SoftwareUpdate.older ? "Go back to " + root.name + "? You have " + SoftwareUpdate.current + ". Your library and settings stay."
         : root.name + (SoftwareUpdate.has-installer ? " is available to download." : " is available on GitHub.") + " You have " + SoftwareUpdate.current + ".";
     // Esc and a click outside say this too, so it only ever closes the popup.
     no: SoftwareUpdate.state == "downloading" ? "Hide" : SoftwareUpdate.state == "ready" ? "Later"
@@ -65,7 +80,7 @@ export component UpdateDialog inherits Dialog {
         }
     }
 
-    if SoftwareUpdate.notes != "": VerticalLayout {
+    if SoftwareUpdate.has-notes: VerticalLayout {
         spacing: Deck.gap;
         Rectangle { height: Sizes.hairline; background: Colors.card-edge; }
 
@@ -73,8 +88,12 @@ export component UpdateDialog inherits Dialog {
 
         Scroller {
             max-height: Page.update-notes;
-            // shortcut: the release notes show as plain text, Markdown marks and all, until a reader for it is wanted.
-            Paragraph { text: SoftwareUpdate.notes; style: Fonts.callout; }
+            StyledText {
+                text: SoftwareUpdate.notes;
+                default-font-size: Fonts.callout.size;
+                default-color: Colors.secondary;
+                link-color: Colors.key;
+            }
         }
     }
 }

@@ -316,6 +316,14 @@ export component Appearance inherits PageBody {
                 }
 
                 Line { }
+                SettingRow {
+                    icon: Icons.layers;
+                    title: "Liquid Glass";
+                    detail: "Clear glass on the player bar, the Audio Pipeline, Song Info, menus and popups. Off, they're frosted and tinted.";
+                    Switch { label: "Liquid Glass"; checked: Look.liquid-glass; clicked => { Look.liquid-glass = !Look.liquid-glass; Look.save(); } }
+                }
+
+                Line { }
 
                 SettingRow {
                     icon: Icons.layers;

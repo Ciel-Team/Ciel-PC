@@ -20,8 +20,20 @@ use super::{
 const WANTED: [u64; 2] = [251, 140];
 /// With YouTube Premium Audio: the ~256 kbps Opus a Premium account is given first.
 const PREMIUM: [u64; 3] = [774, 251, 140];
-/// The picture of a music video, H.264 so Windows decodes it itself: 720p, then 480p or 360p.
-const PICTURE: [u64; 3] = [136, 135, 134];
+/// The pictures of a music video in H.264, which Windows decodes itself, by height: 4K, 2K,
+/// FullHD (and at 60 fps), HD (and at 60 fps), 480p and 360p.
+const PICTURES: [(u32, u64); 8] = [
+    (2160, 266),
+    (1440, 264),
+    (1080, 137),
+    (1080, 299),
+    (720, 136),
+    (720, 298),
+    (480, 135),
+    (360, 134),
+];
+/// The height a video plays at until another is chosen, as before there was a choice.
+pub const VIDEO_HEIGHT: u32 = 720;
 /// YouTube slows down a single request much bigger than this.
 const PART: u64 = 4 << 20;
 /// A refusal that is about the song itself isn't asked about again for this long.
@@ -80,17 +92,33 @@ impl YouTube {
         })
     }
 
-    /// Where a video's picture is, without its sound.
-    pub fn video(&self, id: &str) -> Result<Stream, Refusal> {
-        self.find(id, &PICTURE).map_err(|_| Refusal {
+    /// Where a video's picture is, without its sound: the tallest up to `most`, or the
+    /// shortest above it when the video has none that small.
+    pub fn video(&self, id: &str, most: u32) -> Result<Stream, Refusal> {
+        let (under, over): (Vec<_>, Vec<_>) = PICTURES.iter().partition(|(h, _)| *h <= most);
+        let wanted: Vec<u64> = under
+            .iter()
+            .chain(over.iter().rev())
+            .map(|(_, itag)| *itag)
+            .collect();
+        self.find(id, &wanted).map_err(|_| Refusal {
             reason: "This song has no video.".into(),
             settled: true,
         })
     }
 
+    /// The heights a video's picture comes in, tallest first.
+    // shortcut: asks YouTube again rather than keep what `video` was told, one more request per video; share the answer if videos start slowly.
+    pub fn video_heights(&self, id: &str) -> Vec<u32> {
+        let Ok(answer) = self.ask_player(id) else {
+            return Vec::new();
+        };
+        heights(&answer["streamingData"]["adaptiveFormats"])
+    }
+
     /// Saves a video's picture to a file, part by part, as Ciel fetches sound.
-    pub fn save_video(&self, id: &str, file: &std::path::Path) -> anyhow::Result<()> {
-        let stream = self.video(id)?;
+    pub fn save_video(&self, id: &str, most: u32, file: &std::path::Path) -> anyhow::Result<()> {
+        let stream = self.video(id, most)?;
         Ok(std::fs::write(file, self.read_all(&stream, |_| true)?)?)
     }
 
@@ -233,6 +261,17 @@ impl Download {
     }
 }
 
+fn heights(formats: &Value) -> Vec<u32> {
+    let offered = |itag: u64| list(formats).iter().any(|format| format["itag"] == itag);
+    let mut heights: Vec<u32> = PICTURES
+        .iter()
+        .filter(|(_, itag)| offered(*itag))
+        .map(|(height, _)| *height)
+        .collect();
+    heights.dedup();
+    heights
+}
+
 fn read_stream(answer: &Value, wanted: &[u64]) -> Result<Stream, Refusal> {
     let verdict = &answer["playabilityStatus"];
     if verdict["status"] != "OK" {
@@ -332,47 +371,4 @@ fn about(format: &Value) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn refused(status: &str, reason: &str) -> Refusal {
-        let answer = json!({ "playabilityStatus": { "status": status, "reason": reason } });
-        read_stream(&answer, &WANTED).unwrap_err()
-    }
-
-    #[test]
-    fn says_plainly_why_a_song_wont_play() {
-        let age = refused("LOGIN_REQUIRED", "Sign in to confirm your age");
-        assert!(age.settled && age.reason.contains("age-restricted"));
-        let country = refused("UNPLAYABLE", "Not available in your country");
-        assert!(country.settled && country.reason.contains("country"));
-        // This is about the visitor, not the song, so it may be asked again.
-        assert!(!refused("LOGIN_REQUIRED", "Sign in to confirm you’re not a bot").settled);
-        assert!(!refused("UNPLAYABLE", "").settled);
-    }
-
-    #[test]
-    fn takes_opus_first_and_never_a_scrambled_link() {
-        let format = |itag: u64, url: &str| {
-            json!({ "itag": itag, url: "https://x", "contentLength": "9",
-                "approxDurationMs": "1500" })
-        };
-        let answer = |formats: Value| {
-            json!({ "playabilityStatus": { "status": "OK" },
-                "streamingData": { "adaptiveFormats": formats } })
-        };
-        let both = answer(json!([format(140, "url"), format(251, "url")]));
-        let found = read_stream(&both, &WANTED).unwrap();
-        assert_eq!((found.bytes, found.seconds), (9, 1.5));
-        let scrambled = answer(json!([format(251, "signatureCipher")]));
-        assert!(read_stream(&scrambled, &WANTED).is_err());
-    }
-
-    #[test]
-    fn remembers_a_settled_refusal() {
-        let refusals = Refusals::default();
-        assert_eq!(refusals.known("a"), None);
-        refusals.remember("a", &refusal("This video is private", true));
-        assert_eq!(refusals.known("a").unwrap().reason, "This song is private.");
-    }
-}
+mod tests;

@@ -19,7 +19,7 @@ use ciel_core::updates::{self, RELEASES_PAGE, Update};
 use slint::ComponentHandle;
 
 use super::Screen;
-use crate::{App, Pages, SoftwareUpdate};
+use crate::{App, Pages, SoftwareUpdate, VersionRow};
 
 const FIRST_CHECK: Duration = Duration::from_secs(10);
 const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
@@ -29,6 +29,8 @@ struct State {
     update: Option<Update>,
     cancel: Option<Arc<AtomicBool>>,
     ready: Option<PathBuf>,
+    /// Settings → Desktop's versions, once asked for.
+    versions: Vec<Update>,
 }
 
 pub fn join(app: &App, screen: &Screen) {
@@ -147,6 +149,60 @@ pub fn join(app: &App, screen: &Screen) {
         }
     });
 
+    let (window, kept) = (app.as_weak(), state.clone());
+    soft.on_list_versions(move || {
+        let app = window.unwrap();
+        let soft = app.global::<SoftwareUpdate>();
+        soft.set_listing(true);
+        soft.set_problem("".into());
+        let (window, kept) = (app.as_weak(), kept.clone());
+        thread::spawn(move || {
+            let found = updates::versions(env!("CARGO_PKG_VERSION"));
+            let _ = window.upgrade_in_event_loop(move |app| {
+                let soft = app.global::<SoftwareUpdate>();
+                soft.set_listing(false);
+                let found = match found {
+                    Ok(found) if found.is_empty() => {
+                        soft.set_problem(
+                            "No other versions have an installer for this computer.".into(),
+                        );
+                        return;
+                    }
+                    Ok(found) => found,
+                    Err(problem) => {
+                        soft.set_problem(format!("GitHub couldn’t be reached: {problem}").into());
+                        return;
+                    }
+                };
+                let current = env!("CARGO_PKG_VERSION");
+                let rows = found.iter().map(|update| VersionRow {
+                    version: update.version.as_str().into(),
+                    older: updates::is_newer(current, &update.version),
+                });
+                soft.set_versions(slint::ModelRc::new(slint::VecModel::from(
+                    rows.collect::<Vec<_>>(),
+                )));
+                lock(&kept).versions = found;
+            });
+        });
+    });
+
+    let (window, kept) = (app.as_weak(), state.clone());
+    soft.on_choose_version(move |version| {
+        let app = window.unwrap();
+        let chosen = lock(&kept)
+            .versions
+            .iter()
+            .find(|u| u.version == version.as_str())
+            .cloned();
+        if let Some(update) = chosen {
+            let older = updates::is_newer(env!("CARGO_PKG_VERSION"), &update.version);
+            offer(&app, &kept, update);
+            app.global::<SoftwareUpdate>().set_older(older);
+            app.global::<Pages>().set_dialog("update".into());
+        }
+    });
+
     soft.on_open_releases(|| {
         let _ = Command::new("explorer").arg(RELEASES_PAGE).spawn();
     });
@@ -163,7 +219,10 @@ fn offer(app: &App, state: &Mutex<State>, update: Update) {
         return;
     }
     soft.set_version(update.version.as_str().into());
-    soft.set_notes(update.notes.clone().unwrap_or_default().into());
+    soft.set_older(false);
+    let notes = update.notes.clone().unwrap_or_default();
+    soft.set_has_notes(!notes.trim().is_empty());
+    soft.set_notes(release_notes(&notes));
     soft.set_has_installer(update.asset.is_some());
     soft.set_state("".into());
     let mut state = lock(state);
@@ -172,10 +231,36 @@ fn offer(app: &App, state: &Mutex<State>, update: Update) {
     }
     *state = State {
         update: Some(update),
+        versions: std::mem::take(&mut state.versions),
         ..State::default()
     };
     let pages = app.global::<Pages>();
     if pages.get_dialog().is_empty() {
         pages.set_dialog("update".into());
+    }
+}
+
+/// GitHub's release notes as Slint draws Markdown: its headings, which Slint has none of, as
+/// bold lines, and pictures left out.
+pub(crate) fn release_notes(markdown: &str) -> slint::StyledText {
+    let lines = markdown
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("!["));
+    let lines = lines.map(|line| match line.trim_start().trim_start_matches('#') {
+        heading if heading.len() < line.trim_start().len() && !heading.trim().is_empty() => {
+            format!("**{}**", heading.trim())
+        }
+        _ => line.to_owned(),
+    });
+    let text = lines.collect::<Vec<_>>().join("\n");
+    slint::StyledText::from_markdown(&text).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod notes {
+    #[test]
+    fn headings_become_bold_and_pictures_go() {
+        let plain = |s: &str| super::release_notes(s) != slint::StyledText::default();
+        assert!(plain("## What’s new\n- Faster\n![shot](a.png)"));
     }
 }

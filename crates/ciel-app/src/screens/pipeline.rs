@@ -85,6 +85,32 @@ fn rate(khz: f64) -> String {
     format!("{khz:.1} kHz")
 }
 
+/// The badge beside the song, as 2.x's `qualityOf`: dolby, hi-res, lossless, high, or none
+/// while two songs are mixed.
+pub(super) fn quality(about: &str, mixing: bool) -> &'static str {
+    let Some(stream) = facts(about).filter(|_| !mixing) else {
+        return "";
+    };
+    let codec = stream.codec.to_lowercase();
+    if codec.contains("ac-4")
+        || codec.contains("ec-3")
+        || codec.contains("eac3")
+        || codec.contains("dolby")
+    {
+        "dolby"
+    } else if is_lossless(&stream) {
+        // Past CD quality, the line Tidal, Qobuz and Apple Music draw.
+        match stream.bits.unwrap_or(0) > 16 || stream.khz.unwrap_or(0.0) > 48.0 {
+            true => "hi-res",
+            false => "lossless",
+        }
+    } else if stream.kbps.unwrap_or(0) >= 256 {
+        "high"
+    } else {
+        ""
+    }
+}
+
 fn is_lossless(stream: &Stream) -> bool {
     let codec = stream.codec.to_uppercase();
     stream.bits.is_some()

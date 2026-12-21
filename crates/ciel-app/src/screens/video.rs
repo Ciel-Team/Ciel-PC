@@ -15,7 +15,7 @@ use std::{
 };
 
 use anyhow::Result;
-use ciel_core::youtube::Refusal;
+use ciel_core::youtube::{Refusal, VIDEO_HEIGHT};
 use ciel_platform::{
     remux,
     video::{Frame, Video},
@@ -33,6 +33,10 @@ const BEHIND: f64 = 10.0;
 /// How the files clips play from are named.
 const NAME: &str = "ciel-video-";
 const NAP: Duration = Duration::from_millis(10);
+/// The height chosen in the full player; a change loads the video again.
+static HEIGHT: AtomicU32 = AtomicU32::new(VIDEO_HEIGHT);
+/// Where the choice is kept.
+const KEPT: &str = "videoHeight";
 
 /// Clears away clips left behind when Ciel was closed or stopped while they played.
 fn tidy() -> Option<()> {
@@ -50,6 +54,23 @@ fn tidy() -> Option<()> {
 pub fn join(screen: &Screen) {
     thread::spawn(tidy);
     let app = screen.window.unwrap();
+    let kept = screen
+        .online
+        .store()
+        .settings
+        .get(KEPT)
+        .and_then(|v| v.as_u64());
+    HEIGHT.store(kept.map_or(VIDEO_HEIGHT, |h| h as u32), Relaxed);
+    let music = app.global::<Music>();
+    music.set_video_height(HEIGHT.load(Relaxed) as i32);
+    let (online, window) = (screen.online.clone(), screen.window.clone());
+    music.on_set_video_height(move |height| {
+        HEIGHT.store(height.max(0) as u32, Relaxed);
+        online.keep(KEPT, height.into());
+        if let Some(app) = window.upgrade() {
+            app.global::<Music>().set_video_height(height);
+        }
+    });
     // The watcher running now; turning the video off or on again stops it.
     let running: RefCell<Arc<AtomicBool>> = RefCell::default();
     let screen = screen.clone();
@@ -125,9 +146,19 @@ impl Clip {
     }
 }
 
-fn load(screen: &Screen, id: &str) -> Result<Clip> {
+fn load(screen: &Screen, id: &str, height: u32) -> Result<Clip> {
     let file = Scrap::new();
-    screen.online.youtube()?.save_video(id, &file.0)?;
+    let youtube = screen.online.youtube()?;
+    let heights: Vec<i32> = youtube
+        .video_heights(id)
+        .into_iter()
+        .map(|h| h as i32)
+        .collect();
+    let _ = screen.window.upgrade_in_event_loop(move |app| {
+        let heights = slint::ModelRc::new(slint::VecModel::from(heights));
+        app.global::<Music>().set_video_heights(heights);
+    });
+    youtube.save_video(id, height, &file.0)?;
     Clip::of(&std::fs::read(&file.0)?)
 }
 
@@ -135,17 +166,20 @@ fn load(screen: &Screen, id: &str) -> Result<Clip> {
 fn watch(screen: &Screen, running: &AtomicBool) {
     let clock = screen.player.clock.clone();
     let mut playing: Option<(String, Option<Clip>)> = None;
+    let mut loaded = HEIGHT.load(Relaxed);
     let mut next: Option<Frame> = None;
     while running.load(Relaxed) {
         thread::sleep(NAP);
         let Some((id, seconds, _)) = clock.now() else {
             continue;
         };
-        if playing.as_ref().is_none_or(|(shown, _)| *shown != id) {
+        let height = HEIGHT.load(Relaxed);
+        if playing.as_ref().is_none_or(|(shown, _)| *shown != id) || height != loaded {
             tell(screen, "loading");
             next = None;
             drop(playing.take());
-            let clip = load(screen, &id);
+            loaded = height;
+            let clip = load(screen, &id, height);
             // Turned off, or off and on again, while it loaded: no longer this one's to tell.
             if !running.load(Relaxed) {
                 return;

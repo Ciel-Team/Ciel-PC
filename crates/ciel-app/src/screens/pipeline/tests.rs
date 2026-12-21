@@ -68,3 +68,33 @@ fn nothing_playing_is_dashes() {
     assert_eq!(value(&stages, "Track Info", "Source"), "—");
     assert_eq!(stages.len(), 5);
 }
+
+#[test]
+fn the_badge_follows_what_is_decoded() {
+    use super::quality;
+    assert_eq!(
+        quality("FLAC · 44.1 kHz · 16-bit · Stereo · Local Storage", false),
+        "lossless"
+    );
+    assert_eq!(
+        quality("FLAC · 96 kHz · 24-bit · Stereo · Qobuz", false),
+        "hi-res"
+    );
+    assert_eq!(quality("FLAC · 96 kHz · 24-bit · Stereo · Qobuz", true), "");
+    assert_eq!(
+        quality(
+            "opus · 48 kHz · 160 kbps · Stereo · itag 251 · YouTube",
+            false
+        ),
+        ""
+    );
+    assert_eq!(
+        quality("mp3 · 44.1 kHz · 320 kbps · Stereo · Addon", false),
+        "high"
+    );
+    assert_eq!(
+        quality("eac3 · 48 kHz · 768 kbps · 6 channels · Addon", false),
+        "dolby"
+    );
+    assert_eq!(quality("Measuring the stream…", false), "");
+}

@@ -26,7 +26,7 @@ pub(crate) use details::plain;
 pub use history::{History, Play, Report, State};
 pub use regions::Feed;
 pub use session::{Account, Accounts, Channel, Cookies, Login};
-pub use streams::{Download, Refusal, Stream};
+pub use streams::{Download, Refusal, Stream, VIDEO_HEIGHT};
 pub use versions::Version;
 
 pub(crate) fn now() -> u64 {

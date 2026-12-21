@@ -80,10 +80,17 @@ impl Picks {
                     Vec::new()
                 });
                 let ids = picks::artists(&history, &chosen, &shelves);
-                let artists: Vec<_> = ids
-                    .iter()
-                    .filter_map(|id| youtube.artist(id).ok())
-                    .collect();
+                // All at once: six pages one after another hold Home up.
+                let artists: Vec<_> = std::thread::scope(|scope| {
+                    let asked: Vec<_> = ids
+                        .iter()
+                        .map(|id| scope.spawn(|| youtube.artist(id).ok()))
+                        .collect();
+                    asked
+                        .into_iter()
+                        .filter_map(|a| a.join().ok().flatten())
+                        .collect()
+                });
                 let mood =
                     moods::suggested(super::moods::now(), &activity, &super::moods::countries())[0];
                 anyhow::Ok((picks::build(&shelves, &history, &artists, mood), history))

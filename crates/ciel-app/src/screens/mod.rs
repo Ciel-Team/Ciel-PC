@@ -41,6 +41,7 @@ mod stations;
 mod studio;
 mod tint;
 mod updates;
+pub(crate) use updates::release_notes;
 mod version;
 #[cfg(windows)]
 mod video;

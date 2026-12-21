@@ -99,6 +99,7 @@ fn show_now(app: &App, online: &Online, before: &Now, now: &Now) {
         mix_from: now.mix_window.map_or(0.0, |w| w.0 as f32),
         mix_to: now.mix_window.map_or(0.0, |w| w.1 as f32),
         problem: now.problem.clone().unwrap_or_default().into(),
+        quality: super::pipeline::quality(&now.stream, now.mixing).into(),
         stream: match (now.stream.as_str(), &now.mix_style) {
             ("", _) => "Measuring the stream…".into(),
             (stream, Some(style)) if now.automix => format!("{stream} · Automix: {style}").into(),

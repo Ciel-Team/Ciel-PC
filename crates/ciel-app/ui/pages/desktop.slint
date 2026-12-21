@@ -1,0 +1,95 @@
+// Settings → Desktop: the taskbar, the tray, Ciel's icon, and the versions to go back to.
+
+import { Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Paragraph } from "../pieces/basics.slint";
+import { Button } from "../pieces/buttons.slint";
+import { Segments, Switch } from "../pieces/controls.slint";
+import { Outside } from "../outside/state.slint";
+import { SoftwareUpdate } from "../update.slint";
+import { Group, Line, SettingRow } from "appearance.slint";
+import { Heading, SettingsBody } from "settings.slint";
+export component DesktopSettings inherits SettingsBody {
+    title: "Desktop";
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            SettingRow {
+                icon: Icons.mini;
+                title: "Taskbar Player";
+                detail: "Show playback controls directly on the Windows taskbar.";
+                Switch {
+                    label: "Taskbar Player";
+                    checked: Outside.taskbar;
+                    clicked => { Outside.set-taskbar(!Outside.taskbar); }
+                }
+            }
+
+            Line { }
+
+            SettingRow {
+                icon: Icons.ciel;
+                title: "Keep in System Tray When Closed";
+                detail: "Closing the window keeps the music playing.";
+                Switch {
+                    label: "Keep in System Tray When Closed";
+                    checked: Outside.keeps;
+                    clicked => { Outside.set-keeps(!Outside.keeps); }
+                }
+            }
+
+            Line { }
+
+            SettingRow {
+                icon: Icons.image;
+                title: "Ciel Icon";
+                Segments {
+                    label: "Ciel Icon";
+                    value: Outside.brand;
+                    choices: [
+                        { value: "black-on-white-rounded", label: "Light" },
+                        { value: "white-on-black-rounded", label: "Dark" },
+                        { value: "black-transparent", label: "Black" },
+                        { value: "white-transparent", label: "White" },
+                    ];
+                    chosen(brand) => { Outside.set-brand(brand); }
+                }
+            }
+        }
+    }
+
+    Heading { text: "Versions"; }
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            if SoftwareUpdate.versions.length == 0: SettingRow {
+                icon: Icons.history;
+                title: SoftwareUpdate.listing ? "Looking for versions…" : "Go Back to an Earlier Ciel";
+                detail: "Install any version over this one, Ciel Desktop 2.x included, without uninstalling. Your library and settings stay.";
+                if !SoftwareUpdate.listing: Button {
+                    label: "Show Versions";
+                    clicked => { SoftwareUpdate.list-versions(); }
+                }
+            }
+            for version[i] in SoftwareUpdate.versions: VerticalLayout {
+                if i > 0: Line { }
+                SettingRow {
+                    icon: Icons.history;
+                    title: "Ciel " + version.version;
+                    detail: version.older ? "Older than this one" : "Newer than this one";
+                    Button {
+                        label: version.older ? "Go Back" : "Install";
+                        clicked => { SoftwareUpdate.choose-version(version.version); }
+                    }
+                }
+            }
+        }
+    }
+
+    if SoftwareUpdate.problem != "" && SoftwareUpdate.versions.length == 0 && !SoftwareUpdate.listing: Paragraph {
+        text: SoftwareUpdate.problem;
+        wrap: word-wrap;
+    }
+}

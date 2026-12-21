@@ -39,9 +39,12 @@ export component Dialog inherits Rectangle {
             width: min(root.wide, root.width - Piece.dialog-margin);
             height: layout.preferred-height;
             border-radius: Piece.dialog-radius;
-            background: Colors.page;
+            background: Colors.popup;
+            backdrop-blur: Colors.liquid ? Piece.menu-blur : 0px;
             border-width: Sizes.hairline;
-            border-color: Colors.card-edge;
+            border-color: Colors.liquid ? Colors.glass-rim : Colors.card-edge;
+            drop-shadow-blur: Colors.liquid ? Piece.menu-blur : 0px;
+            drop-shadow-color: Colors.glass-shadow;
 
             TouchArea { }
 
