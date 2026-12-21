@@ -76,6 +76,19 @@ impl Replay {
         }
     }
 
+    /// This month's songs heard, newest first, as 2.x's Radio takes its seeds.
+    pub(super) fn this_month(&self) -> Vec<Track> {
+        let start = Period::Month.start(Local::now());
+        let kept = self.kept();
+        let mut heard: Vec<&Session> = kept
+            .sessions
+            .iter()
+            .filter(|s| s.started_at >= start && s.listened_ms > 0)
+            .collect();
+        heard.sort_by_key(|s| std::cmp::Reverse(s.started_at));
+        heard.into_iter().map(track).collect()
+    }
+
     /// Keeps what was heard of the song playing when Ciel closes.
     pub fn finish(&self) {
         let mut kept = self.kept();

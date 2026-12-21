@@ -166,7 +166,8 @@ impl Period {
         }
     }
 
-    fn start(self, now: DateTime<Local>) -> i64 {
+    /// When the period began, in milliseconds since 1970.
+    pub fn start(self, now: DateTime<Local>) -> i64 {
         let day = now.date_naive();
         let first = match self {
             Period::All => return 0,

@@ -8,6 +8,7 @@ mod pictures;
 mod player;
 mod screens;
 mod sharpen;
+mod shoot;
 #[cfg(windows)]
 mod sign_in;
 #[cfg(windows)]
@@ -64,9 +65,16 @@ fn run() -> Result<()> {
     let online = Online::new(&profile, store);
     models::find_in(&profile);
 
-    slint::BackendSelector::new()
-        .renderer_name("skia".into())
-        .select()?;
+    // `--shoot <folder>`: the pages drawn off screen, for looking at the UI without its window.
+    let shooter = match args.first().is_some_and(|arg| arg == "--shoot") {
+        true => Some(shoot::install()?),
+        false => {
+            slint::BackendSelector::new()
+                .renderer_name("skia".into())
+                .select()?;
+            None
+        }
+    };
     let app = App::new()?;
     look::join(&app, &online);
     pictures::join(&app);
@@ -81,6 +89,15 @@ fn run() -> Result<()> {
     let free = app.global::<Pages>().get_dialog().is_empty();
     if free && RandomState::new().hash_one(0).is_multiple_of(20) {
         app.global::<Pages>().set_dialog("support".into());
+    }
+
+    if let Some(shooter) = &shooter {
+        let folder = args
+            .get(1)
+            .map_or_else(|| profile.join("shots"), Into::into);
+        shoot::run(shooter, &app, &folder)?;
+        player.close();
+        return Ok(());
     }
 
     let window = app.as_weak();

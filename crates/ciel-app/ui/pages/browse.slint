@@ -125,6 +125,8 @@ export component BrowsePage inherits PageBody {
     property <string> page: Pages.page;
     changed page => { self.jump(0px); }
     property <bool> library: Pages.page.starts-with("/library/");
+    // Signed out, a library page shows only the way in, never what the last page left.
+    property <bool> locked: root.library && !Account.signed-in;
     property <bool> near-end: Browse.has-more && !Browse.loading && root.scrolled + 2 * root.height + Page.ahead > root.whole;
 
     changed near-end => {
@@ -136,7 +138,7 @@ export component BrowsePage inherits PageBody {
         back: Pages.page != "/explore";
     }
 
-    if root.library && !Account.signed-in: PageMessage {
+    if root.locked: PageMessage {
         title: "Sign in to see your library";
         text: "Ciel shows the library of the YouTube Music account you sign in with.";
         button: "Sign In";
@@ -154,16 +156,16 @@ export component BrowsePage inherits PageBody {
         pressed => { Browse.retry(); }
     }
 
-    if !(root.library && !Account.signed-in) && !Browse.loading && Browse.problem == "" && Browse.shelves.length + Browse.grid.length + Browse.tracks.length + Browse.categories.length == 0: PageMessage {
+    if !root.locked && !Browse.loading && Browse.problem == "" && Browse.shelves.length + Browse.grid.length + Browse.tracks.length + Browse.categories.length == 0: PageMessage {
         title: "Nothing here yet";
     }
 
-    if Browse.grid.length > 0: grid := CardGrid {
+    if !root.locked && Browse.grid.length > 0: grid := CardGrid {
         scrolled: root.scrolled - self.y;
         room: root.height;
     }
 
-    if Browse.tracks.length > 0: VerticalLayout {
+    if !root.locked && Browse.tracks.length > 0: VerticalLayout {
         padding-top: Page.tracks-top;
 
         songs := SongList {
@@ -177,7 +179,8 @@ export component BrowsePage inherits PageBody {
     }
 
     for shelf in Browse.shelves: holder := Rectangle {
-        height: view.height;
+        visible: !root.locked;
+        height: root.locked ? 0px : view.height;
 
         view := ShelfView {
             y: 0px;
@@ -186,7 +189,7 @@ export component BrowsePage inherits PageBody {
         }
     }
 
-    if Browse.categories.length > 0: Categories { }
+    if !root.locked && Browse.categories.length > 0: Categories { }
 }
 
 // Seven moods for now, each a mix of the playlists that suit it.

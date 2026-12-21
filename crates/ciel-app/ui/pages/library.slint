@@ -89,6 +89,38 @@ export component LibraryPage inherits PageBody {
         ReplayCardRow { }
     }
 
+    // Studio lives here rather than in the sidebar, under what Replay knows of you.
+    VerticalLayout {
+        padding-left: Sizes.margin;
+        padding-right: Sizes.margin;
+        padding-top: Page.library-top;
+        spacing: Page.library-gap;
+
+        Label {
+            text: "Playlist Studio";
+            style: Fonts.header;
+        }
+
+        HorizontalLayout {
+            alignment: start;
+
+            Rectangle {
+                width: min(Page.library-width, root.width - 2 * Sizes.margin);
+                height: Page.library-row;
+                border-radius: Page.library-radius;
+                border-width: Sizes.hairline;
+                border-color: Colors.divider;
+                background: Colors.quinary;
+                clip: true;
+
+                SectionRow {
+                    section: { title: "Make a playlist from a few words", icon: Icons.sparkles, page: "/studio" };
+                    first: true;
+                }
+            }
+        }
+    }
+
     HorizontalLayout {
         padding-left: Sizes.margin;
         padding-right: Sizes.margin;

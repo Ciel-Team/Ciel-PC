@@ -21,7 +21,7 @@ ciel-platform = { path = "../ciel-platform" }
 base64 = "0.23.1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 dirs = "7"
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 fastrand = "2"
 serde.workspace = true
 serde_json.workspace = true
@@ -30,6 +30,7 @@ slint = { version = "1.19.1", default-features = false, features = [
     "compat-1-2",
     "backend-winit",
     "renderer-skia",
+    "renderer-software",
     "accessibility",
     "image-default-formats",
     "unstable-winit-030",

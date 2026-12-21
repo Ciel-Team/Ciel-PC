@@ -1,8 +1,5 @@
 //! The Radio page: find a song to start a station, or pick one started before, one of
 //! your mixes, or a song from your country's chart.
-//!
-//! shortcut: the history's songs come from YouTube alone, where 2.x adds Replay's own;
-//! join them if people who aren't signed in miss songs to start from.
 
 use std::{
     collections::HashSet,
@@ -87,14 +84,27 @@ impl Radio {
         let recent = stations::recent(&self.screen.online);
         view.set_recent(list(recent.iter().map(Station::tile)));
         self.show_charts();
+        // Replay's songs come first, so there are seeds without signing in too.
+        let heard = self.screen.replay.this_month();
+        let shown = recent.clone();
+        let show_seeds = move |view: &View, seeds: &[Track]| {
+            let fresh = |seed: &&Track| {
+                let id = format!("song:{}", seed.video_id);
+                !shown.iter().any(|station| station.id == id)
+            };
+            view.set_seeds(list(seeds.iter().filter(fresh).map(song)));
+        };
         if !app.global::<Account>().get_signed_in() {
-            return;
+            let seeds = seeds(heard);
+            self.screen.songs.know(seeds.clone());
+            return show_seeds(&view, &seeds);
         }
         view.set_loading(true);
         let songs = self.screen.songs.clone();
         self.screen.ask(
             move |youtube| {
-                let seeds = seeds(youtube.library(Library::Recent)?.data.tracks);
+                let history = youtube.library(Library::Recent)?.data.tracks;
+                let seeds = seeds(heard.into_iter().chain(history).collect());
                 songs.know(seeds.clone());
                 Ok((seeds, mixes(youtube)?))
             },
@@ -105,11 +115,7 @@ impl Radio {
                     Ok(answer) => answer,
                     Err(problem) => return tell(app, Err(problem)),
                 };
-                let fresh = |seed: &&Track| {
-                    let id = format!("song:{}", seed.video_id);
-                    !recent.iter().any(|station| station.id == id)
-                };
-                view.set_seeds(list(seeds.iter().filter(fresh).map(song)));
+                show_seeds(&view, &seeds);
                 view.set_stations(list(mixes.stations.iter().map(card)));
                 let shelf = |title: &str, items: Vec<Item>, layout| {
                     let shelf = Shelf {
@@ -239,7 +245,7 @@ fn country() -> (String, String) {
     ("US".into(), "United States".into())
 }
 
-/// One song from each of the last six artists listened to, as today.
+/// One song from each of the last six artists listened to, Replay's then YouTube's, as today.
 fn seeds(recent: Vec<Track>) -> Vec<Track> {
     let mut artists = HashSet::new();
     let fits = |track: &Track| track.video_id.len() == 11;
@@ -343,6 +349,30 @@ mod tests {
             duration_sec: None,
             explicit: false,
         }
+    }
+
+    #[test]
+    fn seeds_take_one_song_an_artist_in_order() {
+        let song = |id: &str, artist: &str| ciel_core::model::Track {
+            video_id: id.into(),
+            artists: vec![ciel_core::model::Named {
+                name: artist.into(),
+                id: None,
+            }],
+            ..ciel_core::model::Track::default()
+        };
+        // Replay's first, then YouTube's; a repeated artist or a file is passed over.
+        let heard = vec![
+            song("aaaaaaaaaaa", "Ari"),
+            song("bbbbbbbbbbb", "ari"),
+            song("C:/x.flac", "Bo"),
+        ];
+        let history = vec![song("ccccccccccc", "Ari"), song("ddddddddddd", "Cy")];
+        let ids: Vec<_> = super::seeds(heard.into_iter().chain(history).collect())
+            .into_iter()
+            .map(|t| t.video_id)
+            .collect();
+        assert_eq!(ids, ["aaaaaaaaaaa", "ddddddddddd"]);
     }
 
     #[test]
