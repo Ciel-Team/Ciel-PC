@@ -16,9 +16,9 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use ureq::Agent;
 
-/// Where 2.x looks too: the Rust app's installers are published beside its own.
-pub const REPOSITORY: &str = "diimhaze/Ciel-Desktop";
-pub const RELEASES_PAGE: &str = "https://github.com/diimhaze/Ciel-Desktop/releases/latest";
+/// The Rust app's own repository: its installers and AI models are published here.
+pub const REPOSITORY: &str = "diimhaze/Ciel-PC";
+pub const RELEASES_PAGE: &str = "https://github.com/diimhaze/Ciel-PC/releases/latest";
 const PATIENCE: Duration = Duration::from_secs(15);
 
 /// The installer this computer takes from a release.
@@ -128,15 +128,18 @@ pub fn check(current: &str) -> Result<Option<Update>> {
         .timeout_global(Some(PATIENCE))
         .build()
         .into();
-    let release: Value = agent
+    let answer = agent
         .get(format!(
             "https://api.github.com/repos/{REPOSITORY}/releases/latest"
         ))
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
-        .call()?
-        .body_mut()
-        .read_json()?;
+        .call();
+    // No release published yet is nothing to update to, not a failure.
+    let release: Value = match answer {
+        Err(ureq::Error::StatusCode(404)) => return Ok(None),
+        answer => answer?.body_mut().read_json()?,
+    };
     Ok(read_release(
         &release,
         current,
@@ -253,7 +256,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "asks GitHub"]
+    #[ignore = "asks GitHub; needs a public release on Ciel-PC"]
     fn the_latest_release_is_offered_to_an_older_copy() {
         let update = check("2.0.0").unwrap().expect("a release newer than 2.0.0");
         let asset = update.asset.expect("a checked Windows installer");

@@ -128,18 +128,26 @@ pub fn fetch(
     progress: impl FnMut(f64),
 ) -> Result<PathBuf> {
     let version = env!("CARGO_PKG_VERSION");
-    let asset = Asset {
+    let from = |release: String| Asset {
         name: file.name.into(),
-        url: format!(
-            "https://github.com/{REPOSITORY}/releases/download/v{version}/{}",
-            file.name
-        ),
+        url: format!("https://github.com/{release}/{}", file.name),
         size: Some(file.size),
         sha256: file.sha256.into(),
     };
     eprintln!("models: fetching {} from v{version}", file.name);
-    updates::download(&asset, folder, cancel, progress)
+    let mut progress = progress;
+    let own = from(format!("{REPOSITORY}/releases/download/v{version}"));
+    updates::download(&own, folder, cancel, &mut progress).or_else(|first| {
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(first);
+        }
+        // The phone's public release holds the same files, for when this app's release can't be read (a private repository).
+        updates::download(&from(AIMODELS.into()), folder, cancel, &mut progress).map_err(|_| first)
+    })
 }
+
+/// The phone's public release of the AI models, the same files as each Ciel release carries.
+const AIMODELS: &str = "diimhaze/Ciel/releases/download/aimodels";
 
 fn find(folder: &Path, file: &ModelFile) -> Result<PathBuf> {
     if is_kept(folder, file) {
@@ -167,6 +175,16 @@ mod tests {
     use std::f32::consts::TAU;
 
     use super::*;
+
+    #[test]
+    #[ignore = "downloads from GitHub"]
+    fn a_model_comes_from_the_public_release_when_ours_cannot_be_read() {
+        let folder = std::env::temp_dir().join("ciel-model-test");
+        let _ = std::fs::remove_dir_all(&folder);
+        let got = fetch(&folder, &SHARPEN.file, &AtomicBool::new(false), |_| {}).unwrap();
+        assert!(is_kept(&folder, &SHARPEN.file), "{}", got.display());
+        let _ = std::fs::remove_dir_all(folder);
+    }
 
     /// A sung-like tone: harmonics on a wavering pitch, in syllables.
     fn singing(seconds: f32) -> Vec<f32> {
