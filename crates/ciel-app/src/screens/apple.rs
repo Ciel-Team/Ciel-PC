@@ -47,6 +47,9 @@ pub(super) enum Spot {
     /// Behind Library's Replay cards, where moving pictures play.
     #[cfg(any(windows, target_os = "macos"))]
     Cards,
+    /// Behind the welcome, the first time Ciel opens.
+    #[cfg(any(windows, target_os = "macos"))]
+    Welcome,
 }
 
 /// Turning one of these off ends the clip it belongs to.
@@ -94,7 +97,7 @@ impl Extras {
             Spot::Song => &self.0.song,
             Spot::Album | Spot::Artist => &self.0.page,
             #[cfg(any(windows, target_os = "macos"))]
-            Spot::Cards => &self.0.page,
+            Spot::Cards | Spot::Welcome => &self.0.page,
         };
         let new = Switch::new(AtomicBool::new(true));
         std::mem::replace(&mut *lock(switch), new.clone()).store(false, Relaxed);

@@ -121,6 +121,9 @@ pub fn join(
     lyrics::join(app, &screen);
     mix::join(app, &screen);
     apple::join(app, &screen);
+    // It rests once the welcome is done, so starting it every time costs nothing.
+    #[cfg(any(windows, target_os = "macos"))]
+    motion::play_once(&screen, apple::Spot::Welcome);
     discord::join(app, &screen);
     saved::join(app, &screen, downloads);
     sound::join(app, &screen);

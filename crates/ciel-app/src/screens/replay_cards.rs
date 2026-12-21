@@ -24,28 +24,7 @@ pub(super) fn cards(screen: &Screen, app: &App) {
     view.set_since(since.unwrap_or_default().into());
     view.set_cards(ModelRc::new(VecModel::from(made_cards(&summary))));
     #[cfg(any(windows, target_os = "macos"))]
-    play_behind(screen);
-}
-
-/// The cards' moving background, started the first time Library opens; it rests while
-/// Library is out of sight.
-#[cfg(any(windows, target_os = "macos"))]
-fn play_behind(screen: &Screen) {
-    use std::sync::{Arc, OnceLock, atomic::AtomicBool};
-
-    static STARTED: OnceLock<()> = OnceLock::new();
-    if STARTED.set(()).is_err() {
-        return;
-    }
-    let window = screen.window.clone();
-    std::thread::spawn(move || {
-        let clip = include_bytes!("../../assets/replay/cards.mp4");
-        let on = Arc::new(AtomicBool::new(true));
-        let played = super::motion::play(&window, super::apple::Spot::Cards, clip, &on);
-        if let Err(problem) = played {
-            eprintln!("replay cards: {problem:#}");
-        }
-    });
+    super::motion::play_once(screen, super::apple::Spot::Cards);
 }
 
 fn made_cards(summary: &Summary) -> Vec<ReplayCard> {

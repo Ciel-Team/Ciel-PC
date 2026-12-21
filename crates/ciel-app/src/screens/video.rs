@@ -40,10 +40,12 @@ const KEPT: &str = "videoHeight";
 
 /// Clears away clips left behind when Ciel was closed or stopped while they played.
 fn tidy() -> Option<()> {
+    // Not this run's own: the welcome's clip may already be open.
+    let own = format!("{NAME}{}-", std::process::id());
     for file in std::fs::read_dir(std::env::temp_dir()).ok()?.flatten() {
         let name = file.file_name();
         let name = name.to_string_lossy();
-        if name.starts_with(NAME) && name.ends_with(".mp4") {
+        if name.starts_with(NAME) && name.ends_with(".mp4") && !name.starts_with(&own) {
             // Windows keeps the ones another copy of Ciel still plays.
             let _ = std::fs::remove_file(file.path());
         }

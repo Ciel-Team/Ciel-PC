@@ -173,8 +173,9 @@ export global Colors {
     out property <color> shimmer: root.pick(#ffffff99, #ffffff14);
 
     // The moving background, and what dims it behind each look.
-    out property <color> sky: #02040a;
     out property <brush> shade: !Look.dark ? #ffffffc2 : Look.palette == "black" ? #000000d9 : @linear-gradient(155deg, #18213a99, #050810bd);
+    // The ink clip's own darkest blue, shown before it starts and when motion is reduced.
+    out property <color> ink: #050a24;
     out property <brush> welcome-shade: #ffffffd1;
 
     // The colours to choose from under Appearance.
@@ -298,7 +299,6 @@ export global Motion {
     out property <easing> settle: cubic-bezier(0.22, 1, 0.36, 1);
 
     // How long things stay or take. These don't change with reduced motion.
-    out property <duration> sky: 10042ms;
     out property <duration> station: 9000ms;
     // How long the pointer rests before a video hides the controls.
     out property <duration> idle: 3000ms;

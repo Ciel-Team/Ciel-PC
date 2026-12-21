@@ -75,9 +75,12 @@ mod tests {
         let profile = std::path::PathBuf::from(std::env::var("APPDATA").unwrap())
             .join("app.ciel.haze.preview.project");
         models::find_in(&profile);
-        let sky = image::open(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/sky.jpg"))
-            .unwrap()
-            .into_rgb8();
+        let sky = image::open(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/assets/brand/ciel-original.png"
+        ))
+        .unwrap()
+        .into_rgb8();
         let small = image::imageops::crop_imm(&sky, 0, 0, 100, 100).to_image();
         let started = std::time::Instant::now();
         let sharp = sharpen(&small).unwrap();

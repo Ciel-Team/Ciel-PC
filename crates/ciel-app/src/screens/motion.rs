@@ -42,6 +42,7 @@ impl Spot {
             Self::Song => full && music.get_now().playing,
             Self::Album | Self::Artist => !full,
             Self::Cards => !full && app.global::<Pages>().get_page() == "/library",
+            Self::Welcome => !app.global::<Look>().get_welcomed(),
         };
         shown && !app.window().is_minimized() && !app.global::<Look>().get_still()
     }
@@ -52,6 +53,7 @@ impl Spot {
             Self::Song => view.set_song(picture),
             Self::Album | Self::Artist => view.set_page(picture),
             Self::Cards => app.global::<ReplayCards>().set_motion(picture),
+            Self::Welcome => view.set_welcome(picture),
         }
     }
 }
@@ -127,6 +129,31 @@ fn soften(pixels: &mut [u8], width: u32, height: u32) {
             row[(wide - 1 - at) * 4 + 3] = alpha;
         }
     }
+}
+
+/// Starts the ink clip at `spot` the first time it is asked for; it rests while out of
+/// sight. The welcome and the Replay cards share it.
+#[cfg(any(windows, target_os = "macos"))]
+pub(super) fn play_once(screen: &super::Screen, spot: Spot) {
+    use std::sync::Mutex;
+
+    static STARTED: Mutex<Vec<Spot>> = Mutex::new(Vec::new());
+    let mut started = STARTED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if started.contains(&spot) {
+        return;
+    }
+    started.push(spot);
+    let window = screen.window.clone();
+    thread::spawn(move || {
+        // shortcut: 7.5 MB inside the program; fetch it with the AI models if size matters.
+        let clip = include_bytes!("../../assets/motion/ink.mp4");
+        let on = Arc::new(AtomicBool::new(true));
+        if let Err(problem) = play(&window, spot, clip, &on) {
+            eprintln!("{spot:?} clip: {problem:#}");
+        }
+    });
 }
 
 #[cfg(test)]

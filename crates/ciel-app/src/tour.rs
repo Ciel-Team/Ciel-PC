@@ -10,7 +10,12 @@ use crate::{App, Discord, Look, Music, Pages, SoftwareUpdate};
 /// Each step: the page, the popup over it, and how far the glass blurs, in dp.
 type Step = (&'static str, &'static str, f32);
 const CIEL: f32 = 5.0;
-const STEPS: [Step; 10] = [
+const STEPS: [Step; 14] = [
+    // The welcome, shown again without being saved.
+    ("welcome", "", CIEL),
+    ("welcome", "", CIEL),
+    ("welcome", "", CIEL),
+    ("welcome", "", CIEL),
     ("/library", "", CIEL),
     ("/library", "", CIEL),
     ("/settings/account", "", CIEL),
@@ -50,7 +55,8 @@ pub fn start(app: &App) {
             app.global::<crate::Pipeline>().invoke_open();
         }
         app.global::<Look>().set_glass_blur_dp(*blur);
-        if app.global::<Pages>().get_page() != *page {
+        app.global::<Look>().set_welcomed(*page != "welcome");
+        if *page != "welcome" && app.global::<Pages>().get_page() != *page {
             app.global::<Pages>().invoke_open((*page).into());
         }
         app.global::<Pages>().set_dialog((*dialog).into());
