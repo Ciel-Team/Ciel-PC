@@ -267,6 +267,24 @@ pub fn run(shooter: &Shooter, app: &App, folder: &Path) -> Result<()> {
     music.set_full_panel("".into());
     music.set_full(false);
     shooter.film(&mut frames, 1.5);
+    // The pipeline's pulse runs only while playing: shown as playing, though nothing sounds.
+    let mut now = music.get_now();
+    let was = now.playing;
+    now.playing = true;
+    music.set_now(now.clone());
+    app.global::<crate::Pipeline>().invoke_open();
+    pages.set_dialog("pipeline".into());
+    shooter.film(&mut frames, 5.0);
+    shooter.save(folder, "50-pipeline-pulse")?;
+    pages.set_dialog("".into());
+    now.playing = was;
+    music.set_now(now.clone());
+    // The player bar's artist, as if clicked.
+    music.invoke_open_song_page(now.item.id.clone(), "artist".into());
+    shooter.film(&mut frames, 1.0);
+    shooter.wait(4.0);
+    shooter.film(&mut frames, 1.5);
+    shooter.save(folder, "51-artist-from-player-bar")?;
     let mut gif = GifEncoder::new_with_speed(File::create(folder.join("ux.gif"))?, 10);
     gif.set_repeat(Repeat::Infinite)?;
     gif.encode_frames(frames)?;
