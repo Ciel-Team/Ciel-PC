@@ -36,7 +36,7 @@ export global Outside {
     in property <string> brand;
     callback set-brand(string);
     // The chosen icon, for the windows' own icons and so the taskbar's; Snow is the usual one.
-    out property <image> picture: root.brand == "sky" ? @image-url("../../assets/brand/sky.png")
+    out property <image> picture: root.brand == "ciel" ? @image-url("../../assets/brand/ciel.png")
         : root.brand == "festive" ? @image-url("../../assets/brand/festive.png")
         : root.brand == "black-on-white-rounded" ? @image-url("../../assets/brand/black-on-white-rounded.png")
         : root.brand == "white-on-black-rounded" ? @image-url("../../assets/brand/white-on-black-rounded.png")

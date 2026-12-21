@@ -23,7 +23,7 @@ macro_rules! brands {
 
 const BRANDS: [(&str, [&[u8]; 4]); 7] = brands!(
     "snow",
-    "sky",
+    "ciel",
     "festive",
     "black-on-white-rounded",
     "white-on-black-rounded",
@@ -33,6 +33,8 @@ const BRANDS: [(&str, [&[u8]; 4]); 7] = brands!(
 
 /// The saved choice, or the usual one if it isn't a choice any more.
 pub fn brand(saved: &str) -> &'static str {
+    // Sky was Ciel's name before.
+    let saved = if saved == "sky" { "ciel" } else { saved };
     let known = BRANDS.iter().find(|(name, _)| *name == saved);
     known.unwrap_or(&BRANDS[0]).0
 }
@@ -141,7 +143,8 @@ mod tests {
             assert!(picture.rgba.iter().any(|part| *part > 0), "{name}");
         }
         assert_eq!(brand("sepia"), "snow");
-        let ico = ico("sky");
+        assert_eq!(brand("sky"), "ciel");
+        let ico = ico("ciel");
         assert_eq!(&ico[22..26], b"\x89PNG");
         let length = u32::from_le_bytes(ico[14..18].try_into().unwrap());
         assert_eq!(ico.len() - 22, length as usize);
