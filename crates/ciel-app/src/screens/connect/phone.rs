@@ -28,7 +28,7 @@ const RELAY_WAIT: Duration = Duration::from_secs(45);
 struct Phones {
     /// Answers waited for, by the id they carry.
     waiting: HashMap<String, Sender<Message>>,
-    /// Each phone's addons, once it said which; asked once a link.
+    /// Each phone's addons, once it said which; asked once a link, again after it reconnects.
     addons: HashMap<String, Vec<ConnectAddon>>,
     asked: HashSet<String>,
 }
@@ -62,6 +62,14 @@ pub fn heard(session: &Session, from: &str, message: &Message) {
     if let Some(waiting) = with(|p| p.waiting.remove(id)) {
         let _ = waiting.send(message.clone());
     }
+}
+
+/// Forgets the phones no longer linked, so one that comes back is asked for its addons again.
+pub fn keep_only(connected: &[String]) {
+    with(|p| {
+        p.asked.retain(|peer| connected.contains(peer));
+        p.addons.retain(|peer, _| connected.contains(peer));
+    });
 }
 
 /// Asks one phone and waits for its answer, carrying `id`.
@@ -141,4 +149,24 @@ pub fn relay(session: &Session, url: &str) -> Option<(u16, String)> {
         }
     }
     last
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_phone_that_comes_back_is_asked_again() {
+        with(|p| {
+            p.asked.extend(["gone".into(), "here".into()]);
+            p.addons.insert("gone".into(), Vec::new());
+        });
+        keep_only(&["here".into()]);
+        with(|p| {
+            assert!(p.asked.contains("here") && !p.asked.contains("gone"));
+            assert!(!p.addons.contains_key("gone"));
+            // Asking again is `heard` finding it missing from `asked`.
+            assert!(p.asked.insert("gone".into()));
+        });
+    }
 }

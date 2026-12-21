@@ -19,7 +19,9 @@ use crate::{App, Connect as Page, ConnectDevice, Music, Toast, online::Online, p
 
 fn show(window: &Weak<App>, session: &Session) {
     let devices = session.devices.list();
-    session.gone(&session.devices.connected());
+    let connected = session.devices.connected();
+    session.gone(&connected);
+    phone::keep_only(&connected);
     let remote = session.remote();
     let pairing = session
         .devices
