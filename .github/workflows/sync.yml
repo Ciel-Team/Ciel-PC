@@ -1,0 +1,37 @@
+# Keeps this repository and its twin in step both ways: diimhaze/<name> and Ciel-Team/<name>.
+# Each push, made anywhere, sends new commits and tags to the other side. It never forces and
+# never deletes, so when both sides changed the same branch it stops and says so rather than
+# losing either; once both match, the other side's run finds nothing to send.
+# It needs the CIEL_SYNC_TOKEN secret on both sides: a classic token with repo and workflow.
+name: Sync with twin
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Send new commits and tags to the other side
+        env:
+          TOKEN: ${{ secrets.CIEL_SYNC_TOKEN }}
+          SOURCE: ${{ github.repository }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add the CIEL_SYNC_TOKEN secret to keep the two copies in step."
+            exit 1
+          fi
+          name="${SOURCE#*/}"
+          case "${SOURCE%%/*}" in
+            diimhaze) twin="Ciel-Team/${name}" ;;
+            *) twin="diimhaze/${name}" ;;
+          esac
+          git clone --bare "https://x-access-token:${TOKEN}@github.com/${SOURCE}.git" source.git
+          git -C source.git push --porcelain "https://x-access-token:${TOKEN}@github.com/${twin}.git" \
+            'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
