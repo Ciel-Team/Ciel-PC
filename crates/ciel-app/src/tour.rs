@@ -1,26 +1,28 @@
-//! `--tour`: the glass popups opened one after another in the real window, for filming
-//! the glass (the off-screen shoot has no blur). The strength it shows isn't saved.
+//! `--tour`: pages and glass popups opened one after another in the real window, for filming
+//! what the off-screen shoot can't show: blur and moving pictures. Nothing it shows is saved.
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
 use slint::{ComponentHandle, Timer, TimerMode};
 
-use crate::{App, Look, Music, Pages, SoftwareUpdate};
+use crate::{App, Discord, Look, Music, Pages, SoftwareUpdate};
 
-/// Each step: the popup and the Glass Strength, for this long.
-const STEPS: [(&str, f32); 9] = [
-    ("", 0.5),
-    ("pipeline", 0.5),
-    ("pipeline", 0.0),
-    ("pipeline", 0.25),
-    ("pipeline", 0.75),
-    ("pipeline", 1.0),
-    ("song-info", 0.5),
-    ("update", 0.5),
-    ("", 0.5),
+/// Each step: the page, the popup over it, and the glass (blur in dp, tint, edge highlight).
+type Step = (&'static str, &'static str, (f32, f32, f32));
+const CIEL: (f32, f32, f32) = (4.0, 0.4, 1.0);
+const STEPS: [Step; 10] = [
+    ("/library", "", CIEL),
+    ("/library", "", CIEL),
+    ("/settings/account", "", CIEL),
+    ("/settings/appearance", "", CIEL),
+    ("/settings/appearance", "pipeline", CIEL),
+    ("/settings/appearance", "pipeline", (3.0, 0.5, 0.33)),
+    ("/settings/appearance", "pipeline", (20.0, 0.55, 1.0)),
+    ("/settings/appearance", "pipeline", (4.0, 0.18, 1.0)),
+    ("/settings/desktop", "", CIEL),
+    ("/settings/desktop", "", CIEL),
 ];
 const STEP: Duration = Duration::from_millis(2500);
-
 pub fn start(app: &App) {
     let mut now = app.global::<Music>().get_now();
     if now.stream.is_empty() {
@@ -35,17 +37,26 @@ pub fn start(app: &App) {
     let notes = "## What's new\n- Liquid frost glass\n- **Glass Strength** in Appearance";
     update.set_notes(crate::screens::release_notes(notes));
 
+    // The Discord card's options show, without turning it on.
+    app.global::<Discord>().set_on(true);
     let (window, step) = (app.as_weak(), Rc::new(Cell::new(0)));
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, STEP, move || {
-        let (Some(app), Some((dialog, strength))) = (window.upgrade(), STEPS.get(step.get()))
+        let (Some(app), Some((page, dialog, (blur, tint, edge)))) =
+            (window.upgrade(), STEPS.get(step.get()))
         else {
             return;
         };
         if *dialog == "pipeline" {
             app.global::<crate::Pipeline>().invoke_open();
         }
-        app.global::<Look>().set_glass_blur_dp(*strength * 8.0);
+        let look = app.global::<Look>();
+        look.set_glass_blur_dp(*blur);
+        look.set_glass_tint(*tint);
+        look.set_glass_highlight(*edge);
+        if app.global::<Pages>().get_page() != *page {
+            app.global::<Pages>().invoke_open((*page).into());
+        }
         app.global::<Pages>().set_dialog((*dialog).into());
         step.set(step.get() + 1);
     });

@@ -48,6 +48,8 @@ component Small inherits Text {
 
 component Card inherits Pressable {
     in property <ReplayCard> card;
+    // Where it stands in the row: the moving background spans the whole row, one slice a card.
+    in property <int> index;
     property <float> turn: Look.still ? 0 : mod(animation-tick(), Page.replay-card-flow-time) / Page.replay-card-flow-time;
     property <length> diagonal: Page.replay-card-width + Page.replay-card-height;
 
@@ -73,12 +75,17 @@ component Card inherits Pressable {
         Light { tint: Page.replay-card-light-b; turn: root.turn; index: 1; }
         Light { tint: Page.replay-card-light-c; turn: root.turn; index: 2; }
         if !Look.still && ReplayCards.motion.width > 0: Image {
-            width: parent.width;
-            height: parent.height;
+            property <length> step: Page.replay-card-width + Page.replay-card-gap;
+            property <length> span: max(ReplayCards.cards.length * self.step - Page.replay-card-gap, Page.replay-card-width);
+            x: -root.index * self.step;
+            width: self.span;
+            height: max(self.span * ReplayCards.motion.height / ReplayCards.motion.width, Page.replay-card-height);
+            y: (Page.replay-card-height - self.height) / 2;
             source: ReplayCards.motion;
             image-fit: cover;
         }
-        Rectangle { background: Page.replay-card-shade; }
+        // The moving background is dark already; the shade is for the gradient's bright end.
+        if Look.still || ReplayCards.motion.width == 0: Rectangle { background: Page.replay-card-shade; }
 
         VerticalLayout {
             padding-left: Page.replay-card-inset-x;
@@ -172,8 +179,9 @@ export component ReplayCardRow inherits Flickable {
         padding-bottom: Page.replay-card-row;
         spacing: Page.replay-card-gap;
         alignment: start;
-        for card in ReplayCards.cards: Card {
+        for card[i] in ReplayCards.cards: Card {
             card: card;
+            index: i;
             clicked => { ReplayCards.open(card.story); }
         }
     }

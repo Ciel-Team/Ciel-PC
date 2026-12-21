@@ -1,7 +1,7 @@
-import { Colors, Motion } from "../tokens.slint";
+import { Motion } from "../tokens.slint";
 import { Piece } from "tokens.slint";
 
-// Scrolls up and down, with a thin bar that brightens when the pointer is on it.
+// Scrolls up and down by wheel, trackpad or keys, with no bar to distract.
 export component Scroller inherits Rectangle {
     // Without it, Slint never makes this taller than its content.
     max-height: Piece.no-limit;
@@ -10,7 +10,6 @@ export component Scroller inherits Rectangle {
     in property <length> bottom;
     out property <length> scrolled: -view.content-y;
     out property <length> whole: content.preferred-height + root.bottom;
-    property <length> thumb: max(Piece.scroll-least, root.height / root.whole * root.height);
 
     public function to-top() {
         view.scroll-to({ x: 0px, y: 0px }, Motion.quick > 0ms ? ScrollBehavior.smooth : ScrollBehavior.instant);
@@ -30,33 +29,6 @@ export component Scroller inherits Rectangle {
             width: view.width;
             height: self.preferred-height;
             @children
-        }
-    }
-
-    bar := TouchArea {
-        property <length> from;
-        property <length> start;
-
-        x: parent.width - self.width;
-        width: Piece.scroll-width + 2 * Piece.scroll-inset;
-        visible: root.whole > root.height;
-        pointer-event(event) => {
-            if event.kind == PointerEventKind.down {
-                self.from = self.mouse-y;
-                self.start = root.scrolled;
-            }
-        }
-        moved => { root.jump(self.start + (self.mouse-y - self.from) / (root.height - root.thumb) * (root.whole - root.height)); }
-
-        Rectangle {
-            x: Piece.scroll-inset;
-            y: root.scrolled / (root.whole - root.height) * (root.height - root.thumb);
-            width: Piece.scroll-width;
-            height: root.thumb;
-            border-radius: self.width / 2;
-            background: Colors.tertiary;
-            opacity: bar.has-hover || bar.pressed ? 1 : 0.35;
-            animate opacity { duration: Motion.quick; easing: Motion.glide; }
         }
     }
 }

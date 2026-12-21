@@ -1,5 +1,5 @@
-// A symbol that bounces as 2.x's SymbolIcon does: when it appears, when its control is
-// pressed (`bounce()`), and when it changes, as a star filling in. Play, pause, skip,
+// A symbol that bounces as 2.x's SymbolIcon does when its control is pressed (`bounce()`);
+// never on its own, as a page opening, a list reusing its rows or a symbol changing. Play, pause, skip,
 // more and the chevrons stay `still`, as on the phone. Reduced motion stills them all.
 // shortcut: the whole symbol bounces, where 2.x lifts each layer 50 ms after the last;
 // split the icons into layers if that difference is ever noticed.
@@ -27,9 +27,6 @@ export component Symbol inherits Rectangle {
         root.bouncing = true;
         clock.restart();
     }
-
-    init => { root.bounce(); }
-    changed source => { root.bounce(); }
 
     clock := Timer {
         interval: Motion.bounce;

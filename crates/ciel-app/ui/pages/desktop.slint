@@ -71,7 +71,7 @@ export component DesktopSettings inherits SettingsBody {
             SettingRow {
                 icon: Icons.history;
                 title: "Export Backup";
-                detail: "Replay's whole history and your settings, in the same file the Ciel phone app makes. Sign-ins are left out.";
+                detail: "Replay and your settings, in the phone app's backup file. No sign-ins.";
                 Button {
                     label: Backup.busy == "export" ? "Saving…" : "Export";
                     clicked => { if Backup.busy == "" { Backup.export(); } }
@@ -91,7 +91,7 @@ export component DesktopSettings inherits SettingsBody {
             SettingRow {
                 icon: Icons.history;
                 title: "Import from Another Player";
-                detail: "The library or backup file of Metrolist, InnerTune, OuterTune, ViMusic or RiMusic: its plays join Replay, and its playlists and liked songs go to your YouTube Music account.";
+                detail: "Metrolist, InnerTune, ViMusic or RiMusic: plays join Replay, playlists go to YouTube Music.";
                 Button {
                     label: Backup.busy == "player" ? "Importing…" : "Import";
                     clicked => { if Backup.busy == "" { Backup.import-player(); } }

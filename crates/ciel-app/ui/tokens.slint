@@ -99,9 +99,8 @@ export global Colors {
     out property <color> popup: root.liquid ? root.pick(#fafafa, #1c1c1e).with-alpha(max(0.7, Look.glass-tint)) : root.page;
     // How far glass blurs, against its usual: the phone's 4 dp is 1.6, none at 0 dp.
     out property <float> glass-blur: root.liquid ? Look.glass-blur-dp / 2.5 : 1;
-    // Liquid frost (pieces/frost.slint): stronger glass is milkier, grainier and more lit.
+    // Liquid frost (pieces/frost.slint): stronger glass is milkier and more lit.
     out property <color> frost-milk: #ffffff.with-alpha(root.amount(0.12, 0.03) + root.amount(0.25, 0.09) * Look.glass-strength);
-    out property <float> frost-grain: 0.01 + 0.03 * Look.glass-strength;
     out property <brush> frost-sheen: @linear-gradient(180deg, #ffffff.with-alpha((root.amount(0.3, 0.08) + root.amount(0.2, 0.1) * Look.glass-strength) * Look.glass-highlight) 0%, #ffffff00 55%);
     out property <color> frost-rim: #ffffff.with-alpha((root.amount(0.7, 0.16) + 0.14 * Look.glass-strength) * Look.glass-highlight);
     out property <color> glass-edge: root.clear(#0000000d, #ffffff40, #000000c2, #ffffffb3);
