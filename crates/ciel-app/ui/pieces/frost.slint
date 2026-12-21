@@ -1,0 +1,33 @@
+// Liquid frost: what makes blurred glass read as glass. Put it first in a glass panel, under
+// its content: a milky frost, a fine grain, light falling from the top and a lit inner rim,
+// all as strong as Appearance's Glass Strength. Without Liquid Glass it draws nothing.
+
+import { Colors } from "../tokens.slint";
+import { Piece } from "tokens.slint";
+
+export component Frost inherits Rectangle {
+    in property <length> radius;
+
+    x: 0px;
+    y: 0px;
+    width: 100%;
+    height: 100%;
+    visible: Colors.liquid;
+    border-radius: root.radius;
+    clip: true;
+    background: Colors.frost-milk;
+    inner-shadow-color: Colors.frost-rim;
+    inner-shadow-blur: Piece.frost-rim;
+    inner-shadow-offset-y: Piece.frost-lift;
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("../../assets/glass/grain.png");
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
+        opacity: Colors.frost-grain;
+    }
+
+    Rectangle { background: Colors.frost-sheen; }
+}

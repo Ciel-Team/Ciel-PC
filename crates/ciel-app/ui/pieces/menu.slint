@@ -5,6 +5,7 @@ import { Artwork } from "art.slint";
 import { Label } from "basics.slint";
 import { Piece } from "tokens.slint";
 import { Symbol } from "symbol.slint";
+import { Frost } from "frost.slint";
 
 // A symbol over a word, for what is done most.
 component Tile inherits Rectangle {
@@ -184,6 +185,8 @@ export component MenuPanel inherits Rectangle {
     drop-shadow-offset-y: Piece.menu-drop;
     drop-shadow-blur: Piece.menu-shadow;
     drop-shadow-color: Colors.menu-shadow;
+
+    Frost { radius: Piece.menu-radius; }
 
     init => { keys.focus(); }
     // Opened again while it was fading away.

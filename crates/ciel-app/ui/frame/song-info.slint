@@ -9,6 +9,7 @@ import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
 import { IconButton } from "../pieces/buttons.slint";
 import { Loader } from "../pieces/art.slint";
 import { Frame } from "tokens.slint";
+import { Frost } from "../pieces/frost.slint";
 
 component Line inherits Rectangle {
     height: Sizes.hairline;
@@ -110,6 +111,8 @@ export component SongInfo inherits Rectangle {
             backdrop-blur: Frame.full-blur * Colors.glass-blur;
             border-width: Sizes.hairline;
             border-color: Colors.info-edge;
+
+            Frost { radius: Frame.info-radius; }
 
             TouchArea { }
 

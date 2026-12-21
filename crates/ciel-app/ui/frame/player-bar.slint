@@ -7,6 +7,7 @@ import { IconButton } from "../pieces/buttons.slint";
 import { Slider } from "../pieces/controls.slint";
 import { Artwork, Loader } from "../pieces/art.slint";
 import { Frame } from "tokens.slint";
+import { Frost } from "../pieces/frost.slint";
 
 component TransportButton inherits IconButton {
     icon-size: Frame.transport;
@@ -255,6 +256,8 @@ export component PlayerBar inherits Rectangle {
     drop-shadow-color: Colors.glass-shadow;
 
     // Keeps clicks on the glass from reaching the page under it.
+    Frost { radius: root.border-radius; }
+
     TouchArea { }
 
     Transport { x: Frame.pill-inset; }

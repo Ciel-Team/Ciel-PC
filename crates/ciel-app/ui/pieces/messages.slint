@@ -6,6 +6,7 @@ import { Toast } from "../state.slint";
 import { Label, Paragraph, Pressable } from "basics.slint";
 import { Button } from "buttons.slint";
 import { Piece } from "tokens.slint";
+import { Frost } from "frost.slint";
 
 // A question over everything else. Esc and a click outside say no.
 export component Dialog inherits Rectangle {
@@ -45,6 +46,8 @@ export component Dialog inherits Rectangle {
             border-color: Colors.liquid ? Colors.glass-rim : Colors.card-edge;
             drop-shadow-blur: Colors.liquid ? Piece.menu-blur : 0px;
             drop-shadow-color: Colors.glass-shadow;
+
+            Frost { radius: Piece.dialog-radius; }
 
             TouchArea { }
 

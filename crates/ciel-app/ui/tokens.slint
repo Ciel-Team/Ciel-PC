@@ -38,6 +38,9 @@ export global Colors {
     pure function pick(light: color, dark: color) -> color {
         return Look.dark ? dark : light;
     }
+    pure function amount(light: float, dark: float) -> float {
+        return Look.dark ? dark : light;
+    }
 
     // Light and dark, each with its high-contrast version.
     pure function clear(light: color, dark: color, light-strong: color, dark-strong: color) -> color {
@@ -89,9 +92,14 @@ export global Colors {
     out property <color> glass: Look.contrast ? root.pick(#f2f2f2, #0e0e0e) : root.liquid ? root.pick(#fafafa, #1c1c1e).with-alpha(0.15 + 0.5 * Look.glass-strength) : root.tinted(#f5f5f78c, #26262899, #121b3099, #0e0e0e99);
     out property <brush> glass-rim: root.liquid ? @linear-gradient(180deg, root.pick(#ffffffe6, #ffffff70) 0%, root.pick(#ffffff40, #ffffff12) 100%) : root.glass-edge;
     // Dialogs: the page's colour, or glass a little thicker than the bar's, for reading.
-    out property <color> popup: root.liquid ? root.pick(#fafafa, #1c1c1e).with-alpha(0.7 + 0.3 * Look.glass-strength) : root.page;
+    out property <color> popup: root.liquid ? root.pick(#fafafa, #1c1c1e).with-alpha(0.5 + 0.4 * Look.glass-strength) : root.page;
     // How far glass blurs, against its usual: half at the clearest, one and a half at the thickest.
-    out property <float> glass-blur: root.liquid ? 0.5 + Look.glass-strength : 1;
+    out property <float> glass-blur: root.liquid ? 0.6 + 2 * Look.glass-strength : 1;
+    // Liquid frost (pieces/frost.slint): stronger glass is milkier, grainier and more lit.
+    out property <color> frost-milk: #ffffff.with-alpha(root.amount(0.12, 0.03) + root.amount(0.25, 0.09) * Look.glass-strength);
+    out property <float> frost-grain: 0.01 + 0.03 * Look.glass-strength;
+    out property <brush> frost-sheen: @linear-gradient(180deg, #ffffff.with-alpha(root.amount(0.3, 0.08) + root.amount(0.2, 0.1) * Look.glass-strength) 0%, #ffffff00 55%);
+    out property <color> frost-rim: #ffffff.with-alpha(root.amount(0.7, 0.16) + 0.14 * Look.glass-strength);
     out property <color> glass-edge: root.clear(#0000000d, #ffffff40, #000000c2, #ffffffb3);
     out property <color> glass-shadow: root.pick(#0000001a, #00000033);
     out property <color> thick-platter: Look.contrast ? root.pick(#f2f2f2, #0e0e0e) : root.tinted(#f6f6f6b8, #282828b3, #121b30b3, #0e0e0eb3);
