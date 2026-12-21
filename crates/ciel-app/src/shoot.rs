@@ -231,6 +231,12 @@ pub fn run(shooter: &Shooter, app: &App, folder: &Path) -> Result<()> {
     shooter.wait(1.0);
     for (at, dialog) in DIALOGS.iter().enumerate() {
         if *dialog == "pipeline" {
+            // Nothing plays while shooting: a lossless file's words fill the stages in.
+            let mut now = music.get_now();
+            if !now.stream.contains(" · ") {
+                now.stream = "FLAC · 44.1 kHz · 16-bit · Stereo · Local Storage".into();
+                music.set_now(now);
+            }
             app.global::<crate::Pipeline>().invoke_open();
         }
         pages.set_dialog((*dialog).into());

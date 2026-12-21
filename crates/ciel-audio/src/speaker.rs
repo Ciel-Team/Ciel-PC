@@ -17,6 +17,15 @@ use crate::{
     mix::{Mixer, Order, Voice},
 };
 
+/// The name of the speakers Windows plays through unless told otherwise.
+pub fn default_speakers() -> Option<String> {
+    let device = cpal::default_host().default_output_device()?;
+    device
+        .description()
+        .ok()
+        .map(|about| about.name().to_owned())
+}
+
 /// A way to the speakers other than the usual one, such as Windows' exclusive output.
 pub trait Outlet {
     /// The device went away, so the speakers must be opened again.

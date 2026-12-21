@@ -4,6 +4,7 @@ import { Colors, Fonts, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Menus, Music, Pages, Toast } from "../state.slint";
 import { InfoRow, Pipeline, Song } from "../song.slint";
+import { PipelineStages } from "pipeline.slint";
 import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
 import { IconButton } from "../pieces/buttons.slint";
 import { Loader } from "../pieces/art.slint";
@@ -79,12 +80,9 @@ component FootButton inherits Pressable {
 
 export component SongInfo inherits Rectangle {
     callback cancelled;
-    // The Audio Pipeline is shown the same way (screens/pipeline.rs).
+    // The Audio Pipeline shows on the same card, its stages in place of the rows.
     property <bool> pipeline: Pages.dialog == "pipeline";
     property <string> heading: root.pipeline ? "Audio Pipeline" : "Song Info";
-    property <string> name: root.pipeline ? Music.now.item.title : Menus.item.title;
-    property <string> about: root.pipeline ? Music.now.item.detail : Menus.item.detail;
-    property <[InfoRow]> rows: root.pipeline ? Pipeline.rows : Song.info;
 
     background: Colors.info-scrim;
     backdrop-blur: Frame.info-scrim-blur;
@@ -105,7 +103,7 @@ export component SongInfo inherits Rectangle {
         }
 
         Rectangle {
-            width: min(Frame.info-width, root.width - Frame.info-margin);
+            width: min(root.pipeline ? Frame.pipe-width : Frame.info-width, root.width - Frame.info-margin);
             height: head.height + view.height + foot.height;
             border-radius: Frame.info-radius;
             background: Colors.info;
@@ -129,16 +127,24 @@ export component SongInfo inherits Rectangle {
                     color: Colors.on-color;
                 }
 
-                Label {
+                if root.pipeline: Label {
                     horizontal-alignment: center;
-                    text: root.name;
+                    text: Pipeline.subtitle;
+                    style: Fonts.body-tall;
+                    color: Colors.info-soft;
+                    overflow: elide;
+                }
+
+                if !root.pipeline: Label {
+                    horizontal-alignment: center;
+                    text: Menus.item.title;
                     style: Fonts.body-bold;
                     color: Colors.on-color;
                 }
 
-                Label {
+                if !root.pipeline: Label {
                     horizontal-alignment: center;
-                    text: root.about;
+                    text: Menus.item.detail;
                     color: Colors.info-soft;
                 }
             }
@@ -152,10 +158,13 @@ export component SongInfo inherits Rectangle {
                 mouse-drag-pan-enabled: false;
 
                 rows := VerticalLayout {
-                    padding-left: Frame.info-inset;
-                    padding-right: Frame.info-inset;
+                    padding-left: root.pipeline ? 0px : Frame.info-inset;
+                    padding-right: root.pipeline ? 0px : Frame.info-inset;
 
-                    for row[i] in root.rows: Row {
+                    if root.pipeline: PipelineStages { }
+
+                    if !root.pipeline: VerticalLayout {
+                    for row[i] in Song.info: Row {
                         line: row;
                         first: i == 0;
                         copy => {
@@ -166,7 +175,9 @@ export component SongInfo inherits Rectangle {
                         }
                     }
 
-                    if Song.info-failed: Label {
+                    }
+
+                    if !root.pipeline && Song.info-failed: Label {
                         text: "Couldn’t load full song info.";
                         style: Fonts.callout;
                         color: Colors.red;
@@ -183,7 +194,7 @@ export component SongInfo inherits Rectangle {
                 VerticalLayout {
                     padding: Frame.info-foot;
 
-                    if Song.info-failed: FootButton {
+                    if !root.pipeline && Song.info-failed: FootButton {
                         label: "Retry";
                         clicked => { Song.load-info(Menus.item.id); }
                     }

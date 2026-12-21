@@ -24,7 +24,19 @@ enum Codec {
     Other(Box<dyn AudioDecoder>, usize),
 }
 
+/// What a file's sound is before Ciel makes it its own, for the Audio Pipeline.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Format {
+    /// Symphonia's short name, such as `flac`, or `opus`.
+    pub codec: String,
+    pub rate: u32,
+    pub channels: usize,
+    /// Only sound that keeps its samples whole has a depth of its own.
+    pub bits: Option<u32>,
+}
+
 pub struct Sound {
+    pub(crate) format: Format,
     /// `None` only if reopening the file failed.
     reader: Option<Box<dyn FormatReader>>,
     ended: bool,
@@ -46,9 +58,11 @@ impl Sound {
             .default_track(TrackType::Audio)
             .context("no sound in the file")?;
         let params = track.codec_params.as_ref().and_then(|p| p.audio());
-        let (codec, rate) = open_codec(params.context("unknown kind of sound")?)?;
+        let (codec, format) = open_codec(params.context("unknown kind of sound")?)?;
+        let rate = format.rate;
         let (track, time_base) = (track.id, track.time_base.context("no clock in the file")?);
         Ok(Self {
+            format,
             reader: Some(reader),
             ended: false,
             codec,
@@ -151,15 +165,32 @@ fn opus() -> Result<Decoder> {
     Ok(Decoder::new(RATE, Channels::Stereo)?)
 }
 
-fn open_codec(params: &AudioCodecParameters) -> Result<(Codec, u32)> {
+fn open_codec(params: &AudioCodecParameters) -> Result<(Codec, Format)> {
     if params.codec == CODEC_ID_OPUS {
-        return Ok((Codec::Opus(Box::new(opus()?)), RATE));
+        let channels = params.channels.as_ref().map_or(2, |c| c.count().max(1));
+        let format = Format {
+            codec: "opus".into(),
+            rate: RATE,
+            channels,
+            bits: None,
+        };
+        return Ok((Codec::Opus(Box::new(opus()?)), format));
     }
     let decoder =
         symphonia::default::get_codecs().make_audio_decoder(params, &Default::default())?;
-    let channels = params.channels.as_ref().context("no channels")?.count();
-    let rate = params.sample_rate.context("no sample rate")?;
-    Ok((Codec::Other(decoder, channels.max(1)), rate))
+    let channels = params
+        .channels
+        .as_ref()
+        .context("no channels")?
+        .count()
+        .max(1);
+    let format = Format {
+        codec: decoder.codec_info().short_name.into(),
+        rate: params.sample_rate.context("no sample rate")?,
+        channels,
+        bits: params.bits_per_sample,
+    };
+    Ok((Codec::Other(decoder, channels), format))
 }
 
 /// A whole song at Ciel's rate, for AutoMix and karaoke to study.

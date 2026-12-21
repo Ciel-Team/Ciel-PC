@@ -109,11 +109,12 @@ fn open_addon(online: &Online, id: &str, from: f64) -> Result<Loaded> {
         file.read(start, end).map_err(io::Error::other)
     });
     let (song, voice) = Song::open(source, from)?;
+    let about = about(song.format(), &addon.label);
     Ok(Loaded {
         song,
         voice,
         seconds: 0.0,
-        about: format!("{} addon", addon.label),
+        about,
     })
 }
 
@@ -126,10 +127,31 @@ fn open_file(path: &Path, from: f64) -> Result<Loaded> {
         from
     };
     let (song, voice) = Song::open(file, from)?;
+    let about = about(song.format(), "Local Storage");
     Ok(Loaded {
         song,
         voice,
         seconds,
-        about: "Local Storage".into(),
+        about,
     })
+}
+
+/// A file's sound in the words YouTube's streams are described in, ending with where it came from.
+fn about(format: &ciel_audio::Format, from: &str) -> String {
+    let channels = match format.channels {
+        1 => "Mono".to_owned(),
+        2 => "Stereo".to_owned(),
+        count => format!("{count} channels"),
+    };
+    [
+        Some(format.codec.to_uppercase()),
+        Some(format!("{} kHz", f64::from(format.rate) / 1000.0)),
+        format.bits.map(|bits| format!("{bits}-bit")),
+        Some(channels),
+        Some(from.to_owned()),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" · ")
 }

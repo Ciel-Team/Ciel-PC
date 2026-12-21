@@ -35,7 +35,7 @@ pub struct Stream {
     pub url: String,
     pub bytes: u64,
     pub seconds: f64,
-    /// For Stats for Nerds: "opus · 48 kHz · 160 kbps · Stereo · itag 251 · YouTube".
+    /// For Stats for Nerds: "opus · 48 kHz · 160 kbps · Stereo · itag 251 · YouTube (visionOS)".
     pub about: String,
 }
 
@@ -322,7 +322,8 @@ fn about(format: &Value) -> String {
         bits.map(|b| format!("{} kbps", (b as f64 / 1000.0).round())),
         channels,
         format["itag"].as_u64().map(|i| format!("itag {i}")),
-        Some("YouTube".to_owned()),
+        // The client asked, as 2.x names it: YouTube (its client).
+        Some("YouTube (visionOS)".to_owned()),
     ]
     .into_iter()
     .flatten()

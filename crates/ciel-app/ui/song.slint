@@ -30,8 +30,23 @@ export global Song {
     callback load-info(string);
 }
 
+export struct PipelineRow {
+    label: string,
+    value: string,
+    // "good", "muted" or "".
+    accent: string,
+}
+
+export struct PipelineStage {
+    // "track", "decoder", "resampler", "dsp" or "output", for its icon.
+    kind: string,
+    title: string,
+    rows: [PipelineRow],
+}
+
 // The Audio Pipeline: what the sound goes through, stage by stage (screens/pipeline.rs).
 export global Pipeline {
-    in property <[InfoRow]> rows;
+    in property <string> subtitle;
+    in property <[PipelineStage]> stages;
     callback open();
 }

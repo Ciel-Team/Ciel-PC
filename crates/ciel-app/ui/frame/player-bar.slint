@@ -117,22 +117,46 @@ component Track inherits Rectangle {
             opacity: root.pointed ? 0.3 : 1;
             animate opacity { duration: Motion.quick; easing: Motion.glide; }
 
-            SongTitle {
+            // As wide as the words, so only they open the album and the artist (2.x's Lcd).
+            title := SongTitle {
+                x: 0px;
                 y: Frame.title-y;
-                width: 100%;
+                width: min(self.preferred-width, parent.width);
                 height: self.preferred-height;
                 text: Music.now.item.title;
                 explicit: Music.now.item.explicit;
                 style: Fonts.body-bold;
             }
 
+            TouchArea {
+                x: title.x;
+                y: title.y;
+                width: title.width;
+                height: title.height;
+                enabled: Music.has-song;
+                mouse-cursor: pointer;
+                accessible-role: button;
+                accessible-label: "Open the album";
+                accessible-action-default => { Music.open-song-page(Music.now.item.id, "album"); }
+                clicked => { Music.open-song-page(Music.now.item.id, "album"); }
+            }
+
             Label {
                 x: 0px;
                 y: Frame.artist-y;
-                width: 100%;
+                width: min(self.preferred-width, parent.width);
                 text: Music.now.problem != "" ? Music.now.problem : Music.now.item.detail;
                 style: Fonts.callout-medium;
-                color: Music.now.problem != "" ? Colors.key : Colors.secondary;
+                color: Music.now.problem != "" ? Colors.key : artist.has-hover ? Colors.primary : Colors.secondary;
+
+                artist := TouchArea {
+                    enabled: Music.has-song && Music.now.problem == "";
+                    mouse-cursor: pointer;
+                    accessible-role: button;
+                    accessible-label: "Open the artist";
+                    accessible-action-default => { Music.open-song-page(Music.now.item.id, "artist"); }
+                    clicked => { Music.open-song-page(Music.now.item.id, "artist"); }
+                }
             }
         }
     }

@@ -26,6 +26,7 @@ pub struct Song {
     from: f64,
     heard: Arc<Heard>,
     problem: Arc<Mutex<Option<String>>>,
+    format: crate::Format,
 }
 
 struct Start {
@@ -43,6 +44,7 @@ impl Song {
             from,
             heard: Arc::default(),
             problem: Arc::default(),
+            format: sound.format.clone(),
         };
         let problem = song.problem.clone();
         thread::Builder::new()
@@ -51,6 +53,11 @@ impl Song {
             .context("no room for another thread")?;
         let voice = song.seek(from);
         Ok((song, voice))
+    }
+
+    /// What the file's sound is, before Ciel turns it into its own.
+    pub fn format(&self) -> &crate::Format {
+        &self.format
     }
 
     /// The old voice falls silent once the new one is played in its place.
