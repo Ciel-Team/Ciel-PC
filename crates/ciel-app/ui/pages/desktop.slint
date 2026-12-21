@@ -1,4 +1,4 @@
-// Settings → Desktop: the taskbar, the tray, Ciel's icon, and the versions to go back to.
+// Settings → Desktop: the taskbar, the tray, Ciel's icon, backups, and the versions to go back to.
 
 import { Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
@@ -7,6 +7,7 @@ import { Button } from "../pieces/buttons.slint";
 import { Segments, Switch } from "../pieces/controls.slint";
 import { Outside } from "../outside/state.slint";
 import { SoftwareUpdate } from "../update.slint";
+import { Backup } from "../backup.slint";
 import { Group, Line, SettingRow } from "appearance.slint";
 import { Heading, SettingsBody } from "settings.slint";
 export component DesktopSettings inherits SettingsBody {
@@ -48,15 +49,52 @@ export component DesktopSettings inherits SettingsBody {
                     label: "Ciel Icon";
                     value: Outside.brand;
                     choices: [
-                        { value: "snow", label: "Snow" },
-                        { value: "sky", label: "Sky" },
-                        { value: "festive", label: "Festive" },
+                        { value: "snow", label: "Christmas" },
+                        { value: "sky", label: "Ciel" },
+                        { value: "festive", label: "Christmas Ice" },
                         { value: "black-on-white-rounded", label: "Light" },
                         { value: "white-on-black-rounded", label: "Dark" },
                         { value: "black-transparent", label: "Black" },
                         { value: "white-transparent", label: "White" },
                     ];
                     chosen(brand) => { Outside.set-brand(brand); }
+                }
+            }
+        }
+    }
+
+    Heading { text: "Backup"; }
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            SettingRow {
+                icon: Icons.history;
+                title: "Export Backup";
+                detail: "Replay's whole history and your settings, in the same file the Ciel phone app makes. Sign-ins are left out.";
+                Button {
+                    label: Backup.busy == "export" ? "Saving…" : "Export";
+                    clicked => { if Backup.busy == "" { Backup.export(); } }
+                }
+            }
+            Line { }
+            SettingRow {
+                icon: Icons.history;
+                title: "Restore a Backup";
+                detail: "A backup from Ciel on a phone or a computer. Plays already here aren't counted twice.";
+                Button {
+                    label: Backup.busy == "restore" ? "Restoring…" : "Restore";
+                    clicked => { if Backup.busy == "" { Backup.restore(); } }
+                }
+            }
+            Line { }
+            SettingRow {
+                icon: Icons.history;
+                title: "Import from Another Player";
+                detail: "The library or backup file of Metrolist, InnerTune, OuterTune, ViMusic or RiMusic: its plays join Replay, and its playlists and liked songs go to your YouTube Music account.";
+                Button {
+                    label: Backup.busy == "player" ? "Importing…" : "Import";
+                    clicked => { if Backup.busy == "" { Backup.import-player(); } }
                 }
             }
         }

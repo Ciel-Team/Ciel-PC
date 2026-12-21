@@ -120,6 +120,24 @@ pub fn lift(window: isize) {
     unsafe { SetWindowPos(window as _, HWND_TOPMOST, 0, 0, 0, 0, flags) };
 }
 
+/// Rounded corners, as Windows 11 gives a framed window and Ciel Desktop's; older Windows
+/// keeps them square.
+pub fn round(window: isize) {
+    use windows_sys::Win32::Graphics::Dwm::{
+        DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+    };
+    let round = DWMWCP_ROUND;
+    // SAFETY: Windows reads one number from it; a refusal leaves the corners as they were.
+    unsafe {
+        DwmSetWindowAttribute(
+            window as _,
+            DWMWA_WINDOW_CORNER_PREFERENCE as u32,
+            (&raw const round).cast(),
+            size_of_val(&round) as u32,
+        )
+    };
+}
+
 /// No button on the taskbar, though the window takes the keyboard as usual.
 pub fn no_button(window: isize) {
     restyle(window, 0);

@@ -45,7 +45,7 @@ pub fn start(app: &App) {
         if *dialog == "pipeline" {
             app.global::<crate::Pipeline>().invoke_open();
         }
-        app.global::<Look>().set_glass_strength(*strength);
+        app.global::<Look>().set_glass_blur_dp(*strength * 8.0);
         app.global::<Pages>().set_dialog((*dialog).into());
         step.set(step.get() + 1);
     });

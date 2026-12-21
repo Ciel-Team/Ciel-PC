@@ -18,6 +18,8 @@ export global ReplayCards {
     in property <[ReplayCard]> cards;
     // "04/25": the month of the first song heard.
     in property <string> since;
+    // A frame of the moving background; empty until it plays.
+    in property <image> motion;
     callback open(int);
 }
 
@@ -70,6 +72,12 @@ component Card inherits Pressable {
         Light { tint: Page.replay-card-light-a; turn: root.turn; index: 0; }
         Light { tint: Page.replay-card-light-b; turn: root.turn; index: 1; }
         Light { tint: Page.replay-card-light-c; turn: root.turn; index: 2; }
+        if !Look.still && ReplayCards.motion.width > 0: Image {
+            width: parent.width;
+            height: parent.height;
+            source: ReplayCards.motion;
+            image-fit: cover;
+        }
         Rectangle { background: Page.replay-card-shade; }
 
         VerticalLayout {

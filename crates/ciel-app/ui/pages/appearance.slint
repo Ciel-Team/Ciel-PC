@@ -6,7 +6,6 @@ import { Segments, Switch } from "../pieces/controls.slint";
 import { Pages } from "../state.slint";
 import { Lyric } from "../lyrics/state.slint";
 import { Moving } from "../motion.slint";
-import { Discord } from "../discord.slint";
 import { PageBody, PageTitle } from "page.slint";
 import { Page } from "tokens.slint";
 import { Symbol } from "../pieces/symbol.slint";
@@ -308,25 +307,6 @@ export component Appearance inherits PageBody {
                         label: "Prefer syllable timing";
                         checked: Lyric.prefer-words;
                         clicked => { Lyric.toggle-prefer-words(); }
-                    }
-                }
-            }
-        }
-
-        Group {
-            VerticalLayout {
-                padding: Sizes.hairline;
-                SettingRow {
-                    icon: Icons.person;
-                    title: "Show on Discord";
-                    detail: "Your profile shows the song while the Discord app is open on this computer.";
-                    Switch {
-                        label: "Show on Discord";
-                        checked: Discord.on;
-                        clicked => {
-                            Discord.on = !Discord.on;
-                            Discord.save();
-                        }
                     }
                 }
             }

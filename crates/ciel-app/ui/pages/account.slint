@@ -10,6 +10,7 @@ import { Heading, SettingsBody } from "settings.slint";
 import { SearchField } from "search.slint";
 import { Country, Preferences, Toggle } from "preferences.slint";
 import { Page } from "tokens.slint";
+import { DiscordRows } from "discord-rows.slint";
 
 export component AccountSettings inherits SettingsBody {
     title: "Account & Integrations";
@@ -67,6 +68,10 @@ export component AccountSettings inherits SettingsBody {
         text: Preferences.listenbrainz-problem;
         color: Colors.red;
     }
+
+    Heading { text: "Discord"; }
+
+    Group { DiscordRows { } }
 }
 
 component CountryLine inherits Pressable {

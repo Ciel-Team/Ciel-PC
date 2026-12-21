@@ -1,4 +1,4 @@
-//! Windows' own window for choosing a folder.
+//! Windows' own window for choosing a folder or a file.
 
 use std::path::PathBuf;
 
@@ -17,10 +17,19 @@ use windows::{
 /// Waits until the person picks a folder or closes the window, so call it on a thread
 /// of its own. `None` when they closed it.
 pub fn pick_folder(title: &str) -> Result<Option<PathBuf>> {
+    open(title, true)
+}
+
+/// The same for one file.
+pub fn pick_file(title: &str) -> Result<Option<PathBuf>> {
+    open(title, false)
+}
+
+fn open(title: &str, folder: bool) -> Result<Option<PathBuf>> {
     unsafe {
         // The window needs a single-threaded apartment of its own.
         let started = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
-        let picked = pick(title);
+        let picked = pick(title, folder);
         if started {
             CoUninitialize();
         }
@@ -28,11 +37,13 @@ pub fn pick_folder(title: &str) -> Result<Option<PathBuf>> {
     }
 }
 
-unsafe fn pick(title: &str) -> Result<Option<PathBuf>> {
+unsafe fn pick(title: &str, folder: bool) -> Result<Option<PathBuf>> {
     unsafe {
         let dialog: IFileOpenDialog =
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
-        dialog.SetOptions(dialog.GetOptions()? | FOS_PICKFOLDERS)?;
+        if folder {
+            dialog.SetOptions(dialog.GetOptions()? | FOS_PICKFOLDERS)?;
+        }
         dialog.SetTitle(&HSTRING::from(title))?;
         // Closing the window comes back as an error too.
         if dialog.Show(None).is_err() {

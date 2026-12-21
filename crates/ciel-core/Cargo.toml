@@ -31,7 +31,10 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 thiserror = "2"
 ureq.workspace = true
 url = "2.5.9"
+# Backups: the phone's may be gzipped; other players keep their libraries in SQLite, zipped.
+flate2 = "1"
+rusqlite = { version = "0.37", features = ["bundled"] }
+zip = { version = "4", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
-flate2 = "1"
 

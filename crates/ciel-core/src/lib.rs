@@ -2,6 +2,7 @@
 
 pub mod addons;
 pub mod apple;
+pub mod backup;
 pub mod canvas;
 pub mod choices;
 pub mod connect;

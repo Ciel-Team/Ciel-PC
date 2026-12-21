@@ -156,6 +156,7 @@ impl Hub {
     fn begin(self: &Rc<Self>, app: &App, window: &WinitWindow) {
         self.show_tray(app);
         if let Some(window) = handle(window) {
+            screen::round(window);
             match Buttons::new(window, art::faces(app), press) {
                 Ok(buttons) => {
                     buttons.set_pictures(&art::buttons(screen::is_light()));

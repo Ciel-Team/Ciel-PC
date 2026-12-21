@@ -13,7 +13,7 @@ use anyhow::Result;
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, Weak};
 
 use super::{apple::Spot, video::Clip};
-use crate::{App, Look, Moving, Music};
+use crate::{App, Look, Moving, Music, Pages, ReplayCards};
 
 type Pixels = SharedPixelBuffer<Rgba8Pixel>;
 
@@ -41,6 +41,7 @@ impl Spot {
         let shown = match self {
             Self::Song => full && music.get_now().playing,
             Self::Album | Self::Artist => !full,
+            Self::Cards => !full && app.global::<Pages>().get_page() == "/library",
         };
         shown && !app.window().is_minimized() && !app.global::<Look>().get_still()
     }
@@ -50,6 +51,7 @@ impl Spot {
         match self {
             Self::Song => view.set_song(picture),
             Self::Album | Self::Artist => view.set_page(picture),
+            Self::Cards => app.global::<ReplayCards>().set_motion(picture),
         }
     }
 }

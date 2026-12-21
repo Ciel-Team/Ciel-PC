@@ -52,6 +52,11 @@ impl JsonFile {
         self.values.get(key)
     }
 
+    /// Every value in the file, as it is now.
+    pub fn values(&self) -> &Map<String, Value> {
+        &self.values
+    }
+
     pub fn set(&mut self, key: &str, value: Value) {
         if self.values.get(key) != Some(&value) {
             self.values.insert(key.to_owned(), value);

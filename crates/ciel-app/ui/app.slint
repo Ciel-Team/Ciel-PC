@@ -44,6 +44,7 @@ import { Lyric } from "lyrics/state.slint";
 import { Moving } from "motion.slint";
 import { Saved, Sound } from "saved.slint";
 import { Discord } from "discord.slint";
+import { Backup } from "backup.slint";
 import { Mix } from "mix/state.slint";
 import { MixView } from "mix/view.slint";
 import { AutomixWarning } from "mix/warning.slint";
@@ -58,7 +59,7 @@ import { MiniPlayer } from "outside/mini.slint";
 
 export { MiniPlayer, Outside, TaskbarPlayer, TrayMenu }
 export { AiModels, ArtistChoice, Country, ModelRow, Preferences, SettingsSearch, ReplayCard, ReplayCards, Story, StoryArt, StoryFact, StoryPage, StoryRow, Starter, Studio, StudioRow }
-export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Connect, Lyric, Menus, Mix, Moving, Music, Pages, Party, Pictures, Replay, Saved, SignIn, SoftwareUpdate, Pipeline, Song, Sound, Spotify, Toast }
+export { Account, Artist, Backup, Browse, Discord, Find, Icons, Lists, Radio, Look, Connect, Lyric, Menus, Mix, Moving, Music, Pages, Party, Pictures, Replay, Saved, SignIn, SoftwareUpdate, Pipeline, Song, Sound, Spotify, Toast }
 
 export component App inherits Window {
     property <bool> known-page: Pages.page == "/" || Pages.page == "/search" || Pages.page == "/settings/appearance" || Pages.page == "/settings/sound" || Pages.page == "/settings" || Pages.page == "/settings/playback" || Pages.page == "/settings/desktop" || Pages.page == "/replay" || Pages.page == "/listen-together" || Pages.page == "/settings/connect" || Pages.page == "/settings/ai-models" || Pages.page == "/studio" || Pages.page == "/settings/account" || Pages.page == "/settings/content" || root.list || root.artist || root.browse || Pages.page == "/moods" || Pages.page == "/library" || Pages.page == "/spotify" || Pages.page == "/radio" || Pages.page.starts-with("/watch");

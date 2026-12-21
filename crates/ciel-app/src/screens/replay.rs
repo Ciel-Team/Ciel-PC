@@ -95,6 +95,29 @@ impl Replay {
     }
 }
 
+impl Replay {
+    /// Adds sessions from a backup or another player, passing over those already here.
+    /// Returns how many were new.
+    pub(super) fn take_in(&self, sessions: Vec<Session>) -> usize {
+        let mut kept = self.kept();
+        let known: std::collections::HashSet<String> =
+            kept.sessions.iter().map(|s| s.id.clone()).collect();
+        let new: Vec<Session> = sessions
+            .into_iter()
+            .filter(|s| !known.contains(&s.id))
+            .collect();
+        for session in &new {
+            if let Err(problem) = replay::add(&kept.file, session) {
+                eprintln!("replay: {problem:#}");
+            }
+        }
+        let count = new.len();
+        kept.sessions.extend(new);
+        kept.sessions.sort_by_key(|s| s.started_at);
+        count
+    }
+}
+
 impl Kept {
     fn keep(&mut self, session: Session) {
         if let Err(problem) = replay::add(&self.file, &session) {

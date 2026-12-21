@@ -27,6 +27,23 @@ pub fn pick_folder(title: &str) -> Result<Option<PathBuf>> {
     Ok(Some(path.trim_end_matches('\n').into()))
 }
 
+/// The Mac's own window for choosing a file. `None` when the person cancels it.
+pub fn pick_file(title: &str) -> Result<Option<PathBuf>> {
+    let script = format!("POSIX path of (choose file with prompt {})", quoted(title));
+    let said = osascript(&script)?;
+    if !said.status.success() {
+        return match String::from_utf8_lossy(&said.stderr).contains("-128") {
+            true => Ok(None),
+            false => bail!("the file chooser failed"),
+        };
+    }
+    Ok(Some(
+        String::from_utf8(said.stdout)?
+            .trim_end_matches('\n')
+            .into(),
+    ))
+}
+
 /// Puts a PNG on the clipboard, as a picture.
 pub fn copy_png(png: &[u8]) -> Result<()> {
     let file = std::env::temp_dir().join(format!("ciel-copy-{}.png", std::process::id()));

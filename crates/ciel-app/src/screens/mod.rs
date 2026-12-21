@@ -5,6 +5,7 @@ mod addons;
 mod ai_models;
 mod apple;
 mod artist;
+mod backup;
 mod browse;
 mod connect;
 mod countries;
@@ -132,6 +133,7 @@ pub fn join(
     connect::join(app, &screen);
     starter::join(app, &screen);
     ai_models::join(app, &screen);
+    backup::join(app, &screen);
     studio::join(app, &screen);
     preferences::join(app, &screen);
     countries::join(app, &screen);

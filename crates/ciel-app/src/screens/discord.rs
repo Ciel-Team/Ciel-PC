@@ -19,13 +19,22 @@ use crate::{
     App, Discord as View,
     player::{Now, local::is_youtube},
 };
+use ciel_core::model::Track;
 
 const KEY: &str = "discord";
 const SITE: &str = "https://ciel.party";
-/// Listening, rather than playing a game.
-const LISTENING: u8 = 2;
-/// The profile says the song's name, not only Ciel's.
+/// Discord's numbers for the kinds of activity, as Ciel Desktop names them.
+const ACTIVITIES: [(&str, u8); 4] = [
+    ("playing", 0),
+    ("listening", 2),
+    ("watching", 3),
+    ("competing", 5),
+];
+/// Member lists name the song, or else the artist.
 const BY_SONG: u8 = 2;
+const BY_ARTIST: u8 = 1;
+/// Discord drops the whole card over a longer button.
+const BUTTON: usize = 32;
 const ART: u32 = 480;
 /// The most and the fewest letters a line may have.
 const LINE: (usize, usize) = (128, 2);
@@ -34,6 +43,57 @@ const MOVED: u64 = 2500;
 /// Skipping through songs shows only the last one.
 const SETTLE: Duration = Duration::from_millis(400);
 const TRY_AGAIN: Duration = Duration::from_secs(15);
+
+/// How the card reads, kept under Ciel Desktop's names.
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(super) struct Options {
+    activity_type: String,
+    use_details: bool,
+    button1_visible: bool,
+    button1_text: String,
+    button2_visible: bool,
+    button2_text: String,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            activity_type: "listening".into(),
+            use_details: true,
+            button1_visible: true,
+            button1_text: String::new(),
+            button2_visible: true,
+            button2_text: String::new(),
+        }
+    }
+}
+
+/// A button's text with {song_name}, {artist_name} and {album_name} filled in, cut to what
+/// Discord takes, and the usual text when it comes out empty.
+fn button(text: &str, usual: &str, track: &Track) -> String {
+    let album = track
+        .album
+        .as_ref()
+        .map(|a| a.name.as_str())
+        .unwrap_or_default();
+    let text = if text.trim().is_empty() { usual } else { text };
+    let label = text
+        .replace("{song_name}", &track.title)
+        .replace("{artist_name}", &track.artist_line())
+        .replace("{album_name}", album);
+    let label = label.trim();
+    if label.is_empty() {
+        return usual.into();
+    }
+    match label.chars().count() <= BUTTON {
+        true => label.into(),
+        false => {
+            let cut: String = label.chars().take(BUTTON - 1).collect();
+            format!("{}…", cut.trim_end())
+        }
+    }
+}
 
 /// What is shown: the song, and the moment it would have started, in milliseconds.
 #[derive(Clone, Default)]
@@ -60,25 +120,36 @@ impl Shown {
         }
     }
 
-    fn card(&self) -> Option<Value> {
+    fn card(&self, options: &Options) -> Option<Value> {
         let (now, start) = self.0.as_ref()?;
         let track = now.track.as_ref()?;
         // Only YouTube’s songs have a page; another id could give away a folder or an add-on.
         let page =
             is_youtube(&track.video_id).then(|| format!("{SITE}/watch?v={}", track.video_id));
+        let kind = ACTIVITIES
+            .iter()
+            .find(|(name, _)| *name == options.activity_type);
         let mut card = json!({
-            "type": LISTENING,
-            "status_display_type": BY_SONG,
+            "type": kind.map_or(2, |(_, number)| *number),
+            "status_display_type": if options.use_details { BY_SONG } else { BY_ARTIST },
             "details": line(&track.title),
             "state": line(&track.artist_line()),
             "timestamps": { "start": start, "end": start + u64::from(now.duration) * 1000 },
-            "buttons": [{ "label": "Visit Ciel", "url": SITE }],
         });
-        if let Some(page) = page {
-            let listen =
-                json!({ "label": "Listen on Ciel", "url": format!("{page}&ciel_install=1") });
-            card["buttons"] = json!([listen, card["buttons"][0]]);
+        let mut buttons = Vec::new();
+        if let Some(page) = &page {
             card["details_url"] = json!(page);
+            if options.button1_visible {
+                let label = button(&options.button1_text, "Listen on Ciel", track);
+                buttons.push(json!({ "label": label, "url": format!("{page}&ciel_install=1") }));
+            }
+        }
+        if options.button2_visible {
+            let label = button(&options.button2_text, "Visit Ciel", track);
+            buttons.push(json!({ "label": label, "url": SITE }));
+        }
+        if !buttons.is_empty() {
+            card["buttons"] = json!(buttons);
         }
         let art = track.thumbnail.as_deref().map(|art| sized(art, ART));
         if let Some(art) = art.and_then(|art| public_art(&art)) {
@@ -101,6 +172,7 @@ fn line(text: &str) -> String {
 #[derive(Default)]
 struct Inner {
     on: bool,
+    options: Options,
     shown: Shown,
     cards: Option<Sender<Option<Value>>>,
 }
@@ -125,10 +197,10 @@ impl Profile {
         }
     }
 
-    fn turn(&self, on: bool) {
+    fn turn(&self, on: bool, options: Options) {
         let mut inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if inner.on != on {
-            inner.on = on;
+        if inner.on != on || inner.options != options {
+            (inner.on, inner.options) = (on, options);
             inner.send();
         }
     }
@@ -136,7 +208,7 @@ impl Profile {
 
 impl Inner {
     fn send(&mut self) {
-        let card = self.on.then(|| self.shown.card()).flatten();
+        let card = self.on.then(|| self.shown.card(&self.options)).flatten();
         let start = || {
             let (cards, receive) = channel();
             thread::spawn(move || keep_shown(&receive));
@@ -181,26 +253,44 @@ fn keep_shown(cards: &Receiver<Option<Value>>) {
 
 pub(super) fn join(app: &App, screen: &Screen) {
     let saved = screen.online.store().settings.get(KEY).cloned();
-    let on = saved.is_some_and(|saved| saved["enabled"] == true);
+    let on = saved.as_ref().is_some_and(|saved| saved["enabled"] == true);
+    let options: Options = saved
+        .and_then(|saved| serde_json::from_value(saved).ok())
+        .unwrap_or_default();
     let view = app.global::<View>();
     view.set_on(on);
-    screen.profile.turn(on);
+    view.set_activity(options.activity_type.as_str().into());
+    view.set_lead(options.use_details);
+    view.set_listen(options.button1_visible);
+    view.set_listen_text(options.button1_text.as_str().into());
+    view.set_visit(options.button2_visible);
+    view.set_visit_text(options.button2_text.as_str().into());
+    screen.profile.turn(on, options);
     let screen = screen.clone();
     view.on_save(move || {
-        let on = screen.window.unwrap().global::<View>().get_on();
-        screen.profile.turn(on);
+        let app = screen.window.unwrap();
+        let view = app.global::<View>();
+        let options = Options {
+            activity_type: view.get_activity().into(),
+            use_details: view.get_lead(),
+            button1_visible: view.get_listen(),
+            button1_text: view.get_listen_text().into(),
+            button2_visible: view.get_visit(),
+            button2_text: view.get_visit_text().into(),
+        };
+        let on = view.get_on();
+        let mut saved = json!(options);
+        saved["enabled"] = json!(on);
+        screen.profile.turn(on, options);
         let mut store = screen.online.store();
-        store.settings.set(KEY, json!({ "enabled": on }));
+        store.settings.set(KEY, saved);
         if let Err(problem) = store.settings.save() {
             eprintln!("discord: {problem:#}");
         }
     });
 }
-
 #[cfg(test)]
 mod tests {
-    use ciel_core::model::Track;
-
     use super::*;
 
     #[test]
@@ -221,15 +311,34 @@ mod tests {
         now.position = 90;
         let jumped = Shown::read(&now);
         assert!(jumped.is_news(&before));
-        let card = jumped.card().unwrap();
+        let card = jumped.card(&Options::default()).unwrap();
         assert_eq!(card["details"].as_str().unwrap().chars().count(), 2);
         assert!(card["details_url"].is_string() && card.get("assets").is_none());
         let song = now.track.as_mut().unwrap();
         song.video_id = "file:C:\\Music\\a.flac".into();
         song.thumbnail = Some("https://a.example/token/a.jpg".into());
-        let private = Shown::read(&now).card().unwrap().to_string();
+        let private = Shown::read(&now)
+            .card(&Options::default())
+            .unwrap()
+            .to_string();
         assert!(!private.contains("Music") && !private.contains("token"));
+        let song = now.track.as_ref().unwrap();
+        let options = Options {
+            button1_text: format!("{{song_name}} {}", "x".repeat(40)),
+            ..Options::default()
+        };
+        assert_eq!(
+            button(&options.button1_text, "x", song).chars().count(),
+            BUTTON
+        );
+        assert_eq!(
+            button("{album_name}", "Listen on Ciel", song),
+            "Listen on Ciel"
+        );
         now.playing = false;
-        assert!(Shown::read(&now).is_news(&before) && Shown::read(&now).card().is_none());
+        assert!(
+            Shown::read(&now).is_news(&before)
+                && Shown::read(&now).card(&Options::default()).is_none()
+        );
     }
 }
