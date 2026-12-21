@@ -12,6 +12,9 @@ use std::{
 };
 
 use anyhow::{Result, bail};
+
+mod install;
+pub use install::install;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use ureq::Agent;
@@ -72,10 +75,27 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
     c_pre && !l_pre
 }
 
+/// The endings of the installers this computer takes, best first: an ARM computer takes an
+/// ARM build, then the x64 one. A Mac takes the disk image, as 2.x's releases have it too.
+/// shortcut: Linux takes none, so it is sent to the release page; give it its own when it ships.
+pub const THIS_COMPUTER: &[&str] = if cfg!(target_os = "macos") {
+    if cfg!(target_arch = "aarch64") {
+        &["-mac-arm64.dmg", "-mac-x64.dmg"]
+    } else {
+        &["-mac-x64.dmg"]
+    }
+} else if !cfg!(windows) {
+    &[]
+} else if cfg!(target_arch = "aarch64") {
+    &["-win-arm64.exe", "-win-x64.exe"]
+} else {
+    &["-win-x64.exe"]
+};
+
 /// What GitHub's `releases/latest` answer offers a copy at `current`, or None when it
-/// isn't newer or isn't a full release. Only an installer GitHub published a SHA-256 for
-/// is offered; ARM computers take an ARM build first, then the x64 one.
-pub fn read_release(release: &Value, current: &str, arm: bool) -> Option<Update> {
+/// isn't newer or isn't a full release. Only an installer GitHub published a SHA-256 for,
+/// with one of the endings `ends`, is offered.
+pub fn read_release(release: &Value, current: &str, ends: &[&str]) -> Option<Update> {
     if release["draft"] == true || release["prerelease"] == true {
         return None;
     }
@@ -86,11 +106,6 @@ pub fn read_release(release: &Value, current: &str, arm: bool) -> Option<Update>
     if !version.starts_with(|c: char| c.is_ascii_digit()) || !is_newer(version, current) {
         return None;
     }
-    let ends: &[&str] = if arm {
-        &["-win-arm64.exe", "-win-x64.exe"]
-    } else {
-        &["-win-x64.exe"]
-    };
     let assets = release["assets"]
         .as_array()
         .map(Vec::as_slice)
@@ -147,11 +162,7 @@ pub fn check(current: &str) -> Result<Option<Update>> {
     let Some(release) = ask_github(&format!("{REPOSITORY}/releases/latest"))? else {
         return Ok(None);
     };
-    Ok(read_release(
-        &release,
-        current,
-        cfg!(target_arch = "aarch64"),
-    ))
+    Ok(read_release(&release, current, THIS_COMPUTER))
 }
 
 /// Every version with an installer for this computer other than current, newest first:
@@ -160,22 +171,18 @@ pub fn versions(current: &str) -> Result<Vec<Update>> {
     let mut all = Vec::new();
     for repository in [REPOSITORY, ELECTRON_REPOSITORY] {
         if let Some(releases) = ask_github(&format!("{repository}/releases?per_page=30"))? {
-            all.extend(read_versions(
-                &releases,
-                current,
-                cfg!(target_arch = "aarch64"),
-            ));
+            all.extend(read_versions(&releases, current, THIS_COMPUTER));
         }
     }
     Ok(all)
 }
 
-pub fn read_versions(releases: &Value, current: &str, arm: bool) -> Vec<Update> {
+pub fn read_versions(releases: &Value, current: &str, ends: &[&str]) -> Vec<Update> {
     let releases = releases.as_array().map(Vec::as_slice).unwrap_or_default();
     // Any full release counts, older or newer, so long as it has an installer.
     let usable = releases
         .iter()
-        .filter_map(|release| read_release(release, "0", arm));
+        .filter_map(|release| read_release(release, "0", ends));
     let usable = usable.filter(|update| update.asset.is_some());
     usable
         .filter(|update| parts(&update.version) != parts(current))
@@ -253,6 +260,9 @@ mod tests {
 
     use super::*;
 
+    const WINDOWS: &[&str] = &["-win-x64.exe"];
+    const MAC: &[&str] = &["-mac-arm64.dmg", "-mac-x64.dmg"];
+
     #[test]
     fn versions_compare_by_number_and_a_beta_comes_first() {
         assert!(is_newer("1.10", "1.9"));
@@ -283,7 +293,7 @@ mod tests {
             release("v2.0.5", "Ciel-2.0.5-win-x64.exe"),
             release("v2.0.4", "Ciel-2.0.4-mac-x64.dmg"),
         ]);
-        let found = read_versions(&releases, "3.0.0", false);
+        let found = read_versions(&releases, "3.0.0", WINDOWS);
         let versions: Vec<&str> = found.iter().map(|u| u.version.as_str()).collect();
         // Not the one running, and not one without a Windows installer.
         assert_eq!(versions, ["2.0.5"]);
@@ -299,20 +309,23 @@ mod tests {
                 { "name": "Ciel-3.1.0-win-x64.exe", "browser_download_url": "https://x/win", "size": 5, "digest": format!("sha256:{digest}"), "state": "uploaded" },
             ],
         });
-        let update = read_release(&release, "3.0.0", false).unwrap();
+        let update = read_release(&release, "3.0.0", WINDOWS).unwrap();
         assert_eq!(
             (update.version.as_str(), update.notes.as_deref()),
             ("3.1.0", Some("Better things."))
         );
         assert_eq!(update.asset.unwrap().url, "https://x/win");
-        assert_eq!(read_release(&release, "3.1.0", false), None);
+        // An Apple-chip Mac takes the Intel disk image when there is no other.
+        let mac = read_release(&release, "3.0.0", MAC).unwrap();
+        assert_eq!(mac.asset.unwrap().url, "https://x/mac");
+        assert_eq!(read_release(&release, "3.1.0", WINDOWS), None);
         let mut pre = release.clone();
         pre["prerelease"] = json!(true);
-        assert_eq!(read_release(&pre, "3.0.0", false), None);
+        assert_eq!(read_release(&pre, "3.0.0", WINDOWS), None);
         let mut unchecked = release;
         unchecked["assets"][1]["digest"] = json!(null);
         assert_eq!(
-            read_release(&unchecked, "3.0.0", false).unwrap().asset,
+            read_release(&unchecked, "3.0.0", WINDOWS).unwrap().asset,
             None
         );
     }

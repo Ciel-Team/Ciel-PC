@@ -18,11 +18,14 @@ pub(super) fn save(screen: &Screen) {
 }
 
 pub(super) fn add_folder(screen: &Screen) {
-    #[cfg(windows)]
     {
         let screen = screen.clone();
         thread::spawn(move || {
-            let picked = ciel_platform::folders::pick_folder("Add a folder to Local Music");
+            let title = "Add a folder to Local Music";
+            #[cfg(windows)]
+            let picked = ciel_platform::folders::pick_folder(title);
+            #[cfg(not(windows))]
+            let picked = ciel_platform::mac::pick_folder(title);
             let _ = screen
                 .window
                 .clone()
@@ -41,13 +44,6 @@ pub(super) fn add_folder(screen: &Screen) {
                 });
         });
     }
-    #[cfg(not(windows))]
-    tell(
-        &screen.window.unwrap(),
-        Err(anyhow::anyhow!(
-            "Choosing folders only works on Windows so far."
-        )),
-    );
 }
 
 pub(super) fn keep_folders(screen: &Screen, folders: &[PathBuf]) {

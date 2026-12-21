@@ -142,7 +142,7 @@ impl Online {
     }
 
     /// Right after signing in: as the channel YouTube Music itself would use.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     pub fn sign_in_first(&self, cookies: Cookies) -> Result<()> {
         use anyhow::Context;
 
@@ -238,10 +238,10 @@ impl Online {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 struct Seal(Result<ciel_platform::secrets::Secrets>);
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 impl Seal {
     fn open(profile: &Path) -> Self {
         Self(ciel_platform::secrets::Secrets::open(profile))
@@ -259,18 +259,18 @@ impl Seal {
     }
 }
 
-/// shortcut: no sign-in on macOS and Linux yet, they get theirs in phase 5.
-#[cfg(not(windows))]
+/// shortcut: no sign-in on Linux yet; it needs the Secret Service for its secrets.
+#[cfg(not(any(windows, target_os = "macos")))]
 struct Seal;
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 impl Seal {
     fn open(_: &Path) -> Self {
         Self
     }
 
     fn seal(&self, _: &str) -> Result<String> {
-        anyhow::bail!("signing in only works on Windows so far")
+        anyhow::bail!("signing in works on Windows and macOS only so far")
     }
 
     fn unseal(&self, _: &str) -> Option<String> {

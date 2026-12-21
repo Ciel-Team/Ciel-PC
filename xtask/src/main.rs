@@ -9,6 +9,8 @@ use std::{
 
 use anyhow::{Context, Result, bail, ensure};
 
+#[cfg(target_os = "macos")]
+mod mac;
 mod package;
 
 const LONGEST_FILE: usize = 400;

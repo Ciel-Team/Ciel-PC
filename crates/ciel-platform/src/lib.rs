@@ -10,9 +10,12 @@ pub mod exclusive;
 #[cfg(windows)]
 #[allow(unsafe_code)] // Windows is only reachable through it.
 pub mod folders;
+pub mod locale;
+pub mod mac;
 pub mod one_copy;
+pub mod open;
 pub mod remux;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 #[allow(unsafe_code)] // Windows is only reachable through it.
 pub mod secrets;
 #[cfg(windows)]

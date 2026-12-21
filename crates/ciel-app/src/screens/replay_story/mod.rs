@@ -238,6 +238,16 @@ fn take(app: &App) -> Result<SharedPixelBuffer<Rgba8Pixel>> {
     Ok(shot?)
 }
 
+/// The page's picture as a PNG, for a Mac's clipboard.
+#[cfg_attr(windows, allow(dead_code))]
+fn png(shot: &SharedPixelBuffer<Rgba8Pixel>) -> Result<Vec<u8>> {
+    let picture = image::RgbaImage::from_raw(shot.width(), shot.height(), shot.as_bytes().to_vec())
+        .context("the story's picture")?;
+    let mut png = std::io::Cursor::new(Vec::new());
+    picture.write_to(&mut png, image::ImageFormat::Png)?;
+    Ok(png.into_inner())
+}
+
 fn save(shot: &SharedPixelBuffer<Rgba8Pixel>, label: &str) -> Result<()> {
     let picture = image::RgbaImage::from_raw(shot.width(), shot.height(), shot.as_bytes().to_vec())
         .context("the story's picture")?;
@@ -250,9 +260,7 @@ fn save(shot: &SharedPixelBuffer<Rgba8Pixel>, label: &str) -> Result<()> {
         label.trim_start_matches("Replay · ")
     ));
     picture.save(&file)?;
-    let _ = std::process::Command::new("explorer")
-        .arg(format!("/select,{}", file.display()))
-        .spawn();
+    let _ = ciel_platform::open::reveal(&file);
     Ok(())
 }
 
@@ -347,7 +355,7 @@ pub(super) fn join(app: &App, screen: &Screen) {
         let copied =
             ciel_platform::clipboard::copy_image(shot.width(), shot.height(), shot.as_bytes());
         #[cfg(not(windows))]
-        let copied: Result<()> = Err(anyhow::anyhow!("no clipboard here"));
+        let copied = png(&shot).and_then(|png| ciel_platform::mac::copy_png(&png));
         match copied {
             Ok(()) => app
                 .global::<Toast>()

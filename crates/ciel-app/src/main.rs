@@ -9,9 +9,9 @@ mod player;
 mod screens;
 mod sharpen;
 mod shoot;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod sign_in;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod spotify_page;
 mod text_model;
 mod tour;

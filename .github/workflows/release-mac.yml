@@ -1,0 +1,31 @@
+name: Mac release
+
+# Builds Ciel.app for Apple-chip Macs and puts its disk image on the release, beside the
+# Windows installer, which is where a Mac's Ciel looks for updates.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to build for, e.g. v3.1.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    # shortcut: Apple chips only; Intel Macs get theirs from a macos-15-intel runner when wanted.
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo xtask package
+      - run: gh release upload "$TAG" target/dist/*.dmg --clobber

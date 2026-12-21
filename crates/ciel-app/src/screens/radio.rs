@@ -238,11 +238,7 @@ impl Radio {
 }
 
 fn country() -> (String, String) {
-    #[cfg(windows)]
-    if let Some(country) = ciel_platform::windows::country() {
-        return country;
-    }
-    ("US".into(), "United States".into())
+    ciel_platform::locale::country().unwrap_or(("US".into(), "United States".into()))
 }
 
 /// One song from each of the last six artists listened to, Replay's then YouTube's, as today.

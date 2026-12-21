@@ -21,13 +21,13 @@ const NAME: &str = "spotify.name";
 /// Songs looked up on YouTube Music at once, as today.
 const FINDERS: usize = 6;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 pub(super) use crate::spotify_page::ask;
 
-/// shortcut: no Spotify on macOS and Linux yet, it comes with their sign-in windows.
-#[cfg(not(windows))]
+/// shortcut: no Spotify on Linux yet, it comes with its sign-in window.
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(super) fn ask(_: &str, _: Value) -> Result<Value> {
-    anyhow::bail!("Spotify only works on Windows so far")
+    anyhow::bail!("Spotify works on Windows and macOS only so far")
 }
 
 pub(super) fn join(app: &App, screen: &Screen) {
@@ -38,7 +38,7 @@ pub(super) fn join(app: &App, screen: &Screen) {
     view.set_name(name.unwrap_or_default().into());
     let on = screen.clone();
     view.on_retry(move || show(&on, PAGE));
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         use crate::spotify_page;
 
@@ -60,7 +60,7 @@ pub(super) fn join(app: &App, screen: &Screen) {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn sign_in(screen: &Screen) -> impl Fn() + 'static {
     use std::{cell::RefCell, rc::Rc};
 
@@ -98,7 +98,7 @@ fn sign_in(screen: &Screen) -> impl Fn() + 'static {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn keep_name(screen: &Screen, name: Option<&str>) -> Result<()> {
     let mut store = screen.online.store();
     match name {

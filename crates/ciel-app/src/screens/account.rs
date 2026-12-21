@@ -22,13 +22,13 @@ pub fn join(app: &App, screen: &Screen) {
     show(app, &[], "", screen.online.account() != ANONYMOUS);
     refresh(screen, &channels);
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let sign_in = sign_in(screen, &channels);
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     let sign_in = {
         let window = screen.window.clone();
         move || {
-            let problem = anyhow::anyhow!("Signing in only works on Windows so far.");
+            let problem = anyhow::anyhow!("Signing in works on Windows and macOS only so far.");
             tell(&window.unwrap(), Err(problem));
         }
     };
@@ -149,7 +149,7 @@ fn show(app: &App, accounts: &[youtube::Account], chosen: &str, signed_in: bool)
     account.set_menu(list(rows));
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn sign_in(screen: &Screen, channels: &Channels) -> impl Fn() + 'static {
     use std::{cell::RefCell, rc::Rc};
 

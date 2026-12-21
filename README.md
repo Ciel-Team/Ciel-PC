@@ -61,7 +61,7 @@ Run every check (formatting, lints, the style rules, and the tests) with
 cargo xtask check
 ```
 
-To build the Windows installer and the AI models a release carries into `target/dist`, install [NSIS](https://nsis.sourceforge.io) and run `cargo xtask package`.
+To build the Windows installer and the AI models a release carries into `target/dist`, install [NSIS](https://nsis.sourceforge.io) and run `cargo xtask package`. On a Mac the same command builds `Ciel.app` into `Ciel-<version>-mac-arm64.dmg`; the **Mac release** workflow does it on GitHub and puts the disk image on the release, where a Mac's Ciel finds its updates. Away from Windows there is no tray, taskbar player, mini player, exclusive output, music video or moving artwork.
 
 ## Project layout
 

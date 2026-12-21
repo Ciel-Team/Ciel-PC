@@ -13,10 +13,14 @@ workspace = true
 anyhow.workspace = true
 interprocess = "2.4.11"
 serde_json.workspace = true
-
-[target.'cfg(windows)'.dependencies]
 aes-gcm = "0.11.1"
 base64 = "0.23.1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The Keychain, which keeps the secrets' key on a Mac.
+security-framework = "3"
+
+[target.'cfg(windows)'.dependencies]
 ciel-core = { path = "../ciel-core" }
 windows = { version = "0.62", features = [
     "Foundation",

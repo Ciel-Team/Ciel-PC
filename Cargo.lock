@@ -1066,6 +1066,7 @@ dependencies = [
  "base64",
  "ciel-core",
  "interprocess",
+ "security-framework",
  "serde_json",
  "windows",
  "windows-registry",

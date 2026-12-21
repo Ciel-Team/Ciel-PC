@@ -1,25 +1,19 @@
-//! Secrets that only this person's Windows account can read, sealed the way 2.x seals
-//! them. Either app can therefore open what the other saved.
+//! Secrets that only this person's account can read. On Windows they are sealed the way
+//! 2.x seals them, so either app opens what the other saved; on a Mac the key is kept in
+//! the Keychain.
 //!
-//! shortcut: Windows only, macOS and Linux need theirs before phase 5 saves a secret there.
+//! shortcut: none on Linux yet; it needs the Secret Service when it ships.
 
-use std::{path::Path, ptr};
+use std::path::Path;
 
 use aes_gcm::{
     Aes256Gcm, KeyInit,
     aead::{Aead, Generate, Key, Nonce},
 };
-use anyhow::{Context, Result, anyhow, ensure};
+use anyhow::{Context, Result, anyhow};
 use base64::{Engine, prelude::BASE64_STANDARD};
-use ciel_core::store::{JsonFile, Layout};
-use serde_json::json;
-use windows_sys::Win32::{
-    Foundation::LocalFree,
-    Security::Cryptography::{
-        CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
-    },
-};
 
+#[cfg(windows)]
 const KEY_MARK: &[u8] = b"DPAPI";
 const VALUE_MARK: &[u8] = b"v10";
 const NONCE: usize = 12;
@@ -27,25 +21,8 @@ const NONCE: usize = 12;
 pub struct Secrets(Aes256Gcm);
 
 impl Secrets {
-    /// The key lives in the profile's `Local State`, itself sealed by Windows.
     pub fn open(profile: &Path) -> Result<Self> {
-        let mut state = JsonFile::open(profile.join("Local State"), Layout::Compact)?;
-        let mut section = state.get("os_crypt").cloned().unwrap_or_else(|| json!({}));
-        let key = match section["encrypted_key"].as_str() {
-            Some(sealed) => {
-                let sealed = BASE64_STANDARD.decode(sealed)?;
-                let sealed = sealed.strip_prefix(KEY_MARK).context("not a Windows key")?;
-                windows(sealed, false).context("this Windows account did not make the key")?
-            }
-            None => {
-                let key = Key::<Aes256Gcm>::generate().to_vec();
-                let sealed = [KEY_MARK, &windows(&key, true)?].concat();
-                section["encrypted_key"] = json!(BASE64_STANDARD.encode(sealed));
-                state.set("os_crypt", section);
-                state.save()?;
-                key
-            }
-        };
+        let key = key(profile)?;
         let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| anyhow!("the key is damaged"))?;
         Ok(Self(cipher))
     }
@@ -76,8 +53,63 @@ impl Secrets {
     }
 }
 
+/// On Windows the key lives in the profile's `Local State`, itself sealed by Windows.
+#[cfg(windows)]
+fn key(profile: &Path) -> Result<Vec<u8>> {
+    use ciel_core::store::{JsonFile, Layout};
+    use serde_json::json;
+
+    let mut state = JsonFile::open(profile.join("Local State"), Layout::Compact)?;
+    let mut section = state.get("os_crypt").cloned().unwrap_or_else(|| json!({}));
+    let key = match section["encrypted_key"].as_str() {
+        Some(sealed) => {
+            let sealed = BASE64_STANDARD.decode(sealed)?;
+            let sealed = sealed.strip_prefix(KEY_MARK).context("not a Windows key")?;
+            windows(sealed, false).context("this Windows account did not make the key")?
+        }
+        None => {
+            let key = Key::<Aes256Gcm>::generate().to_vec();
+            let sealed = [KEY_MARK, &windows(&key, true)?].concat();
+            section["encrypted_key"] = json!(BASE64_STANDARD.encode(sealed));
+            state.set("os_crypt", section);
+            state.save()?;
+            key
+        }
+    };
+    Ok(key)
+}
+
+/// On a Mac the key lives in the login Keychain, one for each profile.
+#[cfg(target_os = "macos")]
+fn key(profile: &Path) -> Result<Vec<u8>> {
+    use security_framework::passwords::{get_generic_password, set_generic_password};
+
+    const SERVICE: &str = "Ciel Secrets";
+    /// The Keychain's "no such item": only then is a new key made, never over one it refused.
+    const NOT_THERE: i32 = -25300;
+    let account = profile.to_string_lossy();
+    match get_generic_password(SERVICE, &account) {
+        Ok(key) => Ok(key),
+        Err(problem) if problem.code() == NOT_THERE => {
+            let key = Key::<Aes256Gcm>::generate().to_vec();
+            set_generic_password(SERVICE, &account, &key)?;
+            Ok(key)
+        }
+        Err(problem) => Err(anyhow!("the Keychain refused the key: {problem}")),
+    }
+}
+
 /// Asks Windows to seal or unseal bytes for the signed-in account.
+#[cfg(windows)]
 fn windows(bytes: &[u8], seal: bool) -> Result<Vec<u8>> {
+    use std::ptr;
+
+    use windows_sys::Win32::{
+        Foundation::LocalFree,
+        Security::Cryptography::{
+            CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
+        },
+    };
     let given = CRYPT_INTEGER_BLOB {
         cbData: bytes.len().try_into()?,
         pbData: bytes.as_ptr().cast_mut(),
@@ -111,7 +143,7 @@ fn windows(bytes: &[u8], seal: bool) -> Result<Vec<u8>> {
                 &mut made,
             )
         };
-        ensure!(
+        anyhow::ensure!(
             done != 0,
             "Windows refused: {}",
             std::io::Error::last_os_error()

@@ -6,7 +6,6 @@ mod folders;
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
-    process::Command,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     thread,
 };
@@ -301,16 +300,10 @@ fn remove(screen: &Screen, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Shows a file, or opens a folder, in Windows' file manager.
+/// Shows a file, or opens a folder, in the computer's file manager.
 fn reveal(path: Option<&Path>) {
     let Some(path) = path else { return };
-    let mut explorer = Command::new("explorer");
-    if path.is_file() {
-        explorer.arg(format!("/select,{}", path.display()));
-    } else {
-        explorer.arg(path);
-    }
-    if let Err(problem) = explorer.spawn() {
+    if let Err(problem) = ciel_platform::open::reveal(path) {
         eprintln!("reveal: {problem}");
     }
 }

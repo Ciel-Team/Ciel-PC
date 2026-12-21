@@ -54,17 +54,23 @@ pub fn package() -> Result<()> {
     fs::create_dir_all(&dist)?;
     let version =
         version(&fs::read_to_string("Cargo.toml")?).context("no version in Cargo.toml")?;
-    let icon = newest(&release.join("build"), "ciel-app", "out/icon.ico")
-        .context("build ciel-app first")?;
-    let done = Command::new(makensis()?)
-        .current_dir(&dist)
-        .arg("/NOCD")
-        .arg(format!("/DVERSION={version}"))
-        .arg(format!("/DAPP={}", release.display()))
-        .arg(format!("/DICON={}", icon.display()))
-        .arg(root.join("installer/ciel.nsi"))
-        .status()?;
-    ensure!(done.success(), "makensis failed");
+    #[cfg(target_os = "macos")]
+    super::mac::package(&release, &dist, &version)?;
+    #[cfg(not(target_os = "macos"))]
+    {
+        ensure!(cfg!(windows), "Ciel is packaged on Windows and macOS only");
+        let icon = newest(&release.join("build"), "ciel-app", "out/icon.ico")
+            .context("build ciel-app first")?;
+        let done = Command::new(makensis()?)
+            .current_dir(&dist)
+            .arg("/NOCD")
+            .arg(format!("/DVERSION={version}"))
+            .arg(format!("/DAPP={}", release.display()))
+            .arg(format!("/DICON={}", icon.display()))
+            .arg(root.join("installer/ciel.nsi"))
+            .status()?;
+        ensure!(done.success(), "makensis failed");
+    }
     for model in MODELS {
         let model = Path::new(model);
         fs::copy(
@@ -113,6 +119,7 @@ fn version(manifest: &str) -> Option<String> {
 
 /// The newest `<folder>/<prefix>*/<file>` or `<folder>/<prefix>/*/<file>`: cargo keeps one
 /// per build of ciel-app, in either layout depending on its version.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 fn newest(folder: &Path, prefix: &str, file: &str) -> Option<PathBuf> {
     fs::read_dir(folder)
         .ok()?
@@ -128,7 +135,48 @@ fn newest(folder: &Path, prefix: &str, file: &str) -> Option<PathBuf> {
         .map(|(_, path)| path)
 }
 
+/// The Mac app's Info.plist. Finding phones asks for the local network, as `_ciel._tcp`.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn mac_info(version: &str) -> String {
+    let pairs = [
+        ("CFBundleName", "Ciel"),
+        ("CFBundleDisplayName", "Ciel"),
+        ("CFBundleIdentifier", ciel_core::identity::APP_ID),
+        ("CFBundleExecutable", "ciel"),
+        ("CFBundleIconFile", "ciel"),
+        ("CFBundlePackageType", "APPL"),
+        ("CFBundleShortVersionString", version),
+        ("CFBundleVersion", version),
+        ("LSMinimumSystemVersion", "11.0"),
+        ("LSApplicationCategoryType", "public.app-category.music"),
+        (
+            "NSLocalNetworkUsageDescription",
+            "Ciel finds your phone on this network to play there and share addons.",
+        ),
+    ];
+    let pairs: String = pairs
+        .iter()
+        .map(|(key, value)| format!("\t<key>{key}</key>\n\t<string>{value}</string>\n"))
+        .collect();
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n{pairs}\t<key>NSHighResolutionCapable</key>\n\t<true/>\n\t<key>NSBonjourServices</key>\n\t<array>\n\t\t<string>_ciel._tcp</string>\n\t</array>\n</dict>\n</plist>\n"
+    )
+}
+
+/// A Mac icon file holding one 1024-pixel PNG as it is (`ic10`); macOS scales it down.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn icns(png: &[u8]) -> Vec<u8> {
+    let entry = 8 + png.len() as u32;
+    let mut icns = b"icns".to_vec();
+    icns.extend((8 + entry).to_be_bytes());
+    icns.extend(b"ic10");
+    icns.extend(entry.to_be_bytes());
+    icns.extend(png);
+    icns
+}
+
 /// `MAKENSIS`, else the NSIS electron-builder keeps in its cache.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn makensis() -> Result<PathBuf> {
     if let Some(path) = env::var_os("MAKENSIS") {
         return Ok(path.into());
@@ -143,6 +191,17 @@ fn makensis() -> Result<PathBuf> {
         .map(|entry| entry.path().join("Bin/makensis.exe"))
         .find(|path| path.is_file())
         .context("no makensis: set MAKENSIS, or build 2.x once so electron-builder fetches NSIS")
+}
+
+#[test]
+fn the_mac_app_says_what_it_is() {
+    let info = mac_info("3.1.0");
+    assert!(info.contains("<key>CFBundleExecutable</key>\n\t<string>ciel</string>"));
+    assert!(info.contains("<string>3.1.0</string>") && info.contains("_ciel._tcp"));
+    let icon = icns(b"\x89PNG");
+    assert_eq!(icon.len(), 20);
+    assert_eq!(&icon[4..8], &20u32.to_be_bytes());
+    assert_eq!(&icon[8..12], b"ic10");
 }
 
 #[test]

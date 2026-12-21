@@ -67,9 +67,8 @@ impl Browse {
 /// The feed's countries, else this computer's: where the season is decided.
 pub(super) fn countries() -> Vec<String> {
     let chosen = ciel_core::choices::feed_countries();
-    #[cfg(windows)]
     if chosen.is_empty() {
-        return ciel_platform::windows::country()
+        return ciel_platform::locale::country()
             .map(|(code, _)| code)
             .into_iter()
             .collect();
@@ -77,16 +76,16 @@ pub(super) fn countries() -> Vec<String> {
     chosen
 }
 
+/// The time on this computer's clock.
 pub(super) fn now() -> When {
-    #[cfg(windows)]
-    return ciel_platform::windows::local_time();
-    // shortcut: noon on a weekday away from Windows, until Ciel runs elsewhere.
-    #[cfg(not(windows))]
+    use chrono::{Datelike, Timelike};
+
+    let now = chrono::Local::now();
     When {
-        year: 2026,
-        month: 3,
-        day: 3,
-        weekday: 2,
-        hour: 12,
+        year: now.year(),
+        month: now.month(),
+        day: now.day(),
+        weekday: now.weekday().num_days_from_sunday(),
+        hour: now.hour(),
     }
 }

@@ -6,7 +6,6 @@
 use std::{
     fs,
     path::PathBuf,
-    process::Command,
     sync::{
         Arc, Mutex, PoisonError,
         atomic::{AtomicBool, Ordering::Relaxed},
@@ -131,13 +130,9 @@ pub fn join(app: &App, screen: &Screen) {
         let Some(file) = lock(&kept).ready.clone() else {
             return;
         };
-        // 2.x's NSIS switches, which installer/ciel.nsi takes too: /S quietly, --force-run to reopen.
-        match Command::new(&file)
-            .args(["--updated", "/S", "--force-run"])
-            .spawn()
-        {
-            // Ciel then closes as usual, saving its place, before the installer replaces it.
-            Ok(_) => {
+        match updates::install(&file) {
+            // Ciel then closes as usual, saving its place, before it is replaced.
+            Ok(()) => {
                 let _ = slint::quit_event_loop();
             }
             Err(problem) => {
@@ -204,7 +199,7 @@ pub fn join(app: &App, screen: &Screen) {
     });
 
     soft.on_open_releases(|| {
-        let _ = Command::new("explorer").arg(RELEASES_PAGE).spawn();
+        let _ = ciel_platform::open::link(RELEASES_PAGE);
     });
 }
 
