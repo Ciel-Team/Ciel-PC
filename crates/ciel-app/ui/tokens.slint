@@ -9,6 +9,9 @@ export global Look {
     in-out property <string> theme: "system";
     in-out property <string> palette: "ciel";
     in-out property <string> accent: "neutral";
+    // Accent "custom": one of the phone's twelve colours, or a colour code.
+    in-out property <color> custom-accent: #2b45d8;
+    callback accent-code(string);
     in-out property <bool> sidebar-collapsed;
     in-out property <bool> welcomed: true;
     // Full Screen Theme: "simple", or "glassy" for frosted round buttons.
@@ -72,8 +75,8 @@ export global Colors {
     out property <color> focus: #007aff;
 
     // The accent: for text and icons, and behind white text.
-    out property <color> key: Look.accent == "blue" ? root.pick(#0066cc, #64aaff) : Look.accent == "purple" ? root.pick(#8232b5, #bf5af2) : Look.accent == "pink" ? root.pick(#b72e55, #ff7894) : root.pick(#484852, #e5e5ea);
-    out property <color> key-fill: Look.accent == "blue" ? #0066cc : Look.accent == "purple" ? #8232b5 : Look.accent == "pink" ? #b72e55 : #555560;
+    out property <color> key: Look.accent == "custom" ? Look.custom-accent : Look.accent == "blue" ? root.pick(#0066cc, #64aaff) : Look.accent == "purple" ? root.pick(#8232b5, #bf5af2) : Look.accent == "pink" ? root.pick(#b72e55, #ff7894) : root.pick(#484852, #e5e5ea);
+    out property <color> key-fill: Look.accent == "custom" ? Look.custom-accent : Look.accent == "blue" ? #0066cc : Look.accent == "purple" ? #8232b5 : Look.accent == "pink" ? #b72e55 : #555560;
 
     out property <color> divider: root.clear(#00000026, #ffffff1a, #0000004d, #ffffff4d);
     out property <color> menu-edge: root.clear(#3c3c434a, #ebebf530, #000000c2, #ffffffb3);

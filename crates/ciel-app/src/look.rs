@@ -16,7 +16,7 @@ const MOST_BLUR: f64 = 20.0;
 
 const THEMES: [&str; 3] = ["system", "light", "dark"];
 const PALETTES: [&str; 3] = ["ciel", "midnight", "black"];
-const ACCENTS: [&str; 4] = ["neutral", "blue", "purple", "pink"];
+const ACCENTS: [&str; 5] = ["neutral", "blue", "purple", "pink", "custom"];
 
 pub fn join(app: &App, online: &Online) {
     let look = app.global::<Look>();
@@ -29,6 +29,9 @@ pub fn join(app: &App, online: &Online) {
     look.set_theme(one_of(&THEMES, &saved["theme"]).into());
     look.set_palette(one_of(&PALETTES, &saved["palette"]).into());
     look.set_accent(one_of(&ACCENTS, &saved["accent"]).into());
+    if let Some(color) = saved["accentColor"].as_str().and_then(color_code) {
+        look.set_custom_accent(color);
+    }
     look.set_sidebar_collapsed(saved["sidebarCollapsed"] == true);
     look.set_welcomed(saved["welcomed"] == true);
     look.set_full_screen_theme(one_of(&["simple", "glassy"], &saved["fullScreenTheme"]).into());
@@ -53,7 +56,40 @@ pub fn join(app: &App, online: &Online) {
         }
     });
 
+    let window = app.as_weak();
+    look.on_accent_code(move |code| {
+        let app = window.unwrap();
+        let look = app.global::<Look>();
+        let Some(color) = color_code(&code) else {
+            return;
+        };
+        look.set_custom_accent(color);
+        look.set_accent("custom".into());
+        look.invoke_save();
+    });
+
     follow_computer(app);
+}
+
+/// "#2B45D8", "2b45d8" or "#25d": a colour code as typed, opaque.
+fn color_code(code: &str) -> Option<slint::Color> {
+    let hex = code.trim().trim_start_matches('#');
+    let hex: String = match hex.len() {
+        3 => hex.chars().flat_map(|c| [c, c]).collect(),
+        6 => hex.to_owned(),
+        _ => return None,
+    };
+    let rgb = u32::from_str_radix(&hex, 16).ok()?;
+    Some(slint::Color::from_argb_encoded(0xff00_0000 | rgb))
+}
+
+fn code_of(color: slint::Color) -> String {
+    format!(
+        "#{:02X}{:02X}{:02X}",
+        color.red(),
+        color.green(),
+        color.blue()
+    )
 }
 
 fn save(look: &Look, file: &mut JsonFile) {
@@ -61,6 +97,7 @@ fn save(look: &Look, file: &mut JsonFile) {
         "theme": look.get_theme().as_str(),
         "palette": look.get_palette().as_str(),
         "accent": look.get_accent().as_str(),
+        "accentColor": code_of(look.get_custom_accent()),
         "sidebarCollapsed": look.get_sidebar_collapsed(),
         "welcomed": look.get_welcomed(),
         "fullScreenTheme": look.get_full_screen_theme().as_str(),
@@ -102,6 +139,21 @@ fn follow_computer(app: &App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn colour_codes_read_as_typed() {
+        let blue = slint::Color::from_rgb_u8(0x2b, 0x45, 0xd8);
+        assert_eq!(color_code("#2B45D8"), Some(blue));
+        assert_eq!(color_code(" 2b45d8 "), Some(blue));
+        assert_eq!(
+            color_code("#fff"),
+            Some(slint::Color::from_rgb_u8(255, 255, 255))
+        );
+        assert_eq!(code_of(blue), "#2B45D8");
+        for bad in ["", "#12345", "blue", "#gggggg"] {
+            assert_eq!(color_code(bad), None, "{bad}");
+        }
+    }
 
     #[test]
     fn an_unknown_choice_becomes_the_first() {

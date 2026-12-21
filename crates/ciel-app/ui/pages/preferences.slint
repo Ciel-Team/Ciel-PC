@@ -32,6 +32,9 @@ export global Preferences {
     callback search-countries(string);
     callback toggle-country(string);
     callback reset-countries();
+    // Reset Music Taste: "" at rest, "asking" while the warning shows, "running", then what happened.
+    in-out property <string> taste-state;
+    callback reset-taste();
     // The setting's name in Ciel Desktop, and its new value.
     callback set(string, bool);
 }

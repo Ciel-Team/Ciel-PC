@@ -35,6 +35,41 @@ export component AccountSettings inherits SettingsBody {
                 key: "premiumAudio";
                 checked: Preferences.premium-audio;
             }
+            Line { }
+            SettingRow {
+                icon: Icons.history;
+                title: "Reset Music Taste";
+                detail: Preferences.taste-state == "running" ? "Wiping…"
+                    : Preferences.taste-state == "" || Preferences.taste-state == "asking"
+                    ? "Start your recommendations from scratch, in Ciel and on YouTube Music."
+                    : Preferences.taste-state;
+                if Preferences.taste-state != "asking" && Preferences.taste-state != "running": Button {
+                    label: "Reset…";
+                    clicked => { Preferences.taste-state = "asking"; }
+                }
+            }
+            if Preferences.taste-state == "asking": VerticalLayout {
+                padding-left: Page.group-inset;
+                padding-right: Page.group-inset;
+                padding-bottom: Page.row-inset;
+                spacing: Page.row-text-gap;
+                Paragraph {
+                    text: "This can't be undone. Ciel forgets the artists you picked at first, and if you're signed in, your whole YouTube Music watch history is wiped from your Google account, so YouTube's own suggestions start over too. Liked songs, playlists, downloads and Replay stay.";
+                    color: Colors.red;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: Page.row-text-gap;
+                    Button {
+                        label: "Wipe It";
+                        clicked => { Preferences.reset-taste(); }
+                    }
+                    Button {
+                        label: "Cancel";
+                        clicked => { Preferences.taste-state = ""; }
+                    }
+                }
+            }
         }
     }
 

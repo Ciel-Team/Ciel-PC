@@ -40,6 +40,7 @@ mod spotify;
 mod starter;
 mod stations;
 mod studio;
+mod taste;
 mod tint;
 mod updates;
 pub(crate) use updates::release_notes;
@@ -115,6 +116,7 @@ pub fn join(
     pages::join(app, &screen);
     addons::join(app, &screen);
     account::join(app, &screen);
+    taste::join(app, &screen);
     song::join(app, &screen);
     covers::join(app, &screen);
     version::join(app, &screen);
