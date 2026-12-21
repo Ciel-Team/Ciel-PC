@@ -7,10 +7,11 @@ fn main() {
 /// The icon and names Windows shows for the program itself.
 #[cfg(windows)]
 fn windows_details() {
-    println!("cargo::rerun-if-changed=assets/icon.png");
+    println!("cargo::rerun-if-changed=assets/brand/snow-original.png");
     let folder = std::env::var("OUT_DIR").expect("cargo sets OUT_DIR");
     let icon = format!("{folder}/icon.ico");
-    image::open("assets/icon.png")
+    // Snow, the usual Ciel icon; the one chosen in Settings is put on the shortcuts.
+    image::open("assets/brand/snow-original.png")
         .expect("the icon should be there")
         .thumbnail(256, 256)
         .save(&icon)

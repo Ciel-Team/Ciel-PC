@@ -3,6 +3,7 @@
 
 pub mod media;
 pub mod screen;
+pub mod shortcut;
 pub mod taskbar;
 pub mod tray;
 

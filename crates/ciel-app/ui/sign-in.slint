@@ -3,7 +3,8 @@ import { Colors, Sizes } from "tokens.slint";
 // The service's own sign-in page fills this window.
 export component SignIn inherits Window {
     title: "Ciel";
-    icon: @image-url("../assets/icon.png");
+    // shortcut: always Snow, not the chosen icon, until sign-in gets the brand like the mini player.
+    icon: @image-url("../assets/brand/snow.png");
     background: Colors.page;
     width: Sizes.sign-in-width;
     height: Sizes.sign-in-height;

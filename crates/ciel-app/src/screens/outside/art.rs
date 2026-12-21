@@ -5,13 +5,15 @@ use slint::{ComponentHandle, Image};
 
 use crate::{App, Music, Outside};
 
-/// The Ciel icons to choose from; the first is the usual one. Each comes in three sizes.
+/// The Ciel icons to choose from; the first is the usual one. Each comes at 256 pixels and
+/// in three tray sizes.
 macro_rules! brands {
     ($($name:literal),*) => {
         [$((
             $name,
             [
-                include_bytes!(concat!("../../../assets/brand/tray-", $name, ".png")).as_slice(),
+                include_bytes!(concat!("../../../assets/brand/", $name, ".png")).as_slice(),
+                include_bytes!(concat!("../../../assets/brand/tray-", $name, ".png")),
                 include_bytes!(concat!("../../../assets/brand/tray-", $name, "@2x.png")),
                 include_bytes!(concat!("../../../assets/brand/tray-", $name, "@3x.png")),
             ],
@@ -19,7 +21,7 @@ macro_rules! brands {
     };
 }
 
-const BRANDS: [(&str, [&[u8]; 3]); 7] = brands!(
+const BRANDS: [(&str, [&[u8]; 4]); 7] = brands!(
     "snow",
     "sky",
     "festive",
@@ -38,13 +40,25 @@ pub fn brand(saved: &str) -> &'static str {
 pub fn tray(chosen: &str) -> Picture {
     let sizes = BRANDS.iter().find(|(name, _)| *name == chosen);
     let (_, sizes) = sizes.unwrap_or(&BRANDS[0]);
-    let size = (screen::screen(None).scale.ceil() as usize).clamp(1, 3) - 1;
+    let size = (screen::screen(None).scale.ceil() as usize).clamp(1, 3);
     let picture = image::load_from_memory(sizes[size]).map(image::DynamicImage::into_rgba8);
     let picture = picture.unwrap_or_default();
     Picture {
         width: picture.width() as i32,
         rgba: picture.into_raw(),
     }
+}
+
+/// The chosen icon as an .ico for the shortcuts: one 256-pixel picture, kept as the PNG it is.
+pub fn ico(chosen: &str) -> Vec<u8> {
+    let sizes = BRANDS.iter().find(|(name, _)| *name == chosen);
+    let png = sizes.unwrap_or(&BRANDS[0]).1[0];
+    // One picture; its entry: 256 by 256 (written 0), 32 bits, its length, and where it starts.
+    let mut ico = vec![0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 32, 0];
+    ico.extend((png.len() as u32).to_le_bytes());
+    ico.extend(22u32.to_le_bytes());
+    ico.extend(png);
+    ico
 }
 
 const SIZE: u32 = 32;
@@ -127,6 +141,10 @@ mod tests {
             assert!(picture.rgba.iter().any(|part| *part > 0), "{name}");
         }
         assert_eq!(brand("sepia"), "snow");
+        let ico = ico("sky");
+        assert_eq!(&ico[22..26], b"\x89PNG");
+        let length = u32::from_le_bytes(ico[14..18].try_into().unwrap());
+        assert_eq!(ico.len() - 22, length as usize);
         for (at, picture) in buttons(false).into_iter().enumerate() {
             assert_eq!(picture.width, 32, "{at}");
             assert!(

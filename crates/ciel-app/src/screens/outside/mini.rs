@@ -35,6 +35,9 @@ impl Hub {
         connect!(self, mini);
         lyrics(self, &mini);
         let outside = mini.global::<Outside>();
+        // Its own window, so its own icon: the one chosen.
+        let main = self.screen.window.unwrap();
+        outside.set_brand(main.global::<Outside>().get_brand());
         outside.on_close(close);
         mini.window().on_close_requested(|| {
             close();

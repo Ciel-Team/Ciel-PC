@@ -135,7 +135,7 @@ export component App inherits Window {
     }
 
     title: "Ciel";
-    icon: Outside.brand == "white-on-black-rounded" ? @image-url("../assets/brand/white-on-black-rounded.png") : Outside.brand == "black-transparent" ? @image-url("../assets/brand/black-transparent.png") : Outside.brand == "white-transparent" ? @image-url("../assets/brand/white-transparent.png") : @image-url("../assets/brand/black-on-white-rounded.png");
+    icon: Outside.picture;
     background: Colors.page;
     default-font-family: Fonts.family;
     no-frame: true;
@@ -184,7 +184,6 @@ export component App inherits Window {
         Rectangle {
             background: Colors.ground;
             animate background { duration: Motion.theme; easing: Motion.glide; }
-
 
             content := Rectangle {
                 x: side.width;

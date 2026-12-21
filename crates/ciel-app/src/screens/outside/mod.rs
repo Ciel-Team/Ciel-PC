@@ -5,6 +5,7 @@
 #[macro_use]
 mod macros;
 mod art;
+mod brand;
 mod mini;
 mod strip;
 mod tray;
@@ -136,16 +137,7 @@ pub(super) fn join(app: &App, screen: &Screen) {
         hub.save(TASKBAR, taskbar);
         hub.place_strip(&app);
     });
-    on!(on_set_brand, |hub, app, brand| {
-        let brand = art::brand(&brand);
-        app.global::<Outside>().set_brand(brand.into());
-        let mut store = hub.screen.online.store();
-        store.desktop.set(BRAND, json!(brand));
-        drop(store);
-        if let Some(tray) = &mut *hub.tray.borrow_mut() {
-            tray.set_picture(&art::tray(brand));
-        }
-    });
+    on!(on_set_brand, |hub, app, brand| hub.set_brand(&app, &brand));
 
     let app = app.as_weak();
     // The window itself is only there once the app runs.
@@ -180,6 +172,7 @@ impl Hub {
         }
         self.place_strip(app);
         follow(app);
+        self.keep_on_shortcuts(app);
         let hub = self.clone();
         self.timer.start(TimerMode::Repeated, LOOK, move || {
             hub.place_strip(&hub.screen.window.unwrap());
