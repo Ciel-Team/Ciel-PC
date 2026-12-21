@@ -93,9 +93,9 @@ impl Extras {
         };
         let new = Switch::new(AtomicBool::new(true));
         std::mem::replace(&mut *lock(switch), new.clone()).store(false, Relaxed);
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         spot.show(app, slint::Image::default());
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         let _ = app;
         new
     }
@@ -139,7 +139,7 @@ impl Screen {
     }
 
     /// Finds a clip and plays it at a spot, if moving covers are wanted at all.
-    /// shortcut: Windows only, like videos; the others when Ciel is made ready for them.
+    /// shortcut: Windows and macOS only, like videos; Linux has no video decoder yet.
     fn roll(
         &self,
         spot: Spot,
@@ -151,11 +151,12 @@ impl Screen {
         if !settings.motion || app.global::<Look>().get_still() {
             return;
         }
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         {
             let screen = self.clone();
             std::thread::spawn(move || {
                 let play = || -> Result<()> {
+                    #[cfg(windows)]
                     if ciel_platform::windows::is_metered() {
                         return Ok(());
                     }
@@ -169,7 +170,7 @@ impl Screen {
                 }
             });
         }
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         let _ = (on, find);
     }
 

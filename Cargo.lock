@@ -1066,6 +1066,8 @@ dependencies = [
  "base64",
  "ciel-core",
  "interprocess",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
  "security-framework",
  "serde_json",
  "windows",

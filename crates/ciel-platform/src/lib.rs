@@ -24,6 +24,10 @@ pub mod shell;
 #[cfg(windows)]
 #[allow(unsafe_code)] // Media Foundation is only reachable through it.
 pub mod video;
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)] // AVFoundation is only reachable through it.
+#[path = "video_mac.rs"]
+pub mod video;
 #[cfg(windows)]
 #[allow(unsafe_code)] // Windows is only reachable through it.
 pub mod windows;

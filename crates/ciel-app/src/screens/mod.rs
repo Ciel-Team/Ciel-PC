@@ -16,7 +16,7 @@ mod lyrics;
 mod mix;
 mod mood_art;
 mod moods;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod motion;
 mod music;
 #[cfg(windows)]
@@ -43,7 +43,7 @@ mod tint;
 mod updates;
 pub(crate) use updates::release_notes;
 mod version;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod video;
 
 use std::{
@@ -137,11 +137,10 @@ pub fn join(
     countries::join(app, &screen);
     settings_search::join(app);
     pipeline::join(app, &screen);
+    #[cfg(any(windows, target_os = "macos"))]
+    video::join(&screen);
     #[cfg(windows)]
-    {
-        video::join(&screen);
-        outside::join(app, &screen);
-    }
+    outside::join(app, &screen);
     Ok((player, replay))
 }
 
