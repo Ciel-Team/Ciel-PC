@@ -106,10 +106,8 @@ impl Replay {
             .into_iter()
             .filter(|s| !known.contains(&s.id))
             .collect();
-        for session in &new {
-            if let Err(problem) = replay::add(&kept.file, session) {
-                eprintln!("replay: {problem:#}");
-            }
+        if let Err(problem) = replay::add_all(&kept.file, &new) {
+            eprintln!("replay: {problem:#}");
         }
         let count = new.len();
         kept.sessions.extend(new);

@@ -29,6 +29,9 @@ const APPS: [&str; 7] = [
 /// Never in a backup: a key with any of these in its name, at any depth.
 const SECRET: [&str; 6] = ["token", "secret", "cookie", "password", "auth", "session"];
 const PREFIX: &str = "desktop.";
+/// The ids that name this one computer to the Ciel server and Listen Together; another
+/// computer taking them would pass for this one.
+const THIS_COMPUTER: [&str; 2] = ["presenceId", "partyDeviceId"];
 
 /// `ciel-backup-2026-12-21.json`, as the phone names it.
 pub fn suggested_name() -> String {
@@ -39,7 +42,8 @@ pub fn suggested_name() -> String {
 pub fn write(version: &str, files: &[(&str, &Value)], sessions: &[Session]) -> Value {
     let mut settings = Map::new();
     for (file, values) in files {
-        for (key, value) in values.as_object().into_iter().flatten() {
+        let own = values.as_object().into_iter().flatten();
+        for (key, value) in own.filter(|(key, _)| !THIS_COMPUTER.contains(&key.as_str())) {
             if let Some(value) = without_secrets(key, value) {
                 let text = json!({ "type": "string", "value": value.to_string() });
                 settings.insert(format!("{PREFIX}{file}.{key}"), text);
@@ -104,6 +108,8 @@ pub fn read(bytes: &[u8]) -> Result<Restored> {
             .as_str()
             .and_then(|text| serde_json::from_str(text).ok());
         match (desktop, parsed) {
+            // Backups written before these ids were left out still hold them.
+            (Some((_, key)), Some(_)) if THIS_COMPUTER.contains(&key) => {}
             (Some((file, key)), Some(value)) => {
                 let file = read.settings.entry(file.to_owned()).or_default();
                 file.insert(key.to_owned(), value);

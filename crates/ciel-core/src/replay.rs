@@ -122,8 +122,19 @@ pub fn load(file: &Path) -> Vec<Session> {
 }
 
 pub fn add(file: &Path, session: &Session) -> Result<()> {
-    let mut line = serde_json::to_string(session)?;
-    line.push('\n');
+    add_all(file, std::slice::from_ref(session))
+}
+
+/// Adds many sessions with the file opened once, as an import brings thousands.
+pub fn add_all(file: &Path, sessions: &[Session]) -> Result<()> {
+    if sessions.is_empty() {
+        return Ok(());
+    }
+    let mut line = String::new();
+    for session in sessions {
+        line.push_str(&serde_json::to_string(session)?);
+        line.push('\n');
+    }
     // After a line a crash cut short, start a new one, or this session is lost with it.
     let mut opened = OpenOptions::new()
         .create(true)

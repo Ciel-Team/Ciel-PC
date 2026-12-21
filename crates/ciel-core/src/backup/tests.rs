@@ -61,3 +61,23 @@ fn reads_the_phones_backup_and_refuses_others() {
     assert!(read(br#"{"app":"ciel","version":9,"settings":{}}"#).is_err());
     assert!(read(b"[]").is_err());
 }
+
+#[test]
+fn a_restore_never_takes_this_computers_ids() {
+    let settings = json!({ "theme": "dark", "presenceId": "pc-a", "partyDeviceId": "pc-a" });
+    let file = write("3.1.0", &[("settings", &settings)], &[]);
+    assert!(!file.to_string().contains("pc-a"));
+    let back = read(file.to_string().as_bytes()).unwrap();
+    assert_eq!(back.settings["settings"].len(), 1);
+
+    // A backup from before the ids were left out.
+    let older = json!({ "app": "ciel", "version": 1, "settings": {
+        "desktop.settings.presenceId": { "type": "string", "value": "\"pc-a\"" },
+        "desktop.settings.theme": { "type": "string", "value": "\"dark\"" },
+    } });
+    let back = read(older.to_string().as_bytes()).unwrap();
+    assert_eq!(
+        back.settings["settings"].keys().collect::<Vec<_>>(),
+        ["theme"]
+    );
+}

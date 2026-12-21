@@ -44,7 +44,8 @@ pub(super) enum Spot {
     Song,
     Album,
     Artist,
-    /// Behind Library's Replay cards.
+    /// Behind Library's Replay cards, where moving pictures play.
+    #[cfg(any(windows, target_os = "macos"))]
     Cards,
 }
 
@@ -91,7 +92,9 @@ impl Extras {
     fn renew(&self, app: &App, spot: Spot) -> Switch {
         let switch = match spot {
             Spot::Song => &self.0.song,
-            Spot::Album | Spot::Artist | Spot::Cards => &self.0.page,
+            Spot::Album | Spot::Artist => &self.0.page,
+            #[cfg(any(windows, target_os = "macos"))]
+            Spot::Cards => &self.0.page,
         };
         let new = Switch::new(AtomicBool::new(true));
         std::mem::replace(&mut *lock(switch), new.clone()).store(false, Relaxed);
