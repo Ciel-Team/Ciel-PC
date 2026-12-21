@@ -16,9 +16,15 @@ pub fn package(release: &Path, dist: &Path, version: &str) -> Result<()> {
     fs::create_dir_all(app.join("Contents/Resources"))?;
     fs::copy(release.join("ciel"), app.join("Contents/MacOS/ciel"))
         .context("build ciel-app first")?;
-    fs::write(app.join("Contents/Info.plist"), super::mac_info(version))?;
+    fs::write(
+        app.join("Contents/Info.plist"),
+        crate::package::mac_info(version),
+    )?;
     let snow = fs::read("crates/ciel-app/assets/brand/snow-original.png")?;
-    fs::write(app.join("Contents/Resources/ciel.icns"), super::icns(&snow))?;
+    fs::write(
+        app.join("Contents/Resources/ciel.icns"),
+        crate::package::icns(&snow),
+    )?;
     run(Command::new("codesign")
         .args(["--force", "--deep", "--sign", "-"])
         .arg(&app))?;

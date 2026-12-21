@@ -5,10 +5,9 @@
 use std::{
     env, fs,
     path::{Path, PathBuf},
-    process::Command,
 };
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 
 const MODELS: [&str; 2] = [
     "crates/ciel-audio/models/beat_this_final0_q8.onnx",
@@ -58,6 +57,8 @@ pub fn package() -> Result<()> {
     super::mac::package(&release, &dist, &version)?;
     #[cfg(not(target_os = "macos"))]
     {
+        use anyhow::ensure;
+        use std::process::Command;
         ensure!(cfg!(windows), "Ciel is packaged on Windows and macOS only");
         let icon = newest(&release.join("build"), "ciel-app", "out/icon.ico")
             .context("build ciel-app first")?;
@@ -137,7 +138,7 @@ fn newest(folder: &Path, prefix: &str, file: &str) -> Option<PathBuf> {
 
 /// The Mac app's Info.plist. Finding phones asks for the local network, as `_ciel._tcp`.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn mac_info(version: &str) -> String {
+pub(crate) fn mac_info(version: &str) -> String {
     let pairs = [
         ("CFBundleName", "Ciel"),
         ("CFBundleDisplayName", "Ciel"),
@@ -165,7 +166,7 @@ fn mac_info(version: &str) -> String {
 
 /// A Mac icon file holding one 1024-pixel PNG as it is (`ic10`); macOS scales it down.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn icns(png: &[u8]) -> Vec<u8> {
+pub(crate) fn icns(png: &[u8]) -> Vec<u8> {
     let entry = 8 + png.len() as u32;
     let mut icns = b"icns".to_vec();
     icns.extend((8 + entry).to_be_bytes());
