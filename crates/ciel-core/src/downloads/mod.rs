@@ -1,5 +1,6 @@
-//! Saved songs: `Music/Ciel/songs`, their lyrics in `lyrics` and moving covers in
-//! `thumbnails`, named and checked as 2.x does, so both apps share the folders.
+//! Saved songs: `Music/Ciel/songs/Artist/Album`, each song's lyrics beside it and the album's
+//! moving cover as `cover.mp4`; a song on no album goes in `Artist`. Names are cleaned as 2.x
+//! does. Songs 2.x saved flat, with lyrics in `lyrics` and covers in `thumbnails`, still count.
 
 mod mp4;
 
@@ -10,7 +11,7 @@ use std::{
     time::SystemTime,
 };
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 pub use mp4::{Tagging, tag};
 
 use crate::store::Library;
@@ -20,6 +21,8 @@ pub const SONG_KINDS: [&str; 12] = [
 ];
 const LYRIC_KINDS: [&str; 2] = ["ttml", "lrc"];
 const ART_KINDS: [&str; 5] = ["mp4", "m4v", "mov", "webm", "ts"];
+/// An album's moving cover is `cover.mp4` in its folder, and isn't one of its songs.
+const COVER: &str = "cover";
 const MOST_SONG: usize = 1 << 30;
 const MOST_LYRICS: usize = 8 << 20;
 const MOST_ART: usize = 128 << 20;
@@ -129,18 +132,35 @@ impl Downloads {
         }
     }
 
-    /// Writes a new file, numbered "(2)" and on when the name is taken by any kind of song.
-    pub fn save_song(&self, name: &str, kind: &str, bytes: &[u8]) -> Result<PathBuf> {
+    /// Where an album's songs go: `songs/Artist/Album`, `songs/Artist` for a song on no album.
+    pub fn folder_for(&self, artist: &str, album: Option<&str>) -> PathBuf {
+        let parts = [Some(artist), album].into_iter().flatten().map(str::trim);
+        let mut folder = self.songs.clone();
+        folder.extend(parts.filter(|part| !part.is_empty()).map(clean_name));
+        folder
+    }
+
+    /// Writes a new file in its album's folder, numbered "(2)" and on when the name is taken
+    /// there by any kind of song.
+    pub fn save_song(
+        &self,
+        artist: &str,
+        album: Option<&str>,
+        title: &str,
+        kind: &str,
+        bytes: &[u8],
+    ) -> Result<PathBuf> {
         let kind = clean_kind(kind);
         if !SONG_KINDS.contains(&kind.as_str()) || bytes.is_empty() || bytes.len() > MOST_SONG {
             bail!("Ciel doesn’t save this kind of file");
         }
-        fs::create_dir_all(&self.songs)?;
-        let taken: Vec<String> = fs::read_dir(&self.songs)?
+        let folder = self.folder_for(artist, album);
+        fs::create_dir_all(&folder)?;
+        let taken: Vec<String> = fs::read_dir(&folder)?
             .filter_map(|entry| entry.ok())
             .map(|entry| stem_of(&entry.path()).to_lowercase())
             .collect();
-        let base = clean_name(name);
+        let base = clean_name(title);
         for n in 1.. {
             let stem = if n == 1 {
                 base.clone()
@@ -150,7 +170,7 @@ impl Downloads {
             if taken.contains(&stem.to_lowercase()) {
                 continue;
             }
-            let path = self.songs.join(format!("{stem}.{kind}"));
+            let path = folder.join(format!("{stem}.{kind}"));
             match write_new(&path, bytes) {
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
                 done => return done.map(|()| path).context("could not save the song"),
@@ -159,8 +179,8 @@ impl Downloads {
         unreachable!("the numbers go on")
     }
 
-    /// Lyrics are named after the song's file, and replace older ones.
-    pub fn save_lyrics(&self, stem: &str, kind: &str, text: &str) -> Result<PathBuf> {
+    /// Lyrics go beside their song, named after it, and replace older ones.
+    pub fn save_lyrics(&self, song: &Path, kind: &str, text: &str) -> Result<PathBuf> {
         let kind = clean_kind(kind);
         if !LYRIC_KINDS.contains(&kind.as_str())
             || text.trim().is_empty()
@@ -168,61 +188,35 @@ impl Downloads {
         {
             bail!("these lyrics can’t be saved");
         }
-        fs::create_dir_all(&self.lyrics)?;
-        let path = self.lyrics.join(format!("{}.{kind}", clean_name(stem)));
+        ensure!(self.holds(song), "lyrics only go beside a saved song");
+        let path = song.with_extension(kind);
         fs::write(&path, text)?;
         Ok(path)
     }
 
-    /// A moving cover; the same file saved twice is kept once.
-    pub fn save_art(&self, name: &str, kind: &str, bytes: &[u8]) -> Result<PathBuf> {
+    /// An album's moving cover, `cover.mp4` in its folder; a new one replaces the old.
+    pub fn save_art(&self, artist: &str, album: &str, kind: &str, bytes: &[u8]) -> Result<PathBuf> {
         let kind = clean_kind(kind);
         if !ART_KINDS.contains(&kind.as_str()) || bytes.is_empty() || bytes.len() > MOST_ART {
             bail!("this moving cover can’t be saved");
         }
-        fs::create_dir_all(&self.thumbnails)?;
-        let base = clean_name(name);
-        for n in 1.. {
-            let stem = if n == 1 {
-                base.clone()
-            } else {
-                format!("{base} ({n})")
-            };
-            let path = self.thumbnails.join(format!("{stem}.{kind}"));
-            match write_new(&path, bytes) {
-                Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                    if fs::read(&path).is_ok_and(|old| old == bytes) {
-                        return Ok(path);
-                    }
-                }
-                done => {
-                    return done
-                        .map(|()| path)
-                        .context("could not save the moving cover");
-                }
-            }
-        }
-        unreachable!("the numbers go on")
+        let folder = self.folder_for(artist, Some(album));
+        fs::create_dir_all(&folder)?;
+        let path = folder.join(format!("{COVER}.{kind}"));
+        fs::write(&path, bytes).context("could not save the moving cover")?;
+        Ok(path)
     }
-
-    /// Every saved song, newest first.
+    /// Every saved song, in every folder, newest first.
     pub fn list(&self) -> Vec<File> {
-        let Ok(entries) = fs::read_dir(&self.songs) else {
-            return Vec::new();
-        };
-        let mut files: Vec<File> = entries
-            .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
-            .filter(|entry| SONG_KINDS.contains(&kind_of(&entry.path()).as_str()))
-            .filter_map(|entry| {
-                let info = entry.metadata().ok()?;
-                let path = entry.path();
-                let lyrics = self.lyrics_kind(&stem_of(&path));
+        let mut files: Vec<File> = songs_in(&self.songs)
+            .into_iter()
+            .filter_map(|path| {
+                let info = fs::metadata(&path).ok()?;
                 Some(File {
                     bytes: info.len(),
                     changed: info.modified().unwrap_or(SystemTime::UNIX_EPOCH),
+                    lyrics: self.lyrics_of(&path).map(|(kind, _)| kind),
                     path,
-                    lyrics,
                 })
             })
             .collect();
@@ -230,9 +224,17 @@ impl Downloads {
         files
     }
 
-    fn lyrics_kind(&self, stem: &str) -> Option<&'static str> {
-        let has = |kind: &str| self.lyrics.join(format!("{stem}.{kind}")).is_file();
-        LYRIC_KINDS.into_iter().find(|kind| has(kind))
+    /// A song's lyrics file: beside it, else where 2.x kept them.
+    fn lyrics_of(&self, song: &Path) -> Option<(&'static str, PathBuf)> {
+        let stem = stem_of(song);
+        let places = |kind: &'static str| {
+            let old = self.lyrics.join(format!("{stem}.{kind}"));
+            [song.with_extension(kind), old].map(|path| (kind, path))
+        };
+        LYRIC_KINDS
+            .into_iter()
+            .flat_map(places)
+            .find(|(_, path)| path.is_file())
     }
 
     /// The lyrics saved beside a song: their kind and text.
@@ -240,16 +242,25 @@ impl Downloads {
         if !self.holds(song) {
             return None;
         }
-        let stem = stem_of(song);
-        LYRIC_KINDS.into_iter().find_map(|kind| {
-            let text = fs::read_to_string(self.lyrics.join(format!("{stem}.{kind}"))).ok()?;
-            (!text.trim().is_empty()).then_some((kind, text))
-        })
+        let (kind, path) = self.lyrics_of(song)?;
+        let text = fs::read_to_string(path).ok()?;
+        (!text.trim().is_empty()).then_some((kind, text))
     }
-
-    /// A song's moving cover: by the song's own name, then "Artist - Album", then the album.
+    /// A song's moving cover: `cover.mp4` beside it or in its album's folder, else where 2.x
+    /// kept them, by the song's own name, then "Artist - Album", then the album.
     /// shortcut: 2.x also reads the tags inside each clip; names cover what both apps save.
     pub fn art_for(&self, song: Option<&Path>, album: &str, artist: &str) -> Option<PathBuf> {
+        let beside = song.and_then(Path::parent).map(Path::to_path_buf);
+        let album_folder = (!album.trim().is_empty()).then(|| self.folder_for(artist, Some(album)));
+        let cover = beside.into_iter().chain(album_folder).find_map(|folder| {
+            ART_KINDS
+                .into_iter()
+                .map(|kind| folder.join(format!("{COVER}.{kind}")))
+                .find(|path| path.is_file())
+        });
+        if cover.is_some() {
+            return cover;
+        }
         let clips: Vec<PathBuf> = fs::read_dir(&self.thumbnails)
             .ok()?
             .filter_map(|entry| entry.ok().map(|e| e.path()))
@@ -275,7 +286,7 @@ impl Downloads {
 
     /// Whether a path is a song inside the songs folder that is still there.
     pub fn holds(&self, path: &Path) -> bool {
-        inside(&self.songs, path) && SONG_KINDS.contains(&kind_of(path).as_str()) && path.is_file()
+        inside(&self.songs, path) && is_song(path) && path.is_file()
     }
 
     /// Deletes a song, its lyrics unless another file shares its name, and its album's
@@ -296,6 +307,7 @@ impl Downloads {
         let shared = self.list().iter().any(|file| same(&file.stem(), &stem));
         if !shared {
             for kind in LYRIC_KINDS {
+                let _ = fs::remove_file(path.with_extension(kind));
                 let _ = fs::remove_file(self.lyrics.join(format!("{stem}.{kind}")));
             }
         }
@@ -308,6 +320,15 @@ impl Downloads {
             && !album_used
         {
             let _ = fs::remove_file(art);
+        }
+        // The album's and artist's folders go once nothing is left in them.
+        for folder in path.ancestors().skip(1) {
+            if !folder.starts_with(&self.songs) || folder == self.songs {
+                break;
+            }
+            if fs::remove_dir(folder).is_err() {
+                break;
+            }
         }
         Ok(())
     }
@@ -330,6 +351,13 @@ pub fn inside(folder: &Path, path: &Path) -> bool {
     }
 }
 
+/// A song by its kind, and not an album's moving cover.
+fn is_song(path: &Path) -> bool {
+    let kind = kind_of(path);
+    let cover = stem_of(path).eq_ignore_ascii_case(COVER) && ART_KINDS.contains(&kind.as_str());
+    SONG_KINDS.contains(&kind.as_str()) && !cover
+}
+
 /// Every song in a folder and the folders inside it, for Local Music.
 pub fn songs_in(folder: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
@@ -343,7 +371,7 @@ pub fn songs_in(folder: &Path) -> Vec<PathBuf> {
             match entry.file_type() {
                 // Links could lead round in circles, so they aren't followed.
                 Ok(kind) if kind.is_dir() => waiting.push(path),
-                Ok(kind) if kind.is_file() && SONG_KINDS.contains(&kind_of(&path).as_str()) => {
+                Ok(kind) if kind.is_file() && is_song(&path) => {
                     found.push(path);
                 }
                 _ => {}

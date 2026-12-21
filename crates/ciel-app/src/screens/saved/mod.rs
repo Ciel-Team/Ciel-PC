@@ -332,7 +332,13 @@ fn a_download_plays_and_says_what_it_is() {
     let _ = std::fs::remove_dir_all(&folder);
     let downloads = Downloads::at(&folder);
     let path = downloads
-        .save_song("One, Two - Title", "m4a", &downloads::tag(&sound, &tags))
+        .save_song(
+            "One, Two",
+            Some("Album"),
+            "Title",
+            "m4a",
+            &downloads::tag(&sound, &tags),
+        )
         .unwrap();
     let entry = read(&path);
     println!(

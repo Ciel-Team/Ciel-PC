@@ -88,18 +88,10 @@ fn save_one(screen: &Screen, track: &Track, want_lyrics: bool, want_art: bool) -
         cover,
         comment: Some(format!("{ADDRESS}{}", track.video_id)),
     };
-    let name = if artist.is_empty() {
-        track.title.clone()
-    } else {
-        format!("{artist} - {}", track.title)
-    };
-    let path = downloads.save_song(&name, "m4a", &downloads::tag(&sound, &tags))?;
-    let stem = path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or_default();
+    let tagged = downloads::tag(&sound, &tags);
+    let path = downloads.save_song(&artist, album.as_deref(), &track.title, "m4a", &tagged)?;
     if let Some(text) = &found {
-        let _ = downloads.save_lyrics(stem, "lrc", text);
+        let _ = downloads.save_lyrics(&path, "lrc", text);
     }
     if want_art && let Some(album) = &album {
         let _ = save_art(screen, &downloads, album, &artist);
@@ -129,11 +121,6 @@ fn save_art(screen: &Screen, downloads: &Downloads, album: &str, artist: &str) -
         album_artist: (!artist.is_empty()).then(|| artist.to_owned()),
         ..Tagging::default()
     };
-    let name = if artist.is_empty() {
-        album.to_owned()
-    } else {
-        format!("{artist} - {album}")
-    };
-    downloads.save_art(&name, "mp4", &downloads::tag(&clip, &tags))?;
+    downloads.save_art(artist, album, "mp4", &downloads::tag(&clip, &tags))?;
     Ok(())
 }

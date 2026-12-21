@@ -20,18 +20,22 @@ fn names_files_as_2x_does() {
 #[test]
 fn saves_lists_and_removes_with_what_belongs_to_it() {
     let downloads = folders("life");
-    let first = downloads.save_song("A - Song", "M4A", b"one").unwrap();
-    let second = downloads.save_song("A - Song", "flac", b"two").unwrap();
-    assert_eq!(second.file_name().unwrap(), "A - Song (2).flac");
-    assert!(downloads.save_song("x", "exe", b"no").is_err());
-    downloads
-        .save_lyrics("A - Song", "lrc", "[00:01.00]Hi")
+    let album = Some("Album");
+    let first = downloads
+        .save_song("A", album, "Song", "M4A", b"one")
         .unwrap();
-    let art = downloads.save_art("A - Album", "mp4", b"clip").unwrap();
-    assert_eq!(
-        downloads.save_art("A - Album", "mp4", b"clip").unwrap(),
-        art
-    );
+    let second = downloads
+        .save_song("A", album, "Song", "flac", b"two")
+        .unwrap();
+    assert_eq!(first, downloads.songs.join("A/Album/Song.m4a"));
+    assert_eq!(second.file_name().unwrap(), "Song (2).flac");
+    assert!(downloads.save_song("x", None, "y", "exe", b"no").is_err());
+    let lyrics = downloads
+        .save_lyrics(&first, "lrc", "[00:01.00]Hi")
+        .unwrap();
+    assert_eq!(lyrics, downloads.songs.join("A/Album/Song.lrc"));
+    let art = downloads.save_art("A", "Album", "mp4", b"clip").unwrap();
+    assert_eq!(art, downloads.songs.join("A/Album/cover.mp4"));
     assert_eq!(
         downloads.art_for(Some(&first), "Album", "A"),
         Some(art.clone())
@@ -49,6 +53,11 @@ fn saves_lists_and_removes_with_what_belongs_to_it() {
     assert!(downloads.lyrics_for(&second).is_none());
     downloads.remove(&second, "Album", "A", &[]).unwrap();
     assert!(!art.exists());
+    // Nothing left of the album or the artist, so their folders went too.
+    assert!(!downloads.songs.join("A").exists() && downloads.songs.exists());
+    // A song on no album goes straight in its artist's folder.
+    let single = downloads.save_song("B", None, "One", "m4a", b"x").unwrap();
+    assert_eq!(single, downloads.songs.join("B/One.m4a"));
     assert!(
         downloads
             .remove(&downloads.songs.join("../lyrics"), "", "", &[])
