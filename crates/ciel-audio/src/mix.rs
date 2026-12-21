@@ -145,7 +145,7 @@ impl Mixer {
             lab.run(pairs);
         }
         for sample in pairs.as_flattened_mut() {
-            *sample = sample.clamp(-1.0, 1.0);
+            *sample = soft_clip(*sample);
         }
     }
 
@@ -221,11 +221,32 @@ impl Mixer {
     }
 }
 
+/// Leaves sound below 0.9 alone and bends louder peaks smoothly under 1.0, so a full-scale
+/// song's resampled overshoot (and an EQ boost) rounds off instead of clipping hard.
+fn soft_clip(sample: f32) -> f32 {
+    const KNEE: f32 = 0.9;
+    let size = sample.abs();
+    if size <= KNEE {
+        return sample;
+    }
+    (KNEE + (1.0 - KNEE) * ((size - KNEE) / (1.0 - KNEE)).tanh()).copysign(sample)
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::mpsc::{Sender, channel};
 
     use super::*;
+
+    #[test]
+    fn loud_peaks_bend_under_full_scale() {
+        assert_eq!(soft_clip(0.5), 0.5);
+        assert_eq!(soft_clip(-0.9), -0.9);
+        let bent = soft_clip(1.01);
+        assert!(bent > 0.95 && bent < 1.0, "{bent}");
+        assert!(soft_clip(-4.0) >= -1.0 && soft_clip(f32::MAX) <= 1.0);
+        assert!(soft_clip(0.95) < soft_clip(1.0));
+    }
 
     fn mixer() -> (Sender<Order>, Mixer) {
         let (orders, receive) = channel();
