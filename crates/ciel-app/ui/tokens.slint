@@ -15,12 +15,8 @@ export global Look {
     in-out property <string> full-screen-theme: "simple";
     // Liquid Glass, as on the phone: clear glass on the player bar and popups; off, frosted and tinted.
     in-out property <bool> liquid-glass: true;
-    // The phone's glass tuning (GlassTuning.kt): blur in dp, tint and edge highlight from 0 to 1.
-    in-out property <float> glass-blur-dp: 4;
-    in-out property <float> glass-tint: 0.4;
-    in-out property <float> glass-highlight: 1;
-    // How frosted it is, from clear (0) to thick (1), from the blur: the phone's 4 dp at the middle.
-    out property <float> glass-strength: clamp(glass-blur-dp / 8, 0, 1);
+    // How far Liquid Glass blurs, in dp: Glasmio's regular material is 5; 0 is see-through.
+    in-out property <float> glass-blur-dp: 5;
     in property <bool> contrast;
     // Reduced motion.
     in property <bool> still;
@@ -91,18 +87,18 @@ export global Colors {
     out property <color> on-pill: root.pick(#fff, #000);
 
     // Frosted glass. High contrast makes it solid; Liquid Glass makes it clear, after Glasmio's
-    // regular material: a light frost, the phone's 40% fill, and a bright rim along the top.
+    // regular material: no milky fill (a white 20% in light, none in dark but a slight dimming
+    // where its maximum luma caps bright backdrops), only blur and a lit top edge.
     out property <bool> liquid: Look.liquid-glass && !Look.contrast;
-    out property <color> glass: Look.contrast ? root.pick(#f2f2f2, #0e0e0e) : root.liquid ? root.pick(#fafafa, #1c1c1e).with-alpha(Look.glass-tint) : root.tinted(#f5f5f78c, #26262899, #121b3099, #0e0e0e99);
-    out property <brush> glass-rim: root.liquid ? @linear-gradient(180deg, root.pick(#ffffffe6, #ffffff70).with-alpha(root.amount(0.9, 0.44) * Look.glass-highlight) 0%, root.pick(#ffffff40, #ffffff12) 100%) : root.glass-edge;
-    // Dialogs: the page's colour, or glass a little thicker than the bar's, for reading.
-    out property <color> popup: root.liquid ? root.pick(#fafafa, #1c1c1e).with-alpha(max(0.7, Look.glass-tint)) : root.page;
-    // How far glass blurs, against its usual: the phone's 4 dp is 1.6, none at 0 dp.
+    out property <color> glass: Look.contrast ? root.pick(#f2f2f2, #0e0e0e) : root.liquid ? root.pick(#ffffff33, #00000026) : root.tinted(#f5f5f78c, #26262899, #121b3099, #0e0e0e99);
+    out property <brush> glass-rim: root.liquid ? @linear-gradient(180deg, root.pick(#ffffffe6, #ffffff70) 0%, root.pick(#ffffff40, #ffffff12) 100%) : root.glass-edge;
+    // Dialogs: the page's colour, or the same clear glass dimmed a little more, for reading.
+    out property <color> popup: root.liquid ? root.pick(#ffffff66, #00000066) : root.page;
+    // How far glass blurs, against its usual: Appearance's Blur, 5 dp (Glasmio's) being 2.
     out property <float> glass-blur: root.liquid ? Look.glass-blur-dp / 2.5 : 1;
-    // Liquid frost (pieces/frost.slint): stronger glass is milkier and more lit.
-    out property <color> frost-milk: #ffffff.with-alpha(root.amount(0.12, 0.03) + root.amount(0.25, 0.09) * Look.glass-strength);
-    out property <brush> frost-sheen: @linear-gradient(180deg, #ffffff.with-alpha((root.amount(0.3, 0.08) + root.amount(0.2, 0.1) * Look.glass-strength) * Look.glass-highlight) 0%, #ffffff00 55%);
-    out property <color> frost-rim: #ffffff.with-alpha((root.amount(0.7, 0.16) + 0.14 * Look.glass-strength) * Look.glass-highlight);
+    // Liquid frost (pieces/frost.slint): light along the top and a lit inner rim, nothing milky.
+    out property <brush> frost-sheen: @linear-gradient(180deg, #ffffff.with-alpha(root.amount(0.25, 0.08)) 0%, #ffffff00 40%);
+    out property <color> frost-rim: #ffffff.with-alpha(root.amount(0.6, 0.16));
     out property <color> glass-edge: root.clear(#0000000d, #ffffff40, #000000c2, #ffffffb3);
     out property <color> glass-shadow: root.pick(#0000001a, #00000033);
     out property <color> thick-platter: Look.contrast ? root.pick(#f2f2f2, #0e0e0e) : root.tinted(#f6f6f6b8, #282828b3, #121b30b3, #0e0e0eb3);
@@ -117,7 +113,7 @@ export global Colors {
     out property <color> tile-shade: #00000073;
     out property <color> chart-shade: #00000033;
     out property <color> title-shadow: #00000059;
-    out property <color> info: root.liquid ? #1c1c1e.with-alpha(0.25 + 0.5 * Look.glass-strength) : #18181c94;
+    out property <color> info: root.liquid ? #00000040 : #18181c94;
     out property <brush> info-edge: root.liquid ? @linear-gradient(180deg, #ffffff70 0%, #ffffff12 100%) : #ffffff38;
     out property <color> info-line: #ffffff1c;
     out property <color> info-soft: #ffffff99;

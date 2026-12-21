@@ -1,6 +1,6 @@
 // Liquid frost: what makes blurred glass read as glass. Put it first in a glass panel, under
-// its content: a milky frost, light falling from the top and a lit inner rim,
-// all as strong as Appearance's Blur and Edge Highlight; no grain, as on the phone. Without Liquid Glass it draws nothing.
+// its content: light falling from the top and a lit inner rim, clear as Glasmio's, with no milky
+// fill and no grain. Without Liquid Glass it draws nothing.
 
 import { Colors } from "../tokens.slint";
 import { Piece } from "tokens.slint";
@@ -15,7 +15,6 @@ export component Frost inherits Rectangle {
     visible: Colors.liquid;
     border-radius: root.radius;
     clip: true;
-    background: Colors.frost-milk;
     inner-shadow-color: Colors.frost-rim;
     inner-shadow-blur: Piece.frost-rim;
     inner-shadow-offset-y: Piece.frost-lift;

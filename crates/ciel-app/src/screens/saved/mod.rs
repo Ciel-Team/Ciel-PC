@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 use slint::ComponentHandle;
 
 use super::{Screen, browse::Browse, list, tell};
-use crate::{App, Pages, Saved as View, Toast, player::local};
+use crate::{App, Artist, Lists, Pages, Saved as View, Toast, player::local};
 use download::download;
 use folders::{add_folder, keep_folders, save, show_folders};
 
@@ -136,6 +136,21 @@ pub(super) fn join(app: &App, screen: &Screen, downloads: Downloads) {
         if let Some(track) = on.songs.get(&id) {
             download(&on, vec![track]);
         }
+    });
+    let on = screen.clone();
+    view.on_download_page(move |which| {
+        let app = on.window.unwrap();
+        // shortcut: an artist's top songs and a long playlist's loaded part only; add the
+        // artist's whole catalogue or the playlist's later parts if those are wanted.
+        let rows = if which == "artist" {
+            app.global::<Artist>().get_top_songs()
+        } else {
+            app.global::<Lists>().get_songs()
+        };
+        let tracks = slint::Model::iter(&rows)
+            .filter_map(|row| on.songs.get(&row.id))
+            .collect();
+        download(&on, tracks);
     });
     let on = screen.clone();
     view.on_remove(move |id: slint::SharedString| {

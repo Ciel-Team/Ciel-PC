@@ -11,6 +11,8 @@ use crate::{App, Look, online::Online};
 
 /// 2.x keeps these in its browser's own storage, which isn't one of the files.
 const KEY: &str = "look";
+/// Appearance's Blur slider reaches this many dp; four times Glasmio's 5.
+const MOST_BLUR: f64 = 20.0;
 
 const THEMES: [&str; 3] = ["system", "light", "dark"];
 const PALETTES: [&str; 3] = ["ciel", "midnight", "black"];
@@ -31,17 +33,15 @@ pub fn join(app: &App, online: &Online) {
     look.set_welcomed(saved["welcomed"] == true);
     look.set_full_screen_theme(one_of(&["simple", "glassy"], &saved["fullScreenTheme"]).into());
     look.set_liquid_glass(saved["liquidGlass"] != false);
-    // The phone's names; a Glass Strength saved before them sets the blur.
-    let tuning = &saved["glassTuning"];
+    // The phone's name for it; a Glass Strength saved before it sets the blur.
     let older = saved["glassStrength"]
         .as_f64()
-        .map(|strength| strength * 8.0);
-    let number = |key: &str, usual: f64, most: f64| {
-        tuning[key].as_f64().unwrap_or(usual).clamp(0.0, most) as f32
-    };
-    look.set_glass_blur_dp(number("blurDp", older.unwrap_or(4.0), 40.0));
-    look.set_glass_tint(number("surfaceOpacity", 0.4, 1.0));
-    look.set_glass_highlight(number("highlightOpacity", 1.0, 1.0));
+        .map(|strength| strength * 10.0);
+    let blur = saved["glassTuning"]["blurDp"]
+        .as_f64()
+        .or(older)
+        .unwrap_or(5.0);
+    look.set_glass_blur_dp(blur.clamp(0.0, MOST_BLUR) as f32);
 
     let (window, online) = (app.as_weak(), online.clone());
     look.on_save(move || {
@@ -65,11 +65,7 @@ fn save(look: &Look, file: &mut JsonFile) {
         "welcomed": look.get_welcomed(),
         "fullScreenTheme": look.get_full_screen_theme().as_str(),
         "liquidGlass": look.get_liquid_glass(),
-        "glassTuning": {
-            "blurDp": look.get_glass_blur_dp(),
-            "surfaceOpacity": look.get_glass_tint(),
-            "highlightOpacity": look.get_glass_highlight(),
-        },
+        "glassTuning": { "blurDp": look.get_glass_blur_dp() },
     });
     file.set(KEY, look);
 }

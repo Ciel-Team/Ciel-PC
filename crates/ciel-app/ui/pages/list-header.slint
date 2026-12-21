@@ -9,6 +9,7 @@ import { IconButton } from "../pieces/buttons.slint";
 import { Artwork } from "../pieces/art.slint";
 import { Moving, MovingPicture } from "../motion.slint";
 import { Page } from "tokens.slint";
+import { Saved } from "../saved.slint";
 
 // Shuffle and Add to Library.
 component RoundButton inherits IconButton {
@@ -200,6 +201,13 @@ export component ListHeader inherits Rectangle {
             label: Lists.info.saved ? "Remove from Library" : "Add to Library";
             icon: Lists.info.saved ? Icons.check : Icons.plus;
             clicked => { Lists.save(); }
+        }
+
+        RoundButton {
+            label: "Download";
+            icon: Icons.arrow-down;
+            enabled: Lists.songs.length > 0;
+            clicked => { Saved.download-page("list"); }
         }
 
         if !Lists.info.album: RoundButton {

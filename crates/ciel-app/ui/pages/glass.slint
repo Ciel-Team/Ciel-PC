@@ -1,26 +1,13 @@
-// Appearance's Liquid Glass, as on the phone: on by default, frosted, with its presets and its
-// Material sliders (GlassTuningDialog.kt). The lens stays off, as the phone's Faster Glass has it.
+// Appearance's Liquid Glass: on by default, clear as Glasmio's, with how far it blurs. The lens
+// stays off, as the phone's Faster Glass has it.
 
 import { Colors, Look, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
-import { Segments, Slider, Switch } from "../pieces/controls.slint";
+import { Slider, Switch } from "../pieces/controls.slint";
 import { Line, SettingRow } from "rows.slint";
 import { Page } from "tokens.slint";
 
 export component GlassRows inherits VerticalLayout {
-    // The phone's presets: blur in dp, tint and edge highlight.
-    property <string> preset: Look.glass-blur-dp == 4 && Look.glass-tint == 0.4 && Look.glass-highlight == 1 ? "ciel"
-        : Look.glass-blur-dp == 3 && Look.glass-tint == 0.5 && Look.glass-highlight == 0.33 ? "vivid"
-        : Look.glass-blur-dp == 20 && Look.glass-tint == 0.55 && Look.glass-highlight == 1 ? "frosted"
-        : Look.glass-blur-dp == 4 && Look.glass-tint == 0.18 && Look.glass-highlight == 1 ? "clear" : "";
-
-    function tune(blur: float, tint: float, highlight: float) {
-        Look.glass-blur-dp = blur;
-        Look.glass-tint = tint;
-        Look.glass-highlight = highlight;
-        Look.save();
-    }
-
     SettingRow {
         icon: Icons.layers;
         title: "Liquid Glass";
@@ -39,72 +26,18 @@ export component GlassRows inherits VerticalLayout {
 
     if Look.liquid-glass: SettingRow {
         icon: Icons.layers;
-        title: "Glass Preset";
-        Segments {
-            label: "Glass Preset";
-            value: root.preset;
-            choices: [
-                { value: "ciel", label: "Ciel" },
-                { value: "vivid", label: "Vivid" },
-                { value: "frosted", label: "Frosted" },
-                { value: "clear", label: "Clear" },
-            ];
-            chosen(preset) => {
-                if preset == "ciel" { root.tune(4, 0.4, 1); }
-                if preset == "vivid" { root.tune(3, 0.5, 0.33); }
-                if preset == "frosted" { root.tune(20, 0.55, 1); }
-                if preset == "clear" { root.tune(4, 0.18, 1); }
-            }
-        }
-    }
-
-    if Look.liquid-glass: Line { }
-
-    if Look.liquid-glass: SettingRow {
-        icon: Icons.layers;
         title: "Blur";
-        detail: "Clearer, or more blurred and frosted.";
+        detail: "Clear glass, as Glasmio's: from see-through to softly blurred. 5 dp is the phone's.";
         Slider {
             width: Page.connect-name;
             label: "Blur";
-            value: Look.glass-blur-dp / 40;
+            value: Look.glass-blur-dp / 20;
             value-text: Math.round(Look.glass-blur-dp) + " dp";
-            step: 1 / 40;
-            set(value) => { root.tune(Math.round(value * 40), Look.glass-tint, Look.glass-highlight); }
-        }
-    }
-
-    if Look.liquid-glass: Line { }
-
-    if Look.liquid-glass: SettingRow {
-        icon: Icons.layers;
-        title: "Tint";
-        detail: "How much colour the glass lays over what's behind. Menus and popups keep at least 70%, for reading.";
-        Slider {
-            width: Page.connect-name;
-            label: "Tint";
-            value: Look.glass-tint;
-            value-text: Math.round(Look.glass-tint * 100) + "%";
-            step: 0.01;
-            big-step: 0.1;
-            set(value) => { root.tune(Look.glass-blur-dp, Math.round(value * 100) / 100, Look.glass-highlight); }
-        }
-    }
-
-    if Look.liquid-glass: Line { }
-
-    if Look.liquid-glass: SettingRow {
-        icon: Icons.layers;
-        title: "Edge Highlight";
-        detail: "The bright rim and sheen along the glass's top edge.";
-        Slider {
-            width: Page.connect-name;
-            label: "Edge Highlight";
-            value: Look.glass-highlight;
-            value-text: Math.round(Look.glass-highlight * 100) + "%";
-            step: 0.01;
-            big-step: 0.1;
-            set(value) => { root.tune(Look.glass-blur-dp, Look.glass-tint, Math.round(value * 100) / 100); }
+            step: 1 / 20;
+            set(value) => {
+                Look.glass-blur-dp = Math.round(value * 20);
+                Look.save();
+            }
         }
     }
 }

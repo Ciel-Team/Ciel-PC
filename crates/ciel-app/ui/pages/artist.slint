@@ -13,6 +13,7 @@ import { Piece } from "../pieces/tokens.slint";
 import { PageBody } from "page.slint";
 import { Moving, MovingPicture } from "../motion.slint";
 import { Page } from "tokens.slint";
+import { Saved } from "../saved.slint";
 
 component Hero inherits Rectangle {
     in property <length> room;
@@ -79,6 +80,7 @@ component Hero inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             padding-top: Page.big-play-top;
+            spacing: Page.actions-gap;
             Pressable {
                 width: Page.big-play;
                 height: Page.big-play;
@@ -99,6 +101,20 @@ component Hero inherits Rectangle {
                     source: Icons.play;
                     colorize: Moving.apple ? Colors.ground : Colors.on-color;
                 }
+            }
+
+            IconButton {
+                y: (Page.big-play - Page.header-button) / 2;
+                width: Page.header-button;
+                height: Page.header-button;
+                icon-size: Page.header-icon;
+                label: "Download " + Artist.name + "'s top songs";
+                icon: Icons.arrow-down;
+                tint: Colors.primary;
+                fill: Colors.quinary;
+                hover-fill: Colors.quaternary;
+                enabled: Artist.top-songs.length > 0;
+                clicked => { Saved.download-page("artist"); }
             }
         }
     }

@@ -11,6 +11,8 @@ export global Saved {
     in property <[string]> folders;
     callback look(string);
     callback download(string);
+    // Every song on the open page: "list" (an album or a playlist) or "artist".
+    callback download-page(string);
     callback remove(string);
     callback reveal(string);
     callback open-folder;

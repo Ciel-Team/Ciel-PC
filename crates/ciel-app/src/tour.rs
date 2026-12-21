@@ -7,18 +7,18 @@ use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::{App, Discord, Look, Music, Pages, SoftwareUpdate};
 
-/// Each step: the page, the popup over it, and the glass (blur in dp, tint, edge highlight).
-type Step = (&'static str, &'static str, (f32, f32, f32));
-const CIEL: (f32, f32, f32) = (4.0, 0.4, 1.0);
+/// Each step: the page, the popup over it, and how far the glass blurs, in dp.
+type Step = (&'static str, &'static str, f32);
+const CIEL: f32 = 5.0;
 const STEPS: [Step; 10] = [
     ("/library", "", CIEL),
     ("/library", "", CIEL),
     ("/settings/account", "", CIEL),
     ("/settings/appearance", "", CIEL),
     ("/settings/appearance", "pipeline", CIEL),
-    ("/settings/appearance", "pipeline", (3.0, 0.5, 0.33)),
-    ("/settings/appearance", "pipeline", (20.0, 0.55, 1.0)),
-    ("/settings/appearance", "pipeline", (4.0, 0.18, 1.0)),
+    ("/settings/appearance", "pipeline", 0.0),
+    ("/settings/appearance", "pipeline", 12.0),
+    ("/settings/appearance", "pipeline", 20.0),
     ("/settings/desktop", "", CIEL),
     ("/settings/desktop", "", CIEL),
 ];
@@ -42,18 +42,14 @@ pub fn start(app: &App) {
     let (window, step) = (app.as_weak(), Rc::new(Cell::new(0)));
     let timer = Timer::default();
     timer.start(TimerMode::Repeated, STEP, move || {
-        let (Some(app), Some((page, dialog, (blur, tint, edge)))) =
-            (window.upgrade(), STEPS.get(step.get()))
+        let (Some(app), Some((page, dialog, blur))) = (window.upgrade(), STEPS.get(step.get()))
         else {
             return;
         };
         if *dialog == "pipeline" {
             app.global::<crate::Pipeline>().invoke_open();
         }
-        let look = app.global::<Look>();
-        look.set_glass_blur_dp(*blur);
-        look.set_glass_tint(*tint);
-        look.set_glass_highlight(*edge);
+        app.global::<Look>().set_glass_blur_dp(*blur);
         if app.global::<Pages>().get_page() != *page {
             app.global::<Pages>().invoke_open((*page).into());
         }
