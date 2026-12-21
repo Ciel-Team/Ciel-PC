@@ -62,8 +62,7 @@ component SectionRow inherits Pressable {
     }
 }
 
-// The sections, then the newest playlists and albums when signed in.
-// shortcut: Replay joins the list with phase 8.
+// The sections, Replay's cards, then the newest playlists and albums when signed in.
 export component LibraryPage inherits PageBody {
     property <[Section]> sections: [
         { title: "Playlists", icon: Icons.list-music, page: "/library/playlists" },

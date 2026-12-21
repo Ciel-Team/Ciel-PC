@@ -4,6 +4,10 @@ use std::collections::HashSet;
 
 use anyhow::{Result, ensure};
 
+mod places;
+
+pub use self::places::is_summer;
+use self::places::regional_words;
 use crate::{
     model::{Item, Kind, Layout, Link, Shelf, Track},
     youtube::YouTube,
@@ -201,10 +205,7 @@ fn has_word(text: &str, word: &str) -> bool {
 
 /// Seven suggestions for now, in today's order: what the activity asks for, then the season,
 /// then the hour's own moods, turning a little each hour.
-///
-/// shortcut: summer never comes up, since today decides it by the feed's countries and the
-/// device's, which Ciel-Slint doesn't keep yet; add it with the country setting.
-pub fn suggested(now: When, activity: &str) -> Vec<&'static Mood> {
+pub fn suggested(now: When, activity: &str, countries: &[String]) -> Vec<&'static Mood> {
     let hour = now.hour;
     let turn = (now.day_number() + i64::from(hour)) as usize;
     let suited = for_the_hour(hour);
@@ -215,6 +216,7 @@ pub fn suggested(now: When, activity: &str) -> Vec<&'static Mood> {
         .map_or(&[][..], |(_, moods)| &moods[..]);
     let weekend = now.weekday == 0 || now.weekday == 6;
     let holiday = (now.month == 12 && now.day >= 20) || (now.month == 1 && now.day <= 3);
+    let summer = is_summer(now, countries);
     let extra = [
         "CHILL",
         "FEEL_GOOD",
@@ -231,13 +233,14 @@ pub fn suggested(now: When, activity: &str) -> Vec<&'static Mood> {
         .into_iter()
         .chain(asked.iter().copied())
         .chain((weekend && hour >= 12).then_some("WEEKEND"))
+        .chain((summer && (9..=19).contains(&hour)).then_some("SUMMERTIME"))
         .chain(holiday.then_some("HOLIDAY"))
         .chain(suited[start..].iter().chain(&suited[..start]).copied())
         .chain(extra[at..].iter().chain(&extra[..at]).copied());
     let mut chosen: Vec<&str> = Vec::new();
     for id in candidates {
         let out_of_season = match id {
-            "SUMMERTIME" => true,
+            "SUMMERTIME" => !summer,
             "HOLIDAY" => !holiday,
             "WEEKEND" => !weekend,
             _ => false,
@@ -260,14 +263,12 @@ pub fn link(mood: &Mood) -> Link {
     }
 }
 
-/// The playlists from the shelf whose title suits the mood best.
-pub fn playlists<'a>(shelves: &'a [Shelf], mood: &Mood) -> Vec<&'a Item> {
-    let fits = |shelf: &Shelf| {
+/// The playlists from the shelf whose title suits the mood best; among equals, the one
+/// with most of `regional`'s words.
+pub fn playlists<'a>(shelves: &'a [Shelf], mood: &Mood, regional: &[&str]) -> Vec<&'a Item> {
+    let count = |shelf: &Shelf, words: &[&str]| {
         let title = shelf.title.to_lowercase();
-        mood.words
-            .iter()
-            .filter(|word| title.contains(*word))
-            .count()
+        words.iter().filter(|word| title.contains(*word)).count()
     };
     let is_list = |item: &&Item| {
         let id = item.id.as_str();
@@ -275,24 +276,53 @@ pub fn playlists<'a>(shelves: &'a [Shelf], mood: &Mood) -> Vec<&'a Item> {
             || (item.kind == Kind::Playlist
                 && ["RD", "PL", "OLAK"].iter().any(|p| id.starts_with(p)))
     };
-    let shelves: Vec<(usize, Vec<&Item>)> = shelves
+    let shelves: Vec<(usize, usize, Vec<&Item>)> = shelves
         .iter()
-        .map(|shelf| (fits(shelf), shelf.items.iter().filter(is_list).collect()))
-        .filter(|(_, items): &(usize, Vec<&Item>)| !items.is_empty())
+        .map(|shelf| {
+            let items = shelf.items.iter().filter(is_list).collect();
+            (count(shelf, mood.words), count(shelf, regional), items)
+        })
+        .filter(|(_, _, items): &(usize, usize, Vec<&Item>)| !items.is_empty())
         .collect();
-    let best = shelves.iter().map(|(fit, _)| *fit).max();
+    let best = shelves.iter().map(|(fit, _, _)| *fit).max();
     shelves
         .into_iter()
-        .find(|(fit, _)| Some(*fit) == best)
-        .map(|(_, items)| items)
+        .filter(|(fit, _, _)| Some(*fit) == best)
+        .min_by_key(|(_, regional, _)| std::cmp::Reverse(*regional))
+        .map(|(_, _, items)| items)
         .unwrap_or_default()
 }
 
-/// Up to 60 songs, shuffled, from three of the playlists that suit the mood, as today.
-///
-/// shortcut: from the one country YouTube picks, where today mixes every feed country's.
+/// Up to 60 songs, shuffled, from three of the playlists that suit the mood in each feed
+/// country (or the one YouTube picks), as today.
 pub fn mix(youtube: &YouTube, mood: &Mood) -> Result<Vec<Track>> {
-    let mut page = youtube.browse(&link(mood))?.data;
+    let countries = youtube.countries(&crate::choices::feed_countries());
+    let found: Vec<Vec<Track>> = std::thread::scope(|scope| {
+        let asks: Vec<_> = countries
+            .iter()
+            .map(|country| scope.spawn(move || in_country(youtube, mood, country)))
+            .collect();
+        asks.into_iter().filter_map(|ask| ask.join().ok()).collect()
+    });
+    let mut seen = HashSet::new();
+    let mut tracks: Vec<Track> = found
+        .into_iter()
+        .flatten()
+        .filter(|track| !track.video_id.is_empty() && seen.insert(track.video_id.clone()))
+        .collect();
+    ensure!(!tracks.is_empty(), "Couldn’t load {}", mood.title);
+    fastrand::shuffle(&mut tracks);
+    tracks.truncate(60);
+    Ok(tracks)
+}
+
+/// One country's songs for the mood, from three of its six best playlists.
+fn in_country(youtube: &YouTube, mood: &Mood, country: &str) -> Vec<Track> {
+    let youtube = youtube.in_country(country);
+    let Ok(page) = youtube.browse(&link(mood)) else {
+        return Vec::new();
+    };
+    let mut page = page.data;
     if !page.grid.is_empty() {
         page.shelves.push(Shelf {
             title: page.title.clone(),
@@ -302,21 +332,15 @@ pub fn mix(youtube: &YouTube, mood: &Mood) -> Result<Vec<Track>> {
             see_all: None,
         });
     }
-    let mut chosen: Vec<&Item> = playlists(&page.shelves, mood);
+    let mut chosen: Vec<&Item> = playlists(&page.shelves, mood, regional_words(country));
     chosen.truncate(6);
     fastrand::shuffle(&mut chosen);
-    let mut seen = HashSet::new();
-    let mut tracks: Vec<Track> = chosen
+    chosen
         .iter()
         .take(3)
         .filter_map(|item| youtube.playlist(item.id.trim_start_matches("VL")).ok())
         .flat_map(|part| part.data.tracks)
-        .filter(|track| !track.video_id.is_empty() && seen.insert(track.video_id.clone()))
-        .collect();
-    ensure!(!tracks.is_empty(), "Couldn’t load {}", mood.title);
-    fastrand::shuffle(&mut tracks);
-    tracks.truncate(60);
-    Ok(tracks)
+        .collect()
 }
 
 /// Each mood's line on its Picked for you card, from today's liveMoods.ts.

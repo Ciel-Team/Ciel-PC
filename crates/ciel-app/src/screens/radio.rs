@@ -1,7 +1,8 @@
 //! The Radio page: find a song to start a station, or pick one started before, one of
 //! your mixes, or a song from your country's chart.
 //!
-//! shortcut: the history's songs come from YouTube alone; Replay's join them in phase 8.
+//! shortcut: the history's songs come from YouTube alone, where 2.x adds Replay's own;
+//! join them if people who aren't signed in miss songs to start from.
 
 use std::{
     collections::HashSet,

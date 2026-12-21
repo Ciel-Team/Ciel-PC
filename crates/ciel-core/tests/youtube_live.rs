@@ -74,6 +74,11 @@ fn every_page_answers() {
     assert!(chart.len() > 20 && found > 2);
     let chill = moods::MOODS.iter().find(|mood| mood.title == "Chill");
     assert!(moods::mix(&youtube, chill.unwrap()).unwrap().len() > 20);
+    // Two feed countries mix both, each from its own playlists.
+    ciel_core::choices::set_feed_countries(vec!["IN".into(), "US".into()]);
+    let both = moods::mix(&youtube, chill.unwrap());
+    ciel_core::choices::set_feed_countries(Vec::new());
+    assert!(both.unwrap().len() > 20);
 
     // Signed out, the library is empty rather than a fault.
     assert!(

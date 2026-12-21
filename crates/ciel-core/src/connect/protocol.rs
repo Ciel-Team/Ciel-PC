@@ -162,7 +162,7 @@ impl Control {
 }
 
 /// What goes either way once the session is sealed.
-// shortcut: the addon relay, lyrics and likes are read as Other and left unanswered; add them with the phase that shares addons.
+/// Anything else a phone sends is read as Other and left unanswered.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "camelCase")]
 pub enum Message {

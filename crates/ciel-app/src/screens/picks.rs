@@ -84,7 +84,8 @@ impl Picks {
                     .iter()
                     .filter_map(|id| youtube.artist(id).ok())
                     .collect();
-                let mood = moods::suggested(super::moods::now(), &activity)[0];
+                let mood =
+                    moods::suggested(super::moods::now(), &activity, &super::moods::countries())[0];
                 anyhow::Ok((picks::build(&shelves, &history, &artists, mood), history))
             },
             move |app, built| {

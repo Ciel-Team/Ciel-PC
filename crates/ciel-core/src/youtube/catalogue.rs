@@ -61,7 +61,7 @@ impl YouTube {
     }
 
     /// The countries asked for, or the one YouTube sees this computer in.
-    fn countries(&self, chosen: &[String]) -> Vec<String> {
+    pub(crate) fn countries(&self, chosen: &[String]) -> Vec<String> {
         match chosen {
             [] => vec![self.country.clone()],
             _ => chosen.to_vec(),

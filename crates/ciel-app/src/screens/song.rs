@@ -254,7 +254,7 @@ fn load_info(screen: &Screen, id: &str) {
 }
 
 /// The first five always show, the rest only when known.
-/// shortcut: which copy plays, its format and loudness join with phase 5's sound work.
+/// Which copy plays and its format are in the Audio Pipeline dialog, not here.
 fn info(track: &Track, found: &Info) -> Vec<InfoRow> {
     let row = |label: &str, value: Option<String>| InfoRow {
         label: label.into(),

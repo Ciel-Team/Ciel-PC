@@ -13,7 +13,7 @@ impl Browse {
     pub(super) fn show_moods(&self, app: &App) {
         let view = app.global::<View>();
         let activity = view.get_activity();
-        let tiles = moods::suggested(now(), &activity)
+        let tiles = moods::suggested(now(), &activity, &countries())
             .into_iter()
             .map(mood_art::tile)
             .collect::<Vec<_>>();
@@ -62,6 +62,19 @@ impl Browse {
             },
         );
     }
+}
+
+/// The feed's countries, else this computer's: where the season is decided.
+pub(super) fn countries() -> Vec<String> {
+    let chosen = ciel_core::choices::feed_countries();
+    #[cfg(windows)]
+    if chosen.is_empty() {
+        return ciel_platform::windows::country()
+            .map(|(code, _)| code)
+            .into_iter()
+            .collect();
+    }
+    chosen
 }
 
 pub(super) fn now() -> When {

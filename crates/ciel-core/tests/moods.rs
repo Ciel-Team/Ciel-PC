@@ -14,7 +14,12 @@ fn at(year: i32, month: u32, day: u32, weekday: u32, hour: u32) -> When {
 }
 
 fn ids(now: When, activity: &str) -> Vec<&'static str> {
-    moods::suggested(now, activity)
+    ids_in(now, activity, &[])
+}
+
+fn ids_in(now: When, activity: &str, countries: &[&str]) -> Vec<&'static str> {
+    let countries: Vec<String> = countries.iter().map(|c| c.to_string()).collect();
+    moods::suggested(now, activity, &countries)
         .iter()
         .map(|mood| mood.id)
         .collect()
@@ -84,11 +89,38 @@ fn a_mood_plays_from_the_shelf_that_suits_it_best() {
         shelf("Sad songs", vec![list("MPREb_album"), list("VLsad")]),
     ];
     let blue = moods::mood("FEELING_BLUE").unwrap();
-    let chosen: Vec<_> = moods::playlists(&shelves, blue)
+    let chosen: Vec<_> = moods::playlists(&shelves, blue, &[])
         .iter()
         .map(|i| &i.id)
         .collect();
     assert_eq!(chosen, ["VLsad"]);
     let energy = moods::mood("ENERGY").unwrap();
-    assert_eq!(moods::playlists(&shelves, energy)[0].id, "VLpopular");
+    assert_eq!(moods::playlists(&shelves, energy, &[])[0].id, "VLpopular");
+    // Among shelves that suit it as well, the country's own comes first.
+    let shelves = [
+        shelf("Popular", vec![list("VLpopular")]),
+        shelf("Bollywood hits", vec![list("VLbolly")]),
+    ];
+    assert_eq!(
+        moods::playlists(&shelves, energy, &["bollywood"])[0].id,
+        "VLbolly"
+    );
+    assert_eq!(moods::playlists(&shelves, energy, &[])[0].id, "VLpopular");
+}
+
+#[test]
+fn summer_comes_where_every_feed_country_is_in_it() {
+    let southern = |now| moods::is_summer(now, &["AU".into(), "NZ".into()]);
+    assert!(southern(at(2027, 1, 10, 0, 10)));
+    assert!(!southern(at(2027, 7, 10, 6, 10)));
+    assert!(moods::is_summer(at(2027, 7, 10, 6, 10), &["US".into()]));
+    // Countries on both halves, or none known, agree on no season.
+    assert!(!moods::is_summer(
+        at(2027, 7, 10, 6, 10),
+        &["US".into(), "AU".into()]
+    ));
+    assert!(!moods::is_summer(at(2027, 7, 10, 6, 10), &[]));
+    let morning = at(2027, 1, 12, 2, 10);
+    assert!(ids_in(morning, "Automatic", &["AU"]).contains(&"SUMMERTIME"));
+    assert!(!ids_in(morning, "Automatic", &["US"]).contains(&"SUMMERTIME"));
 }
