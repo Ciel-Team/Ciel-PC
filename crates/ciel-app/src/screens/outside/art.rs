@@ -19,7 +19,10 @@ macro_rules! brands {
     };
 }
 
-const BRANDS: [(&str, [&[u8]; 3]); 4] = brands!(
+const BRANDS: [(&str, [&[u8]; 3]); 7] = brands!(
+    "snow",
+    "sky",
+    "festive",
     "black-on-white-rounded",
     "white-on-black-rounded",
     "black-transparent",
@@ -123,7 +126,7 @@ mod tests {
             let picture = tray(brand(name));
             assert!(picture.rgba.iter().any(|part| *part > 0), "{name}");
         }
-        assert_eq!(brand("sepia"), "black-on-white-rounded");
+        assert_eq!(brand("sepia"), "snow");
         for (at, picture) in buttons(false).into_iter().enumerate() {
             assert_eq!(picture.width, 32, "{at}");
             assert!(

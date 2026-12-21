@@ -14,6 +14,7 @@ mod sign_in;
 #[cfg(windows)]
 mod spotify_page;
 mod text_model;
+mod tour;
 
 use std::{
     env,
@@ -89,6 +90,10 @@ fn run() -> Result<()> {
     let free = app.global::<Pages>().get_dialog().is_empty();
     if free && RandomState::new().hash_one(0).is_multiple_of(20) {
         app.global::<Pages>().set_dialog("support".into());
+    }
+    if args.iter().any(|arg| arg == "--tour") {
+        app.global::<Pages>().set_dialog("".into());
+        tour::start(&app);
     }
 
     if let Some(shooter) = &shooter {
