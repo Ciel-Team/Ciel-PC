@@ -309,6 +309,8 @@ pub fn summarize(sessions: &[Session], period: Period, now: DateTime<Local>) -> 
 pub fn listening(ms: u64) -> String {
     let minutes = ms / 60_000;
     match minutes {
+        // A song heard for seconds still shows it was heard.
+        0 if ms > 0 => "<1 min".into(),
         0..60 => format!("{minutes} min"),
         60..1440 => format!("{} hr {} min", minutes / 60, minutes % 60),
         _ => format!("{} min", thousands(minutes)),

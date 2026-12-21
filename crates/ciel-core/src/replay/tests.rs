@@ -151,7 +151,8 @@ fn a_summary_ranks_songs_artists_and_albums_by_time() {
 
 #[test]
 fn listening_time_reads_as_in_two_point_x() {
-    assert_eq!(listening(59_999), "0 min");
+    assert_eq!(listening(59_999), "<1 min");
+    assert_eq!(listening(0), "0 min");
     assert_eq!(listening(185 * 60_000), "3 hr 5 min");
     assert_eq!(listening(1500 * 60_000), "1,500 min");
     assert_eq!(thousands(1_234_567), "1,234,567");

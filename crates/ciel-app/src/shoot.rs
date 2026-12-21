@@ -230,6 +230,14 @@ pub fn run(shooter: &Shooter, app: &App, folder: &Path) -> Result<()> {
     music.set_full(false);
     shooter.wait(1.0);
     for (at, dialog) in DIALOGS.iter().enumerate() {
+        if *dialog == "song-info" {
+            // As the song's menu does: Song Info is about the song the menu was opened on.
+            let menus = app.global::<crate::Menus>();
+            let item = music.get_now().item;
+            menus.invoke_show_song("song".into(), item.clone(), 0, Default::default(), 0.0);
+            menus.set_open("".into());
+            app.global::<crate::Song>().invoke_load_info(item.id);
+        }
         if *dialog == "pipeline" {
             // Nothing plays while shooting: a lossless file's words fill the stages in.
             let mut now = music.get_now();

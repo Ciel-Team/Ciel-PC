@@ -124,7 +124,9 @@ component Categories inherits Rectangle {
 export component BrowsePage inherits PageBody {
     property <string> page: Pages.page;
     changed page => { self.jump(0px); }
-    property <bool> library: Pages.page.starts-with("/library/");
+    // Downloads and Local Music are on this computer, so need no account.
+    property <bool> on-computer: Pages.page == "/library/downloads" || Pages.page == "/library/local";
+    property <bool> library: Pages.page.starts-with("/library/") && !root.on-computer;
     // Signed out, a library page shows only the way in, never what the last page left.
     property <bool> locked: root.library && !Account.signed-in;
     property <bool> near-end: Browse.has-more && !Browse.loading && root.scrolled + 2 * root.height + Page.ahead > root.whole;
@@ -149,7 +151,7 @@ export component BrowsePage inherits PageBody {
 
     if Browse.loading: ShelfSkeleton { layout: "tracks"; }
 
-    if Browse.problem != "": PageMessage {
+    if !root.locked && Browse.problem != "": PageMessage {
         title: "Couldn’t load this page";
         text: Browse.problem;
         button: "Try Again";
@@ -158,6 +160,8 @@ export component BrowsePage inherits PageBody {
 
     if !root.locked && !Browse.loading && Browse.problem == "" && Browse.shelves.length + Browse.grid.length + Browse.tracks.length + Browse.categories.length == 0: PageMessage {
         title: "Nothing here yet";
+        text: Pages.page == "/library/downloads" ? "Choose Download in a song’s menu to keep it on this computer."
+            : Pages.page == "/library/local" ? "Add a folder of songs in Settings → Sound and Downloads." : "";
     }
 
     if !root.locked && Browse.grid.length > 0: grid := CardGrid {

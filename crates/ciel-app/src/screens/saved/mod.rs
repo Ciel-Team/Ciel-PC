@@ -258,14 +258,8 @@ pub(super) fn show(browse: &Browse, page: &str) -> bool {
                 return;
             }
             let view = app.global::<crate::Browse>();
+            // Nothing kept yet isn't a problem: the page says how to keep some (browse.slint).
             view.set_loading(false);
-            if tracks.is_empty() {
-                let empty = match local {
-                    true => "Add a folder of songs in Settings → Sound and Downloads.",
-                    false => "Choose Download in a song’s menu to keep it on this computer.",
-                };
-                view.set_problem(empty.into());
-            }
             browse.show_tracks(
                 &view,
                 if local { "Local Music" } else { "Downloads" },

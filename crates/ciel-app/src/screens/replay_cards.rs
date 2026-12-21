@@ -44,9 +44,14 @@ fn made_cards(summary: &Summary) -> Vec<ReplayCard> {
     };
     let subtitle = |row: &Row| row.subtitle.clone().unwrap_or_default();
     // The story's pages: intro, minutes, artists, songs, albums, habits, summary.
+    let minutes = summary.total_ms / 60_000;
     let mut cards = vec![card(
-        "Minutes of music",
-        &thousands(summary.total_ms / 60_000),
+        if minutes == 1 {
+            "Minute of music"
+        } else {
+            "Minutes of music"
+        },
+        &thousands(minutes),
         format!(
             "{} · {}",
             plays(summary.plays),

@@ -61,26 +61,33 @@ component ModelLine inherits HorizontalLayout {
             color: root.model.state == "failed" ? Colors.red : Colors.tertiary;
         }
 
-        // Slides open while fetching, and fills smoothly.
-        bar := Rectangle {
+        // Slides open while fetching, and fills smoothly. Held in a full-width box, as a
+        // fixed width in the column would make it the column's widest.
+        Rectangle {
             height: root.model.state == "fetching" ? Page.model-bar : 0px;
             opacity: root.model.state == "fetching" ? 1 : 0;
             animate height, opacity { duration: Motion.panel; easing: Motion.glide; }
-            width: Page.model-bar-width;
-            border-radius: self.height / 2;
-            background: Colors.selected;
-            Rectangle {
+
+            bar := Rectangle {
                 x: 0px;
-                width: parent.width * root.model.progress;
-                animate width { duration: Motion.panel; easing: Motion.glide; }
-                border-radius: parent.border-radius;
-                background: Colors.key-fill;
+                width: Page.model-bar-width;
+                border-radius: self.height / 2;
+                background: Colors.selected;
+                Rectangle {
+                    x: 0px;
+                    width: parent.width * root.model.progress;
+                    animate width { duration: Motion.panel; easing: Motion.glide; }
+                    border-radius: parent.border-radius;
+                    background: Colors.key-fill;
+                }
             }
         }
     }
 
+    // Only as wide as the button: the words take the rest of the row.
     VerticalLayout {
         alignment: center;
+        horizontal-stretch: 0;
         Button {
             label: root.model.state == "fetching" ? "Cancel" : root.model.state == "ready" ? "Remove" : root.model.state == "failed" ? "Try Again" : "Download";
             clicked => {

@@ -57,12 +57,15 @@ component RankRow inherits Pressable {
         padding-left: Page.group-inset;
         padding-right: Page.group-inset;
         spacing: Page.row-gap;
-        Label {
-            width: Page.rank-place;
-            text: root.place;
-            color: Colors.secondary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
+        // Labels keep to their line's height, so each sits in a centred column.
+        VerticalLayout {
+            alignment: center;
+            Label {
+                width: Page.rank-place;
+                text: root.place;
+                color: Colors.secondary;
+                horizontal-alignment: center;
+            }
         }
 
         VerticalLayout {
@@ -78,7 +81,10 @@ component RankRow inherits Pressable {
             if root.rank.detail != "": Label { text: root.rank.detail; style: Fonts.callout; color: Colors.secondary; }
         }
 
-        Label { text: root.rank.time; color: Colors.secondary; vertical-alignment: center; }
+        VerticalLayout {
+            alignment: center;
+            Label { text: root.rank.time; color: Colors.secondary; }
+        }
     }
 }
 
@@ -139,7 +145,7 @@ export component ReplayPage inherits PageBody {
             }
         }
 
-        if !Replay.empty: Label { text: Replay.minutes + " minutes · " + Replay.plays; style: Fonts.title-3; color: Colors.secondary; }
+        if !Replay.empty: Label { text: Replay.minutes + (Replay.minutes == "1" ? " minute · " : " minutes · ") + Replay.plays; style: Fonts.title-3; color: Colors.secondary; }
 
         if !Replay.empty: Label { text: "Top songs"; style: Fonts.title-2-bold; }
 
@@ -289,7 +295,7 @@ export component ReplayStory inherits Rectangle {
 
             if root.page == "minutes": Say { text: Replay.minutes; size: Page.story-big; }
 
-            if root.page == "minutes": Say { text: "minutes · " + Replay.plays; }
+            if root.page == "minutes": Say { text: (Replay.minutes == "1" ? "minute · " : "minutes · ") + Replay.plays; }
 
             if root.page == "artists": Say { text: Replay.artists[0].title; size: Page.story-big; }
 
@@ -307,7 +313,7 @@ export component ReplayStory inherits Rectangle {
 
             if root.page == "habits": Say { text: Replay.busiest-time + " that day. Most often at " + Replay.peak + "."; }
 
-            if root.page == "summary": Say { text: Replay.minutes + " minutes"; }
+            if root.page == "summary": Say { text: Replay.minutes + (Replay.minutes == "1" ? " minute" : " minutes"); }
 
             if root.page == "summary": Say { text: "Top artist: " + Replay.artists[0].title; }
 
