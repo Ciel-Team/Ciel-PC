@@ -2,14 +2,11 @@
 //! are drawn from what was kept when the page opens.
 
 use std::{
-    fs,
     path::PathBuf,
-    process::Command,
     sync::{Arc, Mutex, PoisonError},
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use anyhow::{Context, Result};
 use chrono::{Local, TimeZone};
 use ciel_core::{
     model::{Named, Track},
@@ -19,7 +16,7 @@ use ciel_core::{
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use super::{Screen, song, tell};
-use crate::{App, Item, Pages, Replay as View, ReplayCards, ReplayRank, Toast, player::Now};
+use crate::{App, Item, Replay as View, ReplayRank, player::Now};
 
 const PAGE: &str = "/replay";
 const SHOWN: usize = 20;
@@ -110,7 +107,7 @@ impl Kept {
     }
 }
 
-fn period(name: &str) -> Period {
+pub(super) fn period(name: &str) -> Period {
     match name {
         "week" => Period::Week,
         "month" => Period::Month,
@@ -222,29 +219,6 @@ fn play(screen: &Screen, title: &str, sessions: Vec<&Session>, at: usize) {
         .edit(move |queue, _| queue.play_list(tracks, at, &source));
 }
 
-/// Saves the card at this place in the window in Pictures › Ciel, and shows it there.
-fn share(app: &App, x: f32, y: f32, width: f32, height: f32, label: &str) -> Result<PathBuf> {
-    let shot = app.window().take_snapshot()?;
-    let scale = app.window().scale_factor();
-    let (full_w, full_h) = (shot.width(), shot.height());
-    let picture = image::RgbaImage::from_raw(full_w, full_h, shot.as_bytes().to_vec())
-        .context("the window's picture")?;
-    let px = |at: f32, most: u32| ((at * scale).round().max(0.0) as u32).min(most);
-    let (left, top) = (px(x, full_w), px(y, full_h));
-    let (w, h) = (px(width, full_w - left), px(height, full_h - top));
-    let card = image::imageops::crop_imm(&picture, left, top, w, h).to_image();
-    let folder = dirs::picture_dir()
-        .unwrap_or_else(std::env::temp_dir)
-        .join("Ciel");
-    fs::create_dir_all(&folder)?;
-    let file = folder.join(format!("Ciel Replay – {label}.png"));
-    card.save(&file)?;
-    let _ = Command::new("explorer")
-        .arg(format!("/select,{}", file.display()))
-        .spawn();
-    Ok(file)
-}
-
 pub fn join(app: &App, screen: &Screen) {
     let view = app.global::<View>();
     let on = screen.clone();
@@ -313,26 +287,6 @@ pub fn join(app: &App, screen: &Screen) {
         drop(kept);
         show(&on, &app);
     });
-
-    let on = screen.clone();
-    app.global::<ReplayCards>().on_open(move |story| {
-        let app = on.window.unwrap();
-        app.global::<View>().set_period("all".into());
-        app.global::<Pages>().invoke_open(PAGE.into());
-        app.global::<View>().set_story(story);
-    });
-
-    let window = app.as_weak();
-    view.on_share(move |x, y, width, height| {
-        let app = window.unwrap();
-        let label = app.global::<View>().get_label();
-        match share(&app, x, y, width, height, &label) {
-            Ok(_) => app
-                .global::<Toast>()
-                .invoke_say("Saved in Pictures › Ciel.".into()),
-            Err(problem) => tell(&app, Err(problem)),
-        }
-    });
 }
 
 /// Draws the page each time it opens, with what was heard since.
@@ -342,8 +296,6 @@ pub(super) fn arrive(screen: &Screen, page: &str) {
     }
     if page == PAGE {
         show(screen, &screen.window.unwrap());
-    } else {
-        // The story belongs to the page.
-        screen.window.unwrap().global::<View>().set_story(-1);
     }
+    super::replay_story::leave(screen);
 }

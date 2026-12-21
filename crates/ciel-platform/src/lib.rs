@@ -1,5 +1,8 @@
 //! Everything that depends on the computer Ciel runs on.
 
+#[cfg(windows)]
+#[allow(unsafe_code)] // The clipboard is only reachable through it.
+pub mod clipboard;
 pub mod discord;
 #[cfg(windows)]
 #[allow(unsafe_code)] // WASAPI is only reachable through it.

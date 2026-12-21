@@ -29,6 +29,7 @@ mod preferences;
 mod radio;
 mod replay;
 mod replay_cards;
+mod replay_story;
 mod saved;
 mod search;
 mod settings_search;
@@ -125,6 +126,7 @@ pub fn join(
     mood_art::join(app);
     updates::join(app, &screen);
     replay::join(app, &screen);
+    replay_story::join(app, &screen);
     party::join(app, &screen);
     connect::join(app, &screen);
     starter::join(app, &screen);

@@ -18,7 +18,7 @@ use image::{
     imageops::{self, FilterType},
 };
 use slint::{
-    ComponentHandle, EventLoopError, PhysicalSize, Rgb8Pixel,
+    ComponentHandle, EventLoopError, Model, PhysicalSize, Rgb8Pixel,
     platform::{
         self, EventLoopProxy, Platform, WindowAdapter,
         software_renderer::{MinimalSoftwareWindow, RepaintBufferType},
@@ -253,6 +253,66 @@ pub fn run(shooter: &Shooter, app: &App, folder: &Path) -> Result<()> {
         pages.set_dialog("".into());
         shooter.wait(0.5);
     }
+
+    // Connect with a paired phone and its addons, and one found but not paired: none answer a shoot.
+    let connect = app.global::<crate::Connect>();
+    let addon = |name: &str, phone_only, added| crate::PhoneAddon {
+        url: format!("https://{name}.example").into(),
+        name: name.into(),
+        phone_only,
+        added,
+    };
+    let addons = vec![
+        addon("Lyrics Plus", false, true),
+        addon("Hi-Fi Source", false, false),
+        addon("Equaliser", true, false),
+    ];
+    let phone = |name: &str, paired, addons: Vec<crate::PhoneAddon>| crate::ConnectDevice {
+        id: name.into(),
+        name: name.into(),
+        paired,
+        connected: true,
+        song: if paired {
+            "Tightrope".into()
+        } else {
+            "".into()
+        },
+        addons: slint::ModelRc::new(slint::VecModel::from(addons)),
+    };
+    let phones = vec![
+        phone("Pixel 9", true, addons),
+        phone("Galaxy S25", false, vec![]),
+    ];
+    connect.set_devices(slint::ModelRc::new(slint::VecModel::from(phones)));
+    connect.set_paired_count(1);
+    pages.invoke_open("/settings/connect".into());
+    shooter.wait(2.0);
+    shooter.save(folder, "70-connect-phones")?;
+    pages.invoke_open("/".into());
+    shooter.wait(1.0);
+
+    // The Replay story, a page at a time, silent: a shoot plays nothing aloud.
+    let story = app.global::<crate::Story>();
+    story.invoke_open("intro".into());
+    story.set_sound(false);
+    shooter.wait(4.0);
+    for at in 0..story.get_pages().row_count() {
+        story.set_at(at as i32);
+        story.set_progress(0.4);
+        shooter.wait(2.0);
+        let kind = story
+            .get_pages()
+            .row_data(at)
+            .map(|p| p.kind)
+            .unwrap_or_default();
+        shooter.save(folder, &format!("6{at}-story-{kind}"))?;
+    }
+    story.invoke_share();
+    shooter.wait(1.5);
+    shooter.save(folder, "69-story-share")?;
+    story.invoke_unshare();
+    story.invoke_close();
+    shooter.wait(0.5);
 
     let mut frames = Vec::new();
     for page in [

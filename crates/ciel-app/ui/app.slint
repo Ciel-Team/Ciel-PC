@@ -23,7 +23,8 @@ import { SoundSettings } from "pages/sound.slint";
 import { DesktopSettings, PlaybackSettings, SettingsPage, SettingsSearch } from "pages/settings.slint";
 import { AccountSettings, ContentSettings } from "pages/account.slint";
 import { Country, Preferences } from "pages/preferences.slint";
-import { Replay, ReplayPage, ReplayStory } from "pages/replay.slint";
+import { Replay, ReplayPage } from "pages/replay.slint";
+import { ReplayShare, ReplayStory, Story, StoryArt, StoryFact, StoryPage, StoryRow } from "pages/replay-story.slint";
 import { ReplayCard, ReplayCards } from "pages/replay-cards.slint";
 import { Party, ListenTogetherPage } from "pages/listen-together.slint";
 import { Connect, ConnectSettings } from "pages/connect.slint";
@@ -56,7 +57,7 @@ import { TaskbarPlayer } from "outside/taskbar.slint";
 import { MiniPlayer } from "outside/mini.slint";
 
 export { MiniPlayer, Outside, TaskbarPlayer, TrayMenu }
-export { AiModels, ArtistChoice, Country, ModelRow, Preferences, SettingsSearch, ReplayCard, ReplayCards, Starter, Studio, StudioRow }
+export { AiModels, ArtistChoice, Country, ModelRow, Preferences, SettingsSearch, ReplayCard, ReplayCards, Story, StoryArt, StoryFact, StoryPage, StoryRow, Starter, Studio, StudioRow }
 export { Account, Artist, Browse, Discord, Find, Icons, Lists, Radio, Look, Connect, Lyric, Menus, Mix, Moving, Music, Pages, Party, Pictures, Replay, Saved, SignIn, SoftwareUpdate, Pipeline, Song, Sound, Spotify, Toast }
 
 export component App inherits Window {
@@ -333,7 +334,9 @@ export component App inherits Window {
             }
         }
 
-        if Replay.story >= 0: ReplayStory { }
+        if Story.at >= 0: ReplayStory { }
+
+        if Story.sharing: ReplayShare { }
 
         if Pages.dialog == "update": UpdateDialog {
             opacity: root.asking;

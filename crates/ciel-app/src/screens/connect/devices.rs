@@ -82,9 +82,9 @@ type Heard = Arc<dyn Fn(&str, Message) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Devices {
-    online: Online,
+    pub(super) online: Online,
     pub book: Arc<Mutex<Book>>,
-    pub own: Own,
+    pub own: Arc<Mutex<Own>>,
     enabled: Arc<AtomicBool>,
     pub(super) changed: Arc<dyn Fn() + Send + Sync>,
     pub(super) heard: Arc<Mutex<Option<Heard>>>,
@@ -99,7 +99,7 @@ impl Devices {
         // 2.x's own file and shape, so phones it paired stay paired.
         let mut store = online.store();
         let field = |key: &str| store.connect.get(key).cloned().unwrap_or_default();
-        let mut saved = json!({ "deviceId": field("deviceId"), "name": field("name"), "enabled": field("enabled"), "phones": field("phones") });
+        let mut saved = json!({ "deviceId": field("deviceId"), "name": field("name"), "form": field("form"), "enabled": field("enabled"), "phones": field("phones") });
         if saved["deviceId"].as_str().is_none() {
             saved["deviceId"] = json!(format!("{:024x}", fastrand::u128(..) >> 32));
             store.connect.set("deviceId", saved["deviceId"].clone());
@@ -124,21 +124,51 @@ impl Devices {
             || std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Ciel".into()),
             str::to_owned,
         );
+        let form = saved["form"]
+            .as_str()
+            .filter(|f| ["laptop", "desktop"].contains(f));
         Self {
             online: online.clone(),
             book: Arc::new(Mutex::new(Book {
                 paired,
                 ..Book::default()
             })),
-            own: Own {
+            own: Arc::new(Mutex::new(Own {
                 id: saved["deviceId"].as_str().unwrap_or_default().to_owned(),
                 name,
-                form: "laptop".into(),
+                form: form.unwrap_or("laptop").to_owned(),
                 app: env!("CARGO_PKG_VERSION").into(),
-            },
+            })),
             enabled: Arc::new(AtomicBool::new(saved["enabled"].as_bool() != Some(false))),
             changed: Arc::new(changed),
             heard: Arc::default(),
+        }
+    }
+
+    /// Who this computer is to phones now: the name and form can change while it runs.
+    pub fn own(&self) -> Own {
+        lock(&self.own).clone()
+    }
+
+    /// A blank name goes back to the computer's own, as 2.x's.
+    pub fn rename(&self, name: &str) {
+        let name = name.trim().chars().take(60).collect::<String>();
+        let saved = if name.is_empty() {
+            serde_json::Value::Null
+        } else {
+            json!(name)
+        };
+        lock(&self.own).name = match name.is_empty() {
+            true => std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Ciel".into()),
+            false => name,
+        };
+        self.save_setting("name", saved);
+    }
+
+    pub fn set_form(&self, form: &str) {
+        if ["laptop", "desktop"].contains(&form) {
+            lock(&self.own).form = form.to_owned();
+            self.save_setting("form", json!(form));
         }
     }
 
@@ -312,7 +342,7 @@ impl Devices {
     }
 
     fn dial(&self, found: Found, wait: Duration) -> Result<(), HandshakeError> {
-        let greeting = greet(&found.host, found.port, &self.own, wait)?;
+        let greeting = greet(&found.host, found.port, &self.own(), wait)?;
         let id = greeting.hello.id.clone();
         let found = Found {
             id: Some(id.clone()),
@@ -345,7 +375,7 @@ impl Devices {
             .ok()
             .and_then(|k| k.try_into().ok())
             .ok_or(HandshakeError::Unpaired)?;
-        let link = greeting.resume(&key, &self.own)?;
+        let link = greeting.resume(&key, &self.own())?;
         self.attach(&id, link, &found);
         Ok(())
     }

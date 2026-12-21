@@ -76,6 +76,17 @@ impl Loader {
     }
 }
 
+/// Gets a song ready on this thread, from wherever it is: for the Replay story's clips.
+pub fn open_now(online: &Online, id: &str, from: f64) -> Result<Loaded> {
+    if let Some(path) = local::place(id) {
+        return open_file(&path, from);
+    }
+    if addons::parts(id).is_some() {
+        return open_addon(online, id, from);
+    }
+    open(&online.youtube()?, id, from)
+}
+
 fn open(youtube: &YouTube, id: &str, from: f64) -> Result<Loaded> {
     // Prefer Music Only: a music video plays its catalogue song, without the picture.
     use ciel_core::choices::{IN_PARTY, PREFER_MUSIC_ONLY, on};

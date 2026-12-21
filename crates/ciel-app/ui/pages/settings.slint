@@ -83,7 +83,7 @@ export component SettingsPage inherits SettingsBody {
     property <[Entry]> entries: [
         { icon: Icons.person, title: "Account & Integrations", detail: "YouTube history, Premium audio and ListenBrainz", page: "/settings/account" },
         { icon: Icons.people, title: "Listen Together", detail: "Play the same songs with friends", page: "/listen-together" },
-        { icon: Icons.mini, title: "Ciel Connect", detail: "Your phone as a remote, and music handed over", page: "/settings/connect" },
+        { icon: Icons.smartphone, title: "Connect to Phone", detail: "Your phone as a remote, and music handed over", page: "/settings/connect" },
         { icon: Icons.layers, title: "Addons", detail: "Where songs come from", page: "addons" },
         { icon: Icons.play, title: "Playback", detail: "AutoPlay, crossfade, Automix", page: "/settings/playback" },
         { icon: Icons.waveform, title: "Sound and Downloads", detail: "Exclusive output, downloads, Audio Lab", page: "/settings/sound" },
@@ -170,8 +170,8 @@ export component SettingsPage inherits SettingsBody {
             Line { }
 
             LinkRow {
-                icon: Icons.mini;
-                title: "Ciel Connect";
+                icon: Icons.smartphone;
+                title: "Connect to Phone";
                 detail: "Your phone as a remote, and music handed over";
                 opened => { Pages.open("/settings/connect"); }
             }

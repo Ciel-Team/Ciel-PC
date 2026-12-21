@@ -1,13 +1,23 @@
-// Ciel Connect: phones on the same network, one playing and the other its remote.
+// Connect to Phone, as 2.x lays it out: this computer, its phones and their addons,
+// then the phones on this network that can be paired.
 
-import { Colors, Sizes } from "../tokens.slint";
+import { Colors, Fonts, Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
 import { Label, Paragraph } from "../pieces/basics.slint";
 import { Button, IconButton } from "../pieces/buttons.slint";
-import { Switch } from "../pieces/controls.slint";
+import { Segments, Switch } from "../pieces/controls.slint";
 import { Group, Line, SettingRow } from "appearance.slint";
+import { SearchField } from "search.slint";
 import { Heading, SettingsBody } from "settings.slint";
 import { Page } from "tokens.slint";
+
+export struct PhoneAddon {
+    url: string,
+    name: string,
+    // A module only the phone can run.
+    phone-only: bool,
+    added: bool,
+}
 
 export struct ConnectDevice {
     id: string,
@@ -16,12 +26,17 @@ export struct ConnectDevice {
     connected: bool,
     // What it plays, while it is the one playing.
     song: string,
+    addons: [PhoneAddon],
 }
 
 export global Connect {
     in property <bool> enabled: true;
     in property <string> name;
+    // laptop or desktop: the icon phones show for this computer.
+    in property <string> form: "laptop";
+    // Paired phones first, then the ones found that aren't.
     in property <[ConnectDevice]> devices;
+    in property <int> paired-count;
     // The phone this computer is the remote of.
     in property <string> remote;
     in property <string> remote-title;
@@ -33,29 +48,127 @@ export global Connect {
     in property <string> pairing-status;
     in property <string> pairing-problem;
     callback toggled(bool);
+    callback rename(string);
+    callback set-form(string);
     callback pair(string);
     callback cancel-pairing();
     callback forget(string);
     callback play-on(string);
     callback take-back();
+    callback add-addon(string);
     // play-pause, next or previous.
     callback control(string);
 }
 
+component PhoneRow inherits VerticalLayout {
+    in property <ConnectDevice> device;
+
+    SettingRow {
+        icon: Icons.smartphone;
+        title: root.device.name;
+        detail: !root.device.paired
+            ? (Connect.pairing-name == root.device.name && Connect.pairing-code != "" ? "Code " + Connect.pairing-code + " — accept it on the phone" : "Ciel for Android")
+            : !root.device.connected ? "Not on this network"
+            : root.device.song != "" ? "Playing " + root.device.song : "Connected";
+        HorizontalLayout {
+            spacing: Page.field-gap;
+            alignment: end;
+            if !root.device.paired: Button {
+                label: "Pair";
+                kind: "primary";
+                clicked => { Connect.pair(root.device.id); }
+            }
+            if root.device.paired && root.device.connected && Connect.remote != root.device.id: Button {
+                label: "Play There";
+                clicked => { Connect.play-on(root.device.id); }
+            }
+            if root.device.paired: Button {
+                label: "Forget";
+                clicked => { Connect.forget(root.device.id); }
+            }
+        }
+    }
+
+    if root.device.addons.length > 0: VerticalLayout {
+        padding-left: Page.group-inset + Page.row-icon + Page.row-gap;
+        padding-right: Page.group-inset;
+        padding-bottom: Page.row-inset;
+        spacing: Page.row-text-gap;
+        Label {
+            text: "Addons on " + root.device.name;
+            style: Fonts.callout;
+            color: Colors.secondary;
+        }
+        for addon in root.device.addons: HorizontalLayout {
+            spacing: Page.field-gap;
+            min-height: Page.field-height;
+            Label {
+                text: addon.name;
+                horizontal-stretch: 1;
+                overflow: elide;
+                style: Fonts.body;
+            }
+            if addon.phone-only: Label {
+                text: "Phone only";
+                style: Fonts.callout;
+                color: Colors.tertiary;
+            }
+            if !addon.phone-only && addon.added: Label {
+                text: "Added";
+                style: Fonts.callout;
+                color: Colors.secondary;
+            }
+            if !addon.phone-only && !addon.added: Button {
+                label: "Add";
+                clicked => { Connect.add-addon(addon.url); }
+            }
+        }
+    }
+}
+
 export component ConnectSettings inherits SettingsBody {
-    title: "Ciel Connect";
+    title: "Connect to Phone";
+
+    property <bool> any-paired: Connect.paired-count > 0;
+    property <bool> any-found: Connect.devices.length > Connect.paired-count;
+    property <image> computer: Connect.form == "desktop" ? Icons.monitor : Icons.laptop;
 
     Group {
         VerticalLayout {
             padding: Sizes.hairline;
             SettingRow {
-                icon: Icons.mini;
-                title: "Ciel Connect";
-                detail: "Phones on this network find “" + Connect.name + "”.";
+                icon: Icons.wifi;
+                title: "Find Phones on This Network";
+                detail: "Play on Ciel for Android over the same Wi-Fi or Ethernet, the phone's hotspot, or USB tethering. Only phones you pair can be controlled.";
                 Switch {
-                    label: "Ciel Connect";
+                    label: "Find Phones on This Network";
                     checked: Connect.enabled;
                     clicked => { Connect.toggled(!Connect.enabled); }
+                }
+            }
+            Line { }
+            SettingRow {
+                icon: root.computer;
+                title: "Name";
+                detail: "What phones call this computer.";
+                SearchField {
+                    width: Page.connect-name;
+                    outlined: true;
+                    icon: root.computer;
+                    placeholder: Connect.name;
+                    accepted(name) => { Connect.rename(name); }
+                }
+            }
+            Line { }
+            SettingRow {
+                icon: root.computer;
+                title: "Show As";
+                detail: "The icon phones show for it.";
+                Segments {
+                    label: "Show As";
+                    value: Connect.form;
+                    choices: [{ value: "laptop", label: "Laptop" }, { value: "desktop", label: "Desktop" }];
+                    chosen(form) => { Connect.set-form(form); }
                 }
             }
         }
@@ -91,7 +204,7 @@ export component ConnectSettings inherits SettingsBody {
                 horizontal-stretch: 1;
                 alignment: center;
                 Label { text: Connect.remote-title == "" ? "Nothing playing" : Connect.remote-title; }
-                Paragraph { text: Connect.remote-artist; color: Colors.secondary; }
+                Paragraph { text: Connect.remote-artist; }
             }
             IconButton {
                 label: "Previous";
@@ -115,40 +228,38 @@ export component ConnectSettings inherits SettingsBody {
         }
     }
 
-    Heading { text: "Devices"; }
+    Heading { text: "Your Phones"; }
 
-    if Connect.devices.length == 0: Paragraph {
-        text: Connect.enabled ? "Open Ciel on your phone, on the same Wi-Fi or its hotspot, and turn on Ciel Connect in its settings." : "Ciel Connect is off.";
-        color: Colors.secondary;
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            if !root.any-paired: SettingRow {
+                icon: Icons.smartphone;
+                title: "No phones paired yet";
+                detail: Connect.enabled ? "Open Ciel on your phone on this network, then pair it below." : "Turn on Find Phones on This Network to pair one.";
+            }
+            for device[i] in Connect.devices: VerticalLayout {
+                if device.paired && i > 0: Line { }
+                if device.paired: PhoneRow { device: device; }
+            }
+        }
     }
 
-    if Connect.devices.length > 0: Group {
+    if root.any-found: Heading { text: "Phones on This Network"; }
+
+    if root.any-found: Group {
         VerticalLayout {
             padding: Sizes.hairline;
             for device[i] in Connect.devices: VerticalLayout {
-                if i > 0: Line { }
-                SettingRow {
-                    icon: Icons.mini;
-                    title: device.name;
-                    detail: !device.paired ? "Not paired" : !device.connected ? "Not around" : device.song != "" ? "Playing " + device.song : "Connected";
-                    HorizontalLayout {
-                        spacing: Page.field-gap;
-                        if !device.paired: Button {
-                            label: "Pair";
-                            kind: "primary";
-                            clicked => { Connect.pair(device.id); }
-                        }
-                        if device.connected && Connect.remote != device.id: Button {
-                            label: "Play There";
-                            clicked => { Connect.play-on(device.id); }
-                        }
-                        if device.paired: Button {
-                            label: "Forget";
-                            clicked => { Connect.forget(device.id); }
-                        }
-                    }
-                }
+                if !device.paired && i > Connect.paired-count: Line { }
+                if !device.paired: PhoneRow { device: device; }
             }
         }
+    }
+
+    Paragraph {
+        text: "A paired phone reconnects by itself, after a restart or a new IP address. Its address is looked up again each time: by name on the network, where it was last, and as the gateway when this computer is on its hotspot or USB tether.";
+        wrap: word-wrap;
+        style: Fonts.callout;
     }
 }

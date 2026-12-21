@@ -51,17 +51,25 @@ pub fn heard(session: &Session, from: &str, message: &Message) {
             addons,
             relay_version,
         } => {
-            let usable = addons.iter().filter(|a| {
-                relay_version.unwrap_or(0) >= 1 && a.relay_enabled && a.kind != "module"
+            // All of them, to list; a phone too old to relay relays none.
+            let relays = relay_version.unwrap_or(0) >= 1;
+            let addons = addons.iter().map(|a| ConnectAddon {
+                relay_enabled: relays && a.relay_enabled,
+                ..a.clone()
             });
-            let usable = usable.cloned().collect();
-            return with(|p| drop(p.addons.insert(from.to_owned(), usable)));
+            let addons = addons.collect();
+            return with(|p| drop(p.addons.insert(from.to_owned(), addons)));
         }
         _ => return,
     };
     if let Some(waiting) = with(|p| p.waiting.remove(id)) {
         let _ = waiting.send(message.clone());
     }
+}
+
+/// The addons a phone said it has, to list beside it.
+pub fn addons_of(peer: &str) -> Vec<ConnectAddon> {
+    with(|p| p.addons.get(peer).cloned().unwrap_or_default())
 }
 
 /// Forgets the phones no longer linked, so one that comes back is asked for its addons again.
@@ -120,7 +128,13 @@ pub fn lyrics_of(session: &Session, query: &Query) -> Option<Found> {
 /// An addon address fetched by a phone that has that addon and lets it be relayed.
 pub fn relay(session: &Session, url: &str) -> Option<(u16, String)> {
     let peers: Vec<String> = with(|p| {
-        let has = |addons: &Vec<ConnectAddon>| addons.iter().any(|a| relayed_by(url, &a.url));
+        let has = |addons: &Vec<ConnectAddon>| {
+            let relays = |a: &&ConnectAddon| a.relay_enabled && a.kind != "module";
+            addons
+                .iter()
+                .filter(relays)
+                .any(|a| relayed_by(url, &a.url))
+        };
         p.addons
             .iter()
             .filter(|(_, addons)| has(addons))

@@ -32,7 +32,7 @@ pub(super) fn join(app: &App, screen: &Screen) {
     view.on_add_addon(move |typed| add(&screen, typed.trim()));
 }
 
-fn add(screen: &Screen, typed: &str) {
+pub(super) fn add(screen: &Screen, typed: &str) {
     let app = screen.window.unwrap();
     let view = app.global::<Find>();
     if typed.is_empty() || view.get_adding() {

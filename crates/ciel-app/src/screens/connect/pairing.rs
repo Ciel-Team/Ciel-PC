@@ -47,7 +47,7 @@ impl Devices {
             let paired = greet(
                 &found.host,
                 found.port,
-                &devices.own,
+                &devices.own(),
                 Duration::from_secs(3),
             )
             .and_then(|greeting: Greeting| {
@@ -60,7 +60,7 @@ impl Devices {
                     (showing.changed)();
                 };
                 greeting
-                    .pair(&devices.own, code)
+                    .pair(&devices.own(), code)
                     .map(|(link, key)| (hello, link, key))
             });
             // shortcut: Cancel hides the code at once but the phone's question stays until it times out; close the socket from here if that confuses people.

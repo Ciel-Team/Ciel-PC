@@ -4,6 +4,7 @@
 mod analyser;
 mod engine;
 mod loading;
+pub(crate) use loading::{Loaded, open_now};
 pub mod local;
 mod report;
 mod settings;
@@ -32,7 +33,6 @@ pub use engine::{
     sleep::{SleepFor, countdown, sleep_length},
     sound::{read_exclusive, read_lab},
 };
-use loading::Loaded;
 
 use crate::online::Online;
 
