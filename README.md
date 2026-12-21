@@ -9,13 +9,13 @@
   <p>A native music player for Windows with music discovery, radio, synced lyrics, and shared listening, written in Rust and Slint.</p>
 
   <p>
-    <a href="https://github.com/diimhaze/Ciel-Slint/releases"><img src="https://img.shields.io/github/downloads/diimhaze/Ciel-Slint/total?style=for-the-badge&amp;label=Downloads" alt="Total downloads"></a>
+    <a href="https://github.com/diimhaze/Ciel-PC/releases"><img src="https://img.shields.io/github/downloads/diimhaze/Ciel-PC/total?style=for-the-badge&amp;label=Downloads" alt="Total downloads"></a>
     <a href="https://listen.ciel.party/api/stats/live"><img src="https://listen.ciel.party/api/stats/live/badge.svg" alt="Listening now"></a>
-    <a href="https://github.com/diimhaze/Ciel-Slint/stargazers"><img src="https://img.shields.io/github/stars/diimhaze/Ciel-Slint?style=for-the-badge&amp;label=Stars" alt="GitHub stars"></a>
+    <a href="https://github.com/diimhaze/Ciel-PC/stargazers"><img src="https://img.shields.io/github/stars/diimhaze/Ciel-PC?style=for-the-badge&amp;label=Stars" alt="GitHub stars"></a>
   </p>
 
   <p>
-    <a href="https://github.com/diimhaze/Ciel-Slint/releases">Releases</a> ·
+    <a href="https://github.com/diimhaze/Ciel-PC/releases">Releases</a> ·
     <a href="https://ciel.party">Website</a> ·
     <a href="https://github.com/diimhaze/ciel-addon">Ciel addons</a> ·
     <a href="https://github.com/diimhaze/Ciel">Ciel for Android</a> ·
@@ -39,7 +39,7 @@
 
 ## Get Ciel
 
-Visit [GitHub Releases](https://github.com/diimhaze/Ciel-Slint/releases) for the Windows installer. The AI models download on demand from the same release, so the installer stays small.
+Visit [GitHub Releases](https://github.com/diimhaze/Ciel-PC/releases) for the Windows installer. The AI models download on demand from the same release, so the installer stays small.
 
 Coming from Ciel Desktop 2.x? Ciel picks up your settings, library, Replay, Local Music, and paired phones.
 
@@ -48,8 +48,8 @@ Coming from Ciel Desktop 2.x? Ciel picks up your settings, library, Replay, Loca
 Install the latest stable [Rust](https://rustup.rs) toolchain (edition 2024), then clone the repository and run the app from its root.
 
 ```sh
-git clone https://github.com/diimhaze/Ciel-Slint.git
-cd Ciel-Slint
+git clone https://github.com/diimhaze/Ciel-PC.git
+cd Ciel-PC
 cargo run -p ciel-app
 ```
 
