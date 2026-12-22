@@ -9,6 +9,7 @@ import { CircleCard, PictureCard } from "../pieces/cards.slint";
 import { PageMessage } from "../pieces/messages.slint";
 import { MoodButton } from "../pieces/mood.slint";
 import { ShelfSkeleton, ShelfView } from "../pieces/shelf.slint";
+import { Segments } from "../pieces/controls.slint";
 import { SongList } from "../pieces/song-list.slint";
 import { Piece } from "../pieces/tokens.slint";
 import { PageBody, PageTitle } from "page.slint";
@@ -125,7 +126,9 @@ export component BrowsePage inherits PageBody {
     property <string> page: Pages.page;
     changed page => { self.jump(0px); }
     // Downloads and Local Music are on this computer, so need no account.
-    property <bool> on-computer: Pages.page == "/library/downloads" || Pages.page == "/library/local";
+    property <bool> on-computer: Pages.page == "/library/downloads" || Pages.page.starts-with("/library/local");
+    // The ways Local Music lists its songs.
+    property <bool> local-lists: Pages.page == "/library/local" || Pages.page == "/library/local/albums" || Pages.page == "/library/local/artists" || Pages.page == "/library/local/genres" || Pages.page == "/library/local/added";
     property <bool> library: Pages.page.starts-with("/library/") && !root.on-computer;
     // Signed out, a library page shows only the way in, never what the last page left.
     property <bool> locked: root.library && !Account.signed-in;
@@ -138,6 +141,24 @@ export component BrowsePage inherits PageBody {
     PageTitle {
         title: Browse.title;
         back: Pages.page != "/explore";
+    }
+
+    if root.local-lists: HorizontalLayout {
+        padding-left: Sizes.margin;
+        padding-top: Page.tracks-top;
+        alignment: start;
+        Segments {
+            label: "Local Music";
+            value: Pages.page;
+            choices: [
+                { value: "/library/local", label: "Songs" },
+                { value: "/library/local/albums", label: "Albums" },
+                { value: "/library/local/artists", label: "Artists" },
+                { value: "/library/local/genres", label: "Genres" },
+                { value: "/library/local/added", label: "Recently Added" },
+            ];
+            chosen(page) => { Pages.open(page); }
+        }
     }
 
     if root.locked: PageMessage {
@@ -161,7 +182,7 @@ export component BrowsePage inherits PageBody {
     if !root.locked && !Browse.loading && Browse.problem == "" && Browse.shelves.length + Browse.grid.length + Browse.tracks.length + Browse.categories.length == 0: PageMessage {
         title: "Nothing here yet";
         text: Pages.page == "/library/downloads" ? "Choose Download in a song’s menu to keep it on this computer."
-            : Pages.page == "/library/local" ? "Add a folder of songs in Settings → Sound and Downloads." : "";
+            : root.on-computer ? "Add a folder of songs in Settings → Sound and Downloads. Albums and genres come from the files’ tags." : "";
     }
 
     if !root.locked && Browse.grid.length > 0: grid := CardGrid {

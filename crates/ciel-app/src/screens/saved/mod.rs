@@ -2,6 +2,7 @@
 
 mod download;
 mod folders;
+mod shelves;
 
 use std::{
     collections::HashSet,
@@ -14,7 +15,7 @@ use anyhow::{Context, Result};
 use ciel_audio::Tags;
 use ciel_core::{
     apple::Quality,
-    downloads::{self, Downloads, Tagging, songs_in},
+    downloads::{self, Downloads, Tagging},
     lyrics::lrc,
     model::{Named, Track},
     pictures::{Pictures, sized},
@@ -229,56 +230,53 @@ fn rescan(screen: &Screen) {
 
 /// The Library's Downloads and Local Music pages.
 pub(super) fn show(browse: &Browse, page: &str) -> bool {
-    let local = match page {
-        "/library/downloads" => false,
-        "/library/local" => true,
-        _ => return false,
+    let view = shelves::view(page);
+    let title = match &view {
+        Some(shelves::View::One(_, name)) => *name,
+        Some(_) => "Local Music",
+        None if page == "/library/downloads" => "Downloads",
+        None => return false,
     };
     let screen = browse.screen.clone();
     screen.saved.lock().shown = Some(browse.clone());
     let browse = browse.clone();
     let app = screen.window.unwrap();
-    let view = app.global::<crate::Browse>();
-    view.set_title(if local { "Local Music" } else { "Downloads" }.into());
-    view.set_loading(true);
-    view.set_problem("".into());
-    view.set_has_more(false);
-    view.set_shelves(list([]));
-    view.set_grid(list([]));
-    view.set_categories(list([]));
+    let shown = app.global::<crate::Browse>();
+    shown.set_title(title.into());
+    shown.set_loading(true);
+    shown.set_problem("".into());
+    shown.set_has_more(false);
+    shown.set_shelves(list([]));
+    shown.set_grid(list([]));
+    shown.set_tracks(list([]));
+    shown.set_categories(list([]));
+    let (page, title) = (page.to_owned(), title.to_owned());
     thread::spawn(move || {
-        let tracks: Vec<Track> = if local {
-            let folders = screen.saved.lock().folders.clone();
-            let files = folders.iter().flat_map(|folder| songs_in(folder));
-            files.map(|path| read(&path).track).collect()
-        } else {
-            screen
-                .saved
-                .lock()
-                .entries
-                .iter()
-                .map(|e| e.track.clone())
-                .collect()
+        let (tracks, cards): (Vec<Track>, Vec<crate::Item>) = match shelves::view(&page) {
+            Some(view) => {
+                let folders = screen.saved.lock().folders.clone();
+                let entries = shelves::entries(&folders);
+                let cards = match &view {
+                    shelves::View::All(kind) => shelves::cards(&entries, kind),
+                    _ => Vec::new(),
+                };
+                (shelves::songs(entries, &view), cards)
+            }
+            None => {
+                let inner = screen.saved.lock();
+                let tracks = inner.entries.iter().map(|e| e.track.clone()).collect();
+                (tracks, Vec::new())
+            }
         };
         let _ = screen.window.upgrade_in_event_loop(move |app| {
-            let pages = app.global::<Pages>();
-            if pages.get_page()
-                != if local {
-                    "/library/local"
-                } else {
-                    "/library/downloads"
-                }
-            {
+            if app.global::<Pages>().get_page() != page.as_str() {
                 return;
             }
-            let view = app.global::<crate::Browse>();
+            let shown = app.global::<crate::Browse>();
             // Nothing kept yet isn't a problem: the page says how to keep some (browse.slint).
-            view.set_loading(false);
-            browse.show_tracks(
-                &view,
-                if local { "Local Music" } else { "Downloads" },
-                tracks,
-            );
+            shown.set_loading(false);
+            shown.set_grid(list(cards));
+            browse.show_tracks(&shown, &title, tracks);
         });
     });
     true

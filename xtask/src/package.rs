@@ -1,13 +1,14 @@
-//! `cargo xtask package`: the Windows installer (`installer/ciel.nsi`) and the AI models,
-//! in `target/dist`, which is what a release carries (`docs/phase-8.md`): Automix's and
+//! `cargo xtask package`: the Windows installer (`installer/ciel.nsi`), the Mac's disk image
+//! or Linux's tarball, with the AI models, in `target/dist`, which is what a release carries (`docs/phase-8.md`): Automix's and
 //! karaoke's from this repository, the rest from the phone's `aimodels` release.
 
 use std::{
     env, fs,
     path::{Path, PathBuf},
+    process::Command,
 };
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 
 const MODELS: [&str; 2] = [
     "crates/ciel-audio/models/beat_this_final0_q8.onnx",
@@ -56,10 +57,13 @@ pub fn package() -> Result<()> {
     #[cfg(target_os = "macos")]
     super::mac::package(&release, &dist, &version)?;
     #[cfg(not(target_os = "macos"))]
-    {
-        use anyhow::ensure;
-        use std::process::Command;
-        ensure!(cfg!(windows), "Ciel is packaged on Windows and macOS only");
+    if cfg!(target_os = "linux") {
+        linux(&release, &dist, &version)?;
+    } else {
+        ensure!(
+            cfg!(windows),
+            "Ciel is packaged on Windows, macOS and Linux only"
+        );
         let icon = newest(&release.join("build"), "ciel-app", "out/icon.ico")
             .context("build ciel-app first")?;
         let done = Command::new(makensis()?)
@@ -81,6 +85,39 @@ pub fn package() -> Result<()> {
     }
     fetch_models(&dist)?;
     println!("> target/dist holds release v{version}: the installer and every AI model");
+    Ok(())
+}
+
+/// Linux's release: `Ciel-<version>-linux-<arch>.tar.gz`, a folder to unpack anywhere.
+// shortcut: a tarball only, never yet built or run on Linux; add an AppImage once there is a
+// machine to try it on.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+fn linux(release: &Path, dist: &Path, version: &str) -> Result<()> {
+    let name = format!("Ciel-{version}-linux-{}", env::consts::ARCH);
+    let folder = dist.join(&name);
+    let _ = fs::remove_dir_all(&folder);
+    // The `resources` folder is how Ciel knows it is installed (main.rs).
+    fs::create_dir_all(folder.join("resources"))?;
+    for (from, to) in [
+        (release.join("ciel"), "ciel"),
+        (
+            "crates/ciel-app/assets/brand/snow-original.png".into(),
+            "resources/app.ciel.haze.png",
+        ),
+        (
+            "installer/app.ciel.haze.desktop".into(),
+            "app.ciel.haze.desktop",
+        ),
+        ("LICENSE".into(), "LICENSE"),
+    ] {
+        fs::copy(&from, folder.join(to)).with_context(|| format!("copying {}", from.display()))?;
+    }
+    let done = Command::new("tar")
+        .current_dir(dist)
+        .args(["-czf", &format!("{name}.tar.gz"), &name])
+        .status()?;
+    ensure!(done.success(), "tar failed");
+    fs::remove_dir_all(&folder)?;
     Ok(())
 }
 

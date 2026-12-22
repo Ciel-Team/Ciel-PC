@@ -122,6 +122,9 @@ fn show(view: &View<'_>, lab: &Settings) {
     view.set_tone_y(lab.tone_y);
     view.set_tone_focused(lab.tone_focused);
     view.set_balance(lab.balance);
+    view.set_speed(lab.speed);
+    view.set_pitch(lab.pitch);
+    view.set_keep_pitch(lab.keep_pitch);
     view.set_bands(list(lab.bands.iter().copied()));
 }
 
@@ -152,6 +155,9 @@ fn gather(view: &View<'_>) -> Settings {
         tone_y: view.get_tone_y(),
         tone_focused: view.get_tone_focused(),
         balance: view.get_balance(),
+        speed: view.get_speed(),
+        pitch: view.get_pitch(),
+        keep_pitch: view.get_keep_pitch(),
         bands: view.get_bands().iter().collect(),
     }
 }

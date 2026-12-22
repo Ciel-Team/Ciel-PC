@@ -16,6 +16,7 @@ import { LyricsView } from "../lyrics/view.slint";
 import { Pipeline } from "../song.slint";
 import { Preferences } from "../pages/preferences.slint";
 import { Frame } from "tokens.slint";
+import { Visualizer } from "visualizer.slint";
 
 // Where the player bar and the cover in it are.
 export struct BarPlace {
@@ -150,6 +151,7 @@ export component FullPlayer inherits Rectangle {
             }
 
             if root.theatre: Film { }
+            if Look.visualizer && !root.theatre: Visualizer { y: parent.height - self.height; height: Frame.visual-height; }
 
             Rectangle {
                 opacity: root.chrome;

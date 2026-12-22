@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Ciel
+Comment=Music player
+Exec=ciel
+Icon=app.ciel.haze
+Categories=AudioVideo;Audio;Player;
+Terminal=false

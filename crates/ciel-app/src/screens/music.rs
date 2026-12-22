@@ -47,6 +47,7 @@ pub fn start(
         if let Shown::Now(now) = &shown {
             profile.look(now);
             replay.look(now);
+            super::scrobbling::look(now);
         }
         let (songs, before, online) = (songs.clone(), before.clone(), asks.clone());
         let _ = window.upgrade_in_event_loop(move |app| {
@@ -106,6 +107,7 @@ fn show_now(app: &App, online: &Online, before: &Now, now: &Now) {
             (stream, _) => stream.into(),
         },
     });
+    super::announce::heard(app, online, now);
     let id = |now: &Now| now.track.as_ref().map(|track| track.video_id.clone());
     if id(before) != id(now) {
         music.set_liked(false);
@@ -355,6 +357,8 @@ fn like(music: &Music<'_>, screen: &Screen) {
         // Shown at once, and taken back if YouTube says no.
         music.set_liked(liked);
         super::connect::tell_liked(&screen.connect, &id, liked);
+        let song = music.get_now().item;
+        super::scrobbling::love(song.detail.into(), song.title.into(), liked);
         let rated = id.clone();
         screen.ask(
             move |youtube| youtube.set_like(&rated, liked.then_some(true)),

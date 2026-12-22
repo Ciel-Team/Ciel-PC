@@ -7,16 +7,16 @@ use crate::{App, SettingsSearch};
 
 /// In the order of the entries in `ui/pages/settings.slint`.
 const WORDS: [&str; 11] = [
-    "account integrations youtube history premium audio opus listenbrainz scrobbling scrobble",
+    "account integrations youtube history premium audio opus listenbrainz last.fm lastfm resonance scrobbling scrobble",
     "listen together party friends invite jam",
     "ciel connect phone remote pair devices",
     "addons sources jiosaavn",
     "playback autoplay crossfade automix blend length stats for nerds sync song",
-    "sound downloads exclusive output wasapi dac speaker audio lab equalizer reverb 8d spatial local music folders lyrics",
+    "sound downloads exclusive output wasapi dac speaker audio lab equalizer reverb 8d spatial speed pitch tempo local music folders lyrics",
     "content preference feed countries region ai music hide music only videos",
     "ai models stems karaoke artwork sharpening text understanding studio",
-    "appearance theme colors palette accent artwork animated full screen theme glassy lyrics discord signatures",
-    "desktop system tray taskbar player",
+    "appearance theme colors palette accent artwork animated full screen theme glassy visualizer bars lyrics discord signatures",
+    "desktop system tray taskbar player start up sign in login notification new song",
     "replay listening history statistics",
 ];
 

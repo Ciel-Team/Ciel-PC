@@ -51,6 +51,12 @@ pub struct Settings {
     pub tone_focused: bool,
     pub balance: f32,
     pub bands: Vec<f32>,
+    /// Times as fast, over everything that plays.
+    pub speed: f32,
+    /// Semitones up or down.
+    pub pitch: f32,
+    /// Another speed leaves the pitch alone.
+    pub keep_pitch: bool,
 }
 
 impl Default for Settings {
@@ -81,6 +87,9 @@ impl Default for Settings {
             tone_focused: false,
             balance: 0.0,
             bands: vec![0.0; BANDS.len()],
+            speed: 1.0,
+            pitch: 0.0,
+            keep_pitch: true,
         }
     }
 }
@@ -134,6 +143,8 @@ impl Settings {
             *tone = tone.round();
         }
         limit(&mut self.balance, -1.0, 1.0, 0.0);
+        limit(&mut self.speed, 0.5, 2.0, 1.0);
+        limit(&mut self.pitch, -12.0, 12.0, 0.0);
         let bands = (0..BANDS.len()).map(|i| self.bands.get(i).copied().unwrap_or(0.0));
         self.bands = bands
             .map(|gain| {

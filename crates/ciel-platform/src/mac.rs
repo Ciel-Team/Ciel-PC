@@ -1,12 +1,15 @@
-//! A Mac's folder chooser and clipboard, reached through AppleScript (`osascript`). Built
-//! everywhere so it is checked everywhere; anywhere else it says it isn't there.
+//! A Mac's folder chooser and clipboard, reached through AppleScript (`osascript`), and
+//! Linux's choosers, through `zenity`. Built everywhere so it is checked everywhere.
 
 use std::{path::PathBuf, process::Command};
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 
 /// The Mac's own window for choosing a folder. `None` when the person cancels it.
 pub fn pick_folder(title: &str) -> Result<Option<PathBuf>> {
+    if cfg!(target_os = "linux") {
+        return zenity(&["--directory", "--title", title]);
+    }
     let script = format!(
         "POSIX path of (choose folder with prompt {})",
         quoted(title)
@@ -29,6 +32,9 @@ pub fn pick_folder(title: &str) -> Result<Option<PathBuf>> {
 
 /// The Mac's own window for choosing a file. `None` when the person cancels it.
 pub fn pick_file(title: &str) -> Result<Option<PathBuf>> {
+    if cfg!(target_os = "linux") {
+        return zenity(&["--title", title]);
+    }
     let script = format!("POSIX path of (choose file with prompt {})", quoted(title));
     let said = osascript(&script)?;
     if !said.status.success() {
@@ -58,6 +64,21 @@ pub fn copy_png(png: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// GNOME's chooser, there on most Linux desktops. `None` when the person cancels it.
+// shortcut: zenity only; try kdialog too if a KDE desktop without it turns up.
+fn zenity(args: &[&str]) -> Result<Option<PathBuf>> {
+    let said = Command::new("zenity")
+        .arg("--file-selection")
+        .args(args)
+        .output()
+        .context("install zenity to choose files and folders")?;
+    if !said.status.success() {
+        return Ok(None);
+    }
+    let path = String::from_utf8(said.stdout)?;
+    Ok(Some(path.trim_end_matches('\n').into()))
+}
+
 fn osascript(script: &str) -> Result<std::process::Output> {
     ensure!(cfg!(target_os = "macos"), "this only works on a Mac");
     Ok(Command::new("osascript").args(["-e", script]).output()?)
@@ -71,6 +92,6 @@ fn quoted(text: &str) -> String {
 #[test]
 fn text_is_quoted_for_applescript() {
     assert_eq!(quoted(r#"a "b" \c"#), r#""a \"b\" \\c""#);
-    // On a Mac this would open a real folder picker and wait for a click.
-    assert!(cfg!(target_os = "macos") || pick_folder("x").is_err());
+    // Anywhere else this would open a real folder picker and wait for a click.
+    assert!(!cfg!(windows) || pick_folder("x").is_err());
 }

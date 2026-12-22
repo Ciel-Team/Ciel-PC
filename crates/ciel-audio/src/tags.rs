@@ -17,6 +17,7 @@ pub struct Tags {
     pub artist: Option<String>,
     pub album: Option<String>,
     pub album_artist: Option<String>,
+    pub genre: Option<String>,
     pub number: Option<u32>,
     pub comment: Option<String>,
     pub seconds: f64,
@@ -84,6 +85,7 @@ fn read(revision: &MetadataRevision, tags: &mut Tags) {
                 Some(StandardTag::AlbumArtist(v)) if tags.album_artist.is_none() => {
                     tags.album_artist = text(v);
                 }
+                Some(StandardTag::Genre(v)) if tags.genre.is_none() => tags.genre = text(v),
                 Some(StandardTag::Comment(v)) if tags.comment.is_none() => tags.comment = text(v),
                 Some(StandardTag::TrackNumber(n)) if tags.number.is_none() => {
                     tags.number = u32::try_from(*n).ok();

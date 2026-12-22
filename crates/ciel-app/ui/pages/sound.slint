@@ -8,7 +8,7 @@ import { Switch } from "../pieces/controls.slint";
 import { Saved, Sound } from "../saved.slint";
 import { PageBody, PageTitle } from "page.slint";
 import { Group, Line, SettingRow } from "appearance.slint";
-import { AudioLab } from "lab.slint";
+import { AudioLab, Level } from "lab.slint";
 import { Page } from "tokens.slint";
 
 export component SoundSettings inherits PageBody {
@@ -107,5 +107,47 @@ export component SoundSettings inherits PageBody {
         }
 
         AudioLab { }
+
+        Group {
+            VerticalLayout {
+                padding: Sizes.hairline;
+                padding-top: Page.level-inset;
+                Level {
+                    title: "Speed";
+                    low: 0.5;
+                    high: 2;
+                    value: Sound.speed;
+                    text: round(Sound.speed * 100) / 100 + "×";
+                    set(value) => {
+                        Sound.speed = round(value * 20) / 20;
+                        Sound.changed();
+                    }
+                }
+                Level {
+                    title: "Pitch";
+                    low: -12;
+                    high: 12;
+                    value: Sound.pitch;
+                    text: (Sound.pitch > 0 ? "+" : "") + Sound.pitch + " st";
+                    set(value) => {
+                        Sound.pitch = round(value * 2) / 2;
+                        Sound.changed();
+                    }
+                }
+                SettingRow {
+                    icon: Icons.waveform;
+                    title: "Keep pitch";
+                    detail: "Faster or slower without sounding higher or lower.";
+                    Switch {
+                        label: "Keep pitch";
+                        checked: Sound.keep-pitch;
+                        clicked => {
+                            Sound.keep-pitch = !Sound.keep-pitch;
+                            Sound.changed();
+                        }
+                    }
+                }
+            }
+        }
     }
 }

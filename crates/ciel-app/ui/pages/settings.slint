@@ -7,7 +7,6 @@ import { Label, Paragraph, Pressable } from "../pieces/basics.slint";
 import { SearchField } from "search.slint";
 import { Segments, Switch } from "../pieces/controls.slint";
 import { Music, Pages } from "../state.slint";
-import { Outside } from "../outside/state.slint";
 import { SoftwareUpdate } from "../update.slint";
 import { PageBody, PageTitle } from "page.slint";
 import { Group, Line, SettingRow } from "appearance.slint";
@@ -81,7 +80,7 @@ export component SettingsPage inherits SettingsBody {
     back: false;
     // In the order of screens/settings_search.rs.
     property <[Entry]> entries: [
-        { icon: Icons.person, title: "Account & Integrations", detail: "YouTube history, Premium audio and ListenBrainz", page: "/settings/account" },
+        { icon: Icons.person, title: "Account & Integrations", detail: "YouTube history, Premium audio and scrobbling", page: "/settings/account" },
         { icon: Icons.people, title: "Listen Together", detail: "Play the same songs with friends", page: "/listen-together" },
         { icon: Icons.smartphone, title: "Connect to Phone", detail: "Your phone as a remote, and music handed over", page: "/settings/connect" },
         { icon: Icons.layers, title: "Addons", detail: "Where songs come from", page: "addons" },
@@ -90,7 +89,7 @@ export component SettingsPage inherits SettingsBody {
         { icon: Icons.video, title: "Content Preference", detail: "AI music and music-only playback", page: "/settings/content" },
         { icon: Icons.sparkles, title: "AI Models", detail: "Download and remove the models Ciel runs here", page: "/settings/ai-models" },
         { icon: Icons.palette, title: "Appearance", detail: "Theme, artwork, lyrics and Discord", page: "/settings/appearance" },
-        { icon: Icons.mini, title: "Desktop", detail: "System tray and taskbar", page: "/settings/desktop" },
+        { icon: Icons.mini, title: "Desktop", detail: "Start-up, notifications, tray and taskbar", page: "/settings/desktop" },
         { icon: Icons.history, title: "Replay", detail: "Your listening history and statistics", page: "/replay" },
     ];
     property <string> query;
@@ -154,7 +153,7 @@ export component SettingsPage inherits SettingsBody {
             LinkRow {
                 icon: Icons.person;
                 title: "Account & Integrations";
-                detail: "YouTube history, Premium audio and ListenBrainz";
+                detail: "YouTube history, Premium audio and scrobbling";
                 opened => { Pages.open("/settings/account"); }
             }
 
@@ -235,12 +234,12 @@ export component SettingsPage inherits SettingsBody {
                 opened => { Pages.open("/settings/appearance"); }
             }
 
-            if Outside.here: Line { }
+            Line { }
 
-            if Outside.here: LinkRow {
+            LinkRow {
                 icon: Icons.mini;
                 title: "Desktop";
-                detail: "System tray and taskbar";
+                detail: "Start-up, notifications, tray and taskbar";
                 opened => { Pages.open("/settings/desktop"); }
             }
         }

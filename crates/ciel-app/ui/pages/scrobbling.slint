@@ -1,0 +1,96 @@
+// Account & Integrations: Last.fm and Resonance, beside ListenBrainz.
+
+import { Colors, Sizes } from "../tokens.slint";
+import { Icons } from "../icons.slint";
+import { Paragraph } from "../pieces/basics.slint";
+import { Button } from "../pieces/buttons.slint";
+import { Group, SettingRow } from "appearance.slint";
+import { SearchField } from "search.slint";
+import { Page } from "tokens.slint";
+import { Scrobbling } from "preferences.slint";
+
+export component MoreScrobbling inherits VerticalLayout {
+    spacing: Page.row-text-gap;
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            SettingRow {
+                icon: Icons.history;
+                title: "Last.fm";
+                detail: Scrobbling.lastfm-user != "" ? "Scrobbling as " + Scrobbling.lastfm-user
+                    : Scrobbling.lastfm-approving ? "Approve Ciel in your browser, then press Done."
+                    : "Send each song you play to your Last.fm profile.";
+                if Scrobbling.lastfm-user != "": Button {
+                    label: "Disconnect";
+                    clicked => { Scrobbling.lastfm-forget(); }
+                }
+                if Scrobbling.lastfm-user == "" && Scrobbling.lastfm-approving: Button {
+                    label: "Done";
+                    clicked => { Scrobbling.lastfm-finish(); }
+                }
+                if Scrobbling.lastfm-user == "" && !Scrobbling.lastfm-approving && Scrobbling.lastfm-built-in: Button {
+                    label: "Connect";
+                    clicked => { Scrobbling.lastfm-connect("", ""); }
+                }
+            }
+        }
+    }
+
+    // A build without a key of its own takes the listener's.
+    if Scrobbling.lastfm-user == "" && !Scrobbling.lastfm-approving && !Scrobbling.lastfm-built-in: VerticalLayout {
+        spacing: Page.row-text-gap;
+        key := SearchField {
+            outlined: true;
+            icon: Icons.history;
+            placeholder: "Last.fm API key, from last.fm/api";
+        }
+        secret := SearchField {
+            outlined: true;
+            icon: Icons.history;
+            placeholder: "Last.fm shared secret, then Enter";
+            accepted(text) => { Scrobbling.lastfm-connect(key.text, text); }
+        }
+    }
+
+    Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            SettingRow {
+                icon: Icons.history;
+                title: "Resonance";
+                detail: Scrobbling.resonance-user != "" ? "Scrobbling as " + Scrobbling.resonance-user
+                    : "Send each song you play to your own Resonance server.";
+                if Scrobbling.resonance-user != "": Button {
+                    label: "Disconnect";
+                    clicked => { Scrobbling.resonance-forget(); }
+                }
+            }
+        }
+    }
+
+    if Scrobbling.resonance-user == "": VerticalLayout {
+        spacing: Page.row-text-gap;
+        server := SearchField {
+            outlined: true;
+            icon: Icons.history;
+            placeholder: "Resonance server, such as music.example.com";
+        }
+        user := SearchField {
+            outlined: true;
+            icon: Icons.person;
+            placeholder: "Resonance user name";
+        }
+        token := SearchField {
+            outlined: true;
+            icon: Icons.history;
+            placeholder: "Resonance API key, then Enter";
+            accepted(text) => { Scrobbling.resonance-connect(server.text, user.text, text); }
+        }
+    }
+
+    if Scrobbling.problem != "": Paragraph {
+        text: Scrobbling.problem;
+        color: Colors.red;
+    }
+}

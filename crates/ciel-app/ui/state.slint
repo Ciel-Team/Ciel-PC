@@ -372,6 +372,12 @@ export global Toast {
     }
 }
 
+export global Visual {
+    // How loud each stretch of pitches is, low first, from 0 to 1.
+    in property <[float]> bars;
+    callback tick;
+}
+
 // Covers and other pictures from the internet. Asking for one starts loading it, and
 // `loaded` goes up when any arrives, so everything on screen asks again.
 export global Pictures {

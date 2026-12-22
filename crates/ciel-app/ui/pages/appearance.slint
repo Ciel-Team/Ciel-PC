@@ -316,6 +316,22 @@ export component Appearance inherits PageBody {
                         }
                     }
                 }
+
+                Line { }
+
+                SettingRow {
+                    icon: Icons.waveform;
+                    title: "Visualizer";
+                    detail: "Bars that move with the music, on the full-screen player.";
+                    Switch {
+                        label: "Visualizer";
+                        checked: Look.visualizer;
+                        clicked => {
+                            Look.visualizer = !Look.visualizer;
+                            Look.save();
+                        }
+                    }
+                }
             }
         }
 
