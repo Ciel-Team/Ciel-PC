@@ -205,6 +205,10 @@ export global Page {
     out property <length> accent: 32px;
     out property <length> dot: 16px;
     out property <length> check: 12px;
+    // The phone's twelve accent colours, their ring when pointed at, and the code field's hint.
+    out property <[color]> swatches: [#2b45d8, #0a84ff, #5ac8fa, #00a3a3, #30b158, #a2c617, #ffcc00, #ff9500, #fa2d48, #e0408a, #8e4de0, #8e8e93];
+    out property <length> swatch-ring: 2px;
+    out property <string> code-hint: "Colour code, like #2B45D8";
     // A level in Audio Lab: its name, then the slider, then its value.
     out property <length> level-name: 150px;
     out property <length> level-value: 76px;

@@ -209,7 +209,7 @@ export component Appearance inherits PageBody {
                     padding-top: Page.choice-gap;
                     spacing: Page.choice-gap;
                     alignment: start;
-                    for swatch in [#2b45d8, #0a84ff, #5ac8fa, #00a3a3, #30b158, #a2c617, #ffcc00, #ff9500, #fa2d48, #e0408a, #8e4de0, #8e8e93]: swatch-pick := Pressable {
+                    for swatch in Page.swatches: swatch-pick := Pressable {
                         width: Page.accent;
                         height: Page.accent;
                         label: "Accent colour";
@@ -221,20 +221,20 @@ export component Appearance inherits PageBody {
                         Rectangle {
                             border-radius: self.width / 2;
                             background: swatch;
-                            border-width: swatch-pick.hovered ? 2px : 0;
+                            border-width: swatch-pick.hovered ? Page.swatch-ring : 0;
                             border-color: Colors.primary;
                         }
                         if Look.accent == "custom" && Look.custom-accent == swatch: Image {
                             width: Page.check;
                             source: Icons.check;
-                            colorize: #fff;
+                            colorize: Colors.on-color;
                         }
                     }
                 }
 
                 SearchField {
                     outlined: true;
-                    placeholder: "Colour code, like #2B45D8";
+                    placeholder: Page.code-hint;
                     accepted(code) => { Look.accent-code(code); }
                 }
             }

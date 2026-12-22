@@ -71,5 +71,6 @@ fn quoted(text: &str) -> String {
 #[test]
 fn text_is_quoted_for_applescript() {
     assert_eq!(quoted(r#"a "b" \c"#), r#""a \"b\" \\c""#);
-    assert!(pick_folder("x").is_err() || cfg!(target_os = "macos"));
+    // On a Mac this would open a real folder picker and wait for a click.
+    assert!(cfg!(target_os = "macos") || pick_folder("x").is_err());
 }
