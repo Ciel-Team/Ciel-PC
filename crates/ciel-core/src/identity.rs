@@ -8,8 +8,6 @@ pub const APP_ID: &str = "app.ciel.haze";
 
 pub struct Identity {
     pub app_id: String,
-    /// The copy people install, as opposed to one run from the project or as a preview.
-    pub installed: bool,
 }
 
 impl Identity {
@@ -23,7 +21,7 @@ impl Identity {
             None if installed => APP_ID.to_owned(),
             None => format!("{APP_ID}.preview.project"),
         };
-        Self { app_id, installed }
+        Self { app_id }
     }
 
     pub fn is_preview(&self) -> bool {
@@ -36,9 +34,10 @@ impl Identity {
         Ok(folders.join(&self.app_id))
     }
 
-    /// The listener's `Music/Ciel`, when there is one to use.
+    /// The listener's `Music/Ciel`, when there is one to use. A preview never does, even
+    /// one started from an installed copy.
     pub fn music(&self) -> Option<PathBuf> {
-        self.installed
+        (!self.is_preview())
             .then(dirs::audio_dir)
             .flatten()
             .map(|music| music.join("Ciel"))
@@ -81,5 +80,7 @@ mod tests {
         let project = Identity::new(&[], false);
         assert!(project.is_preview());
         assert_eq!(project.music(), None);
+        let preview = Identity::new(&["--preview-profile=a".to_owned()], true);
+        assert_eq!(preview.music(), None);
     }
 }

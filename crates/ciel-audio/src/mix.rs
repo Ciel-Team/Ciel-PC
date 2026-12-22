@@ -14,6 +14,8 @@ use crate::{
     automix::{Deck, Mix},
     karaoke::{Singing, VocalCut},
     lab::{Lab, Settings},
+    spectrum::Meter,
+    stretch::Tune,
 };
 
 /// How fast the volume follows a change, so it never clicks: about 5 ms.
@@ -63,6 +65,8 @@ pub(crate) enum Order {
     Play(Voice),
     /// Over this many seconds.
     Fade(Voice, f32),
+    /// Starts the moment the song in front runs out; `None` takes it back.
+    Then(Option<Voice>),
     Stop,
     Pause(bool),
     Volume(f32),
@@ -88,6 +92,11 @@ impl Source {
             Self::Deck(deck) => deck.next_frame(),
             Self::Silent => [0.0; 2],
         }
+    }
+
+    /// Its song has nothing more to give.
+    fn ran_out(&self) -> bool {
+        matches!(self, Self::Voice(voice) if voice.heard.ended.load(Relaxed))
     }
 
     /// Frames of its song played so far.
@@ -116,6 +125,9 @@ pub(crate) struct Mixer {
     level: f32,
     lab: Option<Box<Lab>>,
     sing: Option<Box<VocalCut>>,
+    tune: Option<Box<Tune>>,
+    meter: Meter,
+    then: Option<Voice>,
 }
 
 impl Mixer {
@@ -130,6 +142,9 @@ impl Mixer {
             level: 0.0,
             lab: None,
             sing: None,
+            tune: None,
+            meter: Meter::default(),
+            then: None,
         }
     }
 
@@ -138,12 +153,17 @@ impl Mixer {
             self.obey(order);
         }
         let pairs = out.as_chunks_mut().0;
-        for pair in pairs.iter_mut() {
-            *pair = self.next();
+        match self.tune.take() {
+            Some(mut tune) => {
+                tune.fill(pairs, || self.next());
+                self.tune = Some(tune);
+            }
+            None => pairs.iter_mut().for_each(|pair| *pair = self.next()),
         }
         if let Some(lab) = &mut self.lab {
             lab.run(pairs);
         }
+        self.meter.hear(pairs);
         for sample in pairs.as_flattened_mut() {
             *sample = soft_clip(*sample);
         }
@@ -153,11 +173,11 @@ impl Mixer {
         match order {
             Order::Play(voice) => {
                 self.front = Some(Source::Voice(voice));
-                (self.leaving, self.mix) = (None, None);
+                (self.leaving, self.mix, self.then) = (None, None, None);
             }
             Order::Fade(voice, seconds) => {
                 let length = (seconds * RATE as f32) as u32;
-                self.mix = None;
+                (self.mix, self.then) = (None, None);
                 self.leaving = self
                     .front
                     .replace(Source::Voice(voice))
@@ -167,15 +187,21 @@ impl Mixer {
                         length: length.max(1),
                     });
             }
-            Order::Mix(mix) => self.mix = Some(mix),
+            Order::Mix(mix) => (self.mix, self.then) = (Some(mix), None),
+            Order::Then(voice) => self.then = voice,
             Order::Sing(singing) => self.sing = singing.map(|s| Box::new(VocalCut::new(s))),
-            Order::Stop => (self.front, self.leaving, self.mix) = (None, None, None),
+            Order::Stop => {
+                (self.front, self.leaving, self.mix, self.then) = (None, None, None, None);
+            }
             Order::Pause(paused) => self.paused = paused,
             Order::Volume(volume) => self.volume = volume.clamp(0.0, 1.0),
-            Order::Lab(settings) => match &mut self.lab {
-                Some(lab) => lab.set(*settings),
-                None => self.lab = Some(Box::new(Lab::new(*settings))),
-            },
+            Order::Lab(settings) => {
+                Tune::set(&mut self.tune, &settings);
+                match &mut self.lab {
+                    Some(lab) => lab.set(*settings),
+                    None => self.lab = Some(Box::new(Lab::new(*settings))),
+                }
+            }
         }
     }
 
@@ -199,7 +225,16 @@ impl Mixer {
                 frame
             }
             None => match &mut self.front {
-                Some(front) => front.next(),
+                Some(front) => {
+                    let frame = front.next();
+                    match self.then.take_if(|_| front.ran_out()) {
+                        Some(then) => {
+                            *front = Source::Voice(then);
+                            front.next()
+                        }
+                        None => frame,
+                    }
+                }
                 None => return [0.0; 2],
             },
         };
@@ -283,6 +318,35 @@ mod tests {
         assert_eq!(hear(&mut mixer, 1), [0.0]);
         assert!(heard.ended.load(Relaxed));
         assert_eq!(heard.frames.load(Relaxed), 100);
+    }
+
+    #[test]
+    fn speed_takes_more_of_the_song_for_the_same_time() {
+        let (orders, mut mixer) = mixer();
+        let (voice, heard) = voice(0.5, RATE as usize);
+        orders.send(Order::Play(voice)).unwrap();
+        hear(&mut mixer, 100);
+        assert_eq!(heard.frames.load(Relaxed), 100);
+        let faster = Settings {
+            speed: 1.5,
+            ..Settings::default()
+        };
+        orders.send(Order::Lab(Box::new(faster))).unwrap();
+        hear(&mut mixer, 1001);
+        hear(&mut mixer, 1001);
+        assert_eq!(heard.frames.load(Relaxed), 100 + 3003);
+    }
+
+    #[test]
+    fn the_next_song_follows_with_nothing_between() {
+        let (orders, mut mixer) = mixer();
+        let ((first, _), (second, heard)) = (voice(0.5, 100), voice(0.25, 100));
+        orders.send(Order::Play(first)).unwrap();
+        orders.send(Order::Then(Some(second))).unwrap();
+        let out = hear(&mut mixer, 150);
+        assert_eq!(out[..100], [0.5; 100]);
+        assert_eq!(out[100..], [0.25; 50]);
+        assert_eq!(heard.frames.load(Relaxed), 50);
     }
 
     #[test]

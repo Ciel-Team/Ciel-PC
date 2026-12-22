@@ -1,8 +1,6 @@
 //! Secrets that only this person's account can read. On Windows they are sealed the way
 //! 2.x seals them, so either app opens what the other saved; on a Mac the key is kept in
-//! the Keychain.
-//!
-//! shortcut: none on Linux yet; it needs the Secret Service when it ships.
+//! the Keychain, and on Linux in the desktop's keyring (the Secret Service).
 
 use std::path::Path;
 
@@ -96,6 +94,26 @@ fn key(profile: &Path) -> Result<Vec<u8>> {
             Ok(key)
         }
         Err(problem) => Err(anyhow!("the Keychain refused the key: {problem}")),
+    }
+}
+
+/// On Linux the key lives in the desktop's keyring, one for each profile.
+#[cfg(target_os = "linux")]
+fn key(profile: &Path) -> Result<Vec<u8>> {
+    let account = profile.to_string_lossy();
+    let entry =
+        keyring::Entry::new("Ciel Secrets", &account).context("there is no keyring here")?;
+    match entry.get_secret() {
+        Ok(key) => Ok(key),
+        // Only when there is none is a new one made, never over one it refused to give.
+        Err(keyring::Error::NoEntry) => {
+            let key = Key::<Aes256Gcm>::generate().to_vec();
+            entry
+                .set_secret(&key)
+                .context("the keyring won’t keep a key")?;
+            Ok(key)
+        }
+        Err(problem) => Err(anyhow!("the keyring refused the key: {problem}")),
     }
 }
 

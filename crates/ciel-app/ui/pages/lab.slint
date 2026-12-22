@@ -10,7 +10,7 @@ import { Group, Line, SettingRow } from "appearance.slint";
 import { Page } from "tokens.slint";
 
 // One level, from low to high, saved when let go.
-component Level inherits HorizontalLayout {
+export component Level inherits HorizontalLayout {
     in property <string> title;
     in property <float> low: 0;
     in property <float> high: 1;

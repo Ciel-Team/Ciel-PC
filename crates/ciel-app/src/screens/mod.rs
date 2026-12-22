@@ -3,6 +3,7 @@
 mod account;
 mod addons;
 mod ai_models;
+mod announce;
 mod apple;
 mod artist;
 mod backup;
@@ -14,6 +15,7 @@ mod discord;
 mod list_info;
 mod lists;
 mod lyrics;
+mod media_keys;
 mod mix;
 mod mood_art;
 mod moods;
@@ -32,6 +34,7 @@ mod replay;
 mod replay_cards;
 mod replay_story;
 mod saved;
+mod scrobbling;
 mod search;
 mod settings_search;
 mod song;
@@ -47,6 +50,7 @@ pub(crate) use updates::release_notes;
 mod version;
 #[cfg(any(windows, target_os = "macos"))]
 mod video;
+mod visual;
 
 use std::{
     collections::HashMap,
@@ -141,11 +145,14 @@ pub fn join(
     backup::join(app, &screen);
     studio::join(app, &screen);
     preferences::join(app, &screen);
+    scrobbling::join(app, &screen);
     countries::join(app, &screen);
     settings_search::join(app);
     pipeline::join(app, &screen);
     #[cfg(any(windows, target_os = "macos"))]
     video::join(&screen);
+    visual::join(app);
+    media_keys::join(app);
     #[cfg(windows)]
     outside::join(app, &screen);
     Ok((player, replay))
@@ -155,8 +162,7 @@ pub fn join(
 pub fn follow(app: &App) {
     #[cfg(windows)]
     outside::follow(app);
-    #[cfg(not(windows))]
-    let _ = app;
+    media_keys::tell(app);
 }
 
 pub fn come_forward(app: &App) {

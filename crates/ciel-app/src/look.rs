@@ -36,6 +36,7 @@ pub fn join(app: &App, online: &Online) {
     look.set_welcomed(saved["welcomed"] == true);
     look.set_full_screen_theme(one_of(&["simple", "glassy"], &saved["fullScreenTheme"]).into());
     look.set_liquid_glass(saved["liquidGlass"] != false);
+    look.set_visualizer(saved["visualizer"] == true);
     // The phone's name for it; a Glass Strength saved before it sets the blur.
     let older = saved["glassStrength"]
         .as_f64()
@@ -102,6 +103,7 @@ fn save(look: &Look, file: &mut JsonFile) {
         "welcomed": look.get_welcomed(),
         "fullScreenTheme": look.get_full_screen_theme().as_str(),
         "liquidGlass": look.get_liquid_glass(),
+        "visualizer": look.get_visualizer(),
         "glassTuning": { "blurDp": look.get_glass_blur_dp() },
     });
     file.set(KEY, look);

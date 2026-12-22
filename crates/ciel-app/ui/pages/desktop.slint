@@ -1,4 +1,5 @@
-// Settings → Desktop: the taskbar, the tray, Ciel's icon, backups, and the versions to go back to.
+// Settings → Desktop: start-up and notifications, the taskbar, the tray, Ciel's icon, backups,
+// and the versions to go back to.
 
 import { Sizes } from "../tokens.slint";
 import { Icons } from "../icons.slint";
@@ -10,10 +11,34 @@ import { SoftwareUpdate } from "../update.slint";
 import { Backup } from "../backup.slint";
 import { Group, Line, SettingRow } from "appearance.slint";
 import { Heading, SettingsBody } from "settings.slint";
+import { Preferences, Toggle } from "preferences.slint";
 export component DesktopSettings inherits SettingsBody {
     title: "Desktop";
 
     Group {
+        VerticalLayout {
+            padding: Sizes.hairline;
+            Toggle {
+                icon: Icons.sign-in;
+                title: "Open Ciel When You Sign In";
+                detail: "Ciel starts with this computer.";
+                key: "openAtSignIn";
+                checked: Preferences.open-at-sign-in;
+            }
+
+            Line { }
+
+            Toggle {
+                icon: Icons.note;
+                title: "Notify on a New Song";
+                detail: "A notification with its name while Ciel is in the background.";
+                key: "announceSongs";
+                checked: Preferences.announce-songs;
+            }
+        }
+    }
+
+    if Outside.here: Group {
         VerticalLayout {
             padding: Sizes.hairline;
             SettingRow {

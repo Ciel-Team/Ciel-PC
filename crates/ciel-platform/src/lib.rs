@@ -12,15 +12,18 @@ pub mod exclusive;
 pub mod folders;
 pub mod locale;
 pub mod mac;
+pub mod media;
+pub mod notify;
 pub mod one_copy;
 pub mod open;
 pub mod remux;
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 #[allow(unsafe_code)] // Windows is only reachable through it.
 pub mod secrets;
 #[cfg(windows)]
 #[allow(unsafe_code)] // Windows is only reachable through it.
 pub mod shell;
+pub mod startup;
 #[cfg(windows)]
 #[allow(unsafe_code)] // Media Foundation is only reachable through it.
 pub mod video;

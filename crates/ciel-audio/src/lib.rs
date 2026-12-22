@@ -11,6 +11,7 @@ mod remote;
 mod resample;
 mod song;
 mod speaker;
+mod spectrum;
 pub mod stretch;
 mod tags;
 
@@ -18,6 +19,7 @@ pub use mix::Voice;
 pub use remote::RemoteFile;
 pub use song::Song;
 pub use speaker::{Fill, Outlet, Speaker, default_speakers};
+pub use spectrum::{BARS, levels};
 pub use tags::{Tags, cover, tags};
 
 /// Everything is mixed at this rate. It is Opus's own, so most songs stay untouched.

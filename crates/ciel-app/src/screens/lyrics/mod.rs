@@ -232,8 +232,9 @@ fn step(on: &Desk) {
         return;
     }
     let heard = seconds * 1000.0 - lyrics.settings.offset_ms;
-    let now = lyrics.steady.step(Instant::now(), heard, playing) as i64;
     let app = on.screen.window.unwrap();
+    let speed = app.global::<crate::Sound>().get_speed().into();
+    let now = lyrics.steady.step(Instant::now(), heard, playing, speed) as i64;
     let view = app.global::<Lyric>();
     if !view.get_timed() {
         return;

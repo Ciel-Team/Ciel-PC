@@ -19,6 +19,8 @@ export global Preferences {
     in property <bool> premium-audio;
     in property <bool> show-nerd-stats;
     in property <bool> sync-song: true;
+    in property <bool> open-at-sign-in;
+    in property <bool> announce-songs;
     // ListenBrainz: who scrobbles, or why the token didn't work.
     in property <string> listenbrainz-user;
     in property <string> listenbrainz-problem;
@@ -69,4 +71,21 @@ export component PlaybackExtras inherits Group {
             checked: Preferences.sync-song;
         }
     }
+}
+
+// Last.fm and Resonance, drawn by scrobbling.slint.
+export global Scrobbling {
+    // Who scrobbles to each, or "" when not connected.
+    in property <string> lastfm-user;
+    in property <string> resonance-user;
+    // This build carries Last.fm's key, so nobody has to type one.
+    in property <bool> lastfm-built-in;
+    // Last.fm's page is open for the listener to approve Ciel.
+    in property <bool> lastfm-approving;
+    in property <string> problem;
+    callback lastfm-connect(string, string);
+    callback lastfm-finish();
+    callback lastfm-forget();
+    callback resonance-connect(string, string, string);
+    callback resonance-forget();
 }

@@ -73,6 +73,7 @@ pub struct Engine {
     heard: std::collections::HashMap<String, String>,
     waiting_for: Option<u64>,
     next: Option<Next>,
+    armed: Option<fades::Armed>,
     swap: Option<Swap>,
     playing: bool,
     /// Where to start once the song has arrived.
@@ -126,6 +127,7 @@ impl Engine {
             heard: std::collections::HashMap::new(),
             waiting_for: None,
             next: None,
+            armed: None,
             swap: None,
             playing: false,
             from: 0.0,
@@ -174,7 +176,12 @@ impl Engine {
             Move::Restart => {
                 self.reporter.finish();
                 self.playing = true;
-                self.seek(0.0);
+                // A restored queue's song isn't loaded until something asks for it.
+                if self.front.is_none() && self.waiting_for.is_none() {
+                    self.load(0.0, 0.0);
+                } else {
+                    self.seek(0.0);
+                }
             }
             Move::Stay => {}
         }
@@ -183,6 +190,7 @@ impl Engine {
     /// Starts the queue's current song, at once if it is ready.
     fn load(&mut self, from: f64, fade: f64) {
         self.cancel_mix();
+        self.disarm();
         let Some(id) = self.queue.current().map(|e| e.track.video_id.clone()) else {
             return;
         };
@@ -227,6 +235,8 @@ impl Engine {
 
     fn begin(&mut self, mut loaded: Loaded, fade: f64) {
         self.waiting_for = None;
+        // What plays next is taken back: this replaces what it was to follow.
+        self.disarm();
         if (self.from - loaded.song.position()).abs() > 0.5 {
             loaded.voice = loaded.song.seek(self.from);
         }
@@ -254,25 +264,16 @@ impl Engine {
     fn failed(&mut self, problem: &Error) {
         self.waiting_for = None;
         self.front = None;
+        // The speakers may be on to the next one already; it waits its turn.
+        if self.armed.is_some() {
+            self.disarm();
+            self.speaker.iter().for_each(Speaker::stop);
+        }
         self.failures += 1;
         self.problem = Some(format!("{problem:#}"));
         let goes_on = self.by_itself && self.queue.has_next() && self.failures < MOST_FAILURES;
         self.playing = goes_on;
         self.skip_at = goes_on.then(|| Instant::now() + SKIP_AFTER);
-    }
-
-    fn advance(&mut self, ended: bool) {
-        let fade = self.fade();
-        self.by_itself = true;
-        let step = self.queue.next(ended);
-        if step == Move::Stay {
-            (self.playing, self.finished) = (false, true);
-            self.reporter.finish();
-        }
-        if ended && self.sleep_after_song() {
-            self.playing = false;
-        }
-        self.follow(step, if ended { fade } else { 0.0 });
     }
 
     fn play_pause(&mut self) {
@@ -295,6 +296,7 @@ impl Engine {
 
     fn seek(&mut self, seconds: f64) {
         self.cancel_mix();
+        self.disarm();
         let seconds = match self.duration() {
             0.0 => seconds.max(0.0),
             duration => seconds.clamp(0.0, duration),
@@ -325,6 +327,7 @@ impl Engine {
             self.clock
                 .set(&entry.track.video_id, self.position(), moving);
         }
+        self.arm_next();
         self.prepare_next();
         if self.playing && self.saved.elapsed() >= SAVE_EVERY {
             self.save();

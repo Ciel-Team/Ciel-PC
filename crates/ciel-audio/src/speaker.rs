@@ -120,6 +120,11 @@ impl Speaker {
         self.order(Order::Mix(Box::new(mix)));
     }
 
+    /// Starts this the moment what is in front runs out; `None` takes it back.
+    pub fn then(&self, voice: Option<Voice>) {
+        self.order(Order::Then(voice));
+    }
+
     pub fn stop(&self) {
         self.order(Order::Stop);
     }

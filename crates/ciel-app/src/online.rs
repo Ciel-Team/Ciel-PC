@@ -59,6 +59,12 @@ impl Online {
         &self.profile
     }
 
+    /// The app ID, which is also what the profile folder is called.
+    pub fn app_id(&self) -> String {
+        let name = self.profile.file_name().unwrap_or_default();
+        name.to_string_lossy().into_owned()
+    }
+
     pub fn store(&self) -> MutexGuard<'_, Store> {
         self.store.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -171,6 +177,11 @@ impl Online {
         self.seal.unseal(&sealed)
     }
 
+    /// False when the key store can't be opened, so no sealed account reads as there.
+    pub fn can_unseal(&self) -> bool {
+        self.seal.0.is_ok()
+    }
+
     /// Keeps a secret sealed; an empty one is forgotten.
     pub fn keep_secret(&self, key: &str, secret: &str) -> Result<()> {
         let value = match secret.is_empty() {
@@ -238,10 +249,8 @@ impl Online {
     }
 }
 
-#[cfg(any(windows, target_os = "macos"))]
 struct Seal(Result<ciel_platform::secrets::Secrets>);
 
-#[cfg(any(windows, target_os = "macos"))]
 impl Seal {
     fn open(profile: &Path) -> Self {
         Self(ciel_platform::secrets::Secrets::open(profile))
@@ -256,24 +265,5 @@ impl Seal {
 
     fn unseal(&self, sealed: &str) -> Option<String> {
         self.0.as_ref().ok()?.unseal(sealed).ok()
-    }
-}
-
-/// shortcut: no sign-in on Linux yet; it needs the Secret Service for its secrets.
-#[cfg(not(any(windows, target_os = "macos")))]
-struct Seal;
-
-#[cfg(not(any(windows, target_os = "macos")))]
-impl Seal {
-    fn open(_: &Path) -> Self {
-        Self
-    }
-
-    fn seal(&self, _: &str) -> Result<String> {
-        anyhow::bail!("signing in works on Windows and macOS only so far")
-    }
-
-    fn unseal(&self, _: &str) -> Option<String> {
-        None
     }
 }

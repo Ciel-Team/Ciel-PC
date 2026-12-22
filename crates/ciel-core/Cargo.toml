@@ -20,6 +20,7 @@ getrandom = "0.4"
 hkdf = "0.13"
 hmac = "0.13"
 icu_normalizer = "2"
+md-5 = "0.11"
 p256 = { version = "0.14", default-features = false, features = ["ecdh", "arithmetic", "std"] }
 regex.workspace = true
 roxmltree = "0.21.3"

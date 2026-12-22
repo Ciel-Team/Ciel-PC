@@ -54,10 +54,10 @@ pub struct Steady(Option<(Instant, f64)>);
 
 impl Steady {
     /// The moment to show, in milliseconds, for a song that is at `heard`.
-    pub fn step(&mut self, at: Instant, heard: f64, playing: bool) -> f64 {
+    pub fn step(&mut self, at: Instant, heard: f64, playing: bool, speed: f64) -> f64 {
         let shown = match self.0 {
             Some((before, shown)) if playing => {
-                let passed = at.duration_since(before).as_secs_f64() * 1000.0;
+                let passed = at.duration_since(before).as_secs_f64() * 1000.0 * speed;
                 let off = heard - (shown + passed);
                 if off.abs() > JUMP {
                     heard
@@ -103,10 +103,10 @@ mod tests {
         let start = Instant::now();
         let at = |ms| start + Duration::from_millis(ms);
         let mut steady = Steady::default();
-        assert_eq!(steady.step(at(0), 1000.0, true), 1000.0);
+        assert_eq!(steady.step(at(0), 1000.0, true, 1.0), 1000.0);
         // The player is 100 ms behind: slower, but forwards.
-        assert_eq!(steady.step(at(16), 916.0, true), 1008.0);
-        assert_eq!(steady.step(at(32), 60_000.0, true), 60_000.0);
-        assert_eq!(steady.step(at(48), 59_900.0, false), 59_900.0);
+        assert_eq!(steady.step(at(16), 916.0, true, 1.0), 1008.0);
+        assert_eq!(steady.step(at(32), 60_000.0, true, 1.0), 60_000.0);
+        assert_eq!(steady.step(at(48), 59_900.0, false, 1.0), 59_900.0);
     }
 }

@@ -4,20 +4,25 @@
 use ciel_core::choices::{
     self, HIDE_AI_MUSIC, PREFER_MUSIC_ONLY, PREMIUM_AUDIO, SHARE_HISTORY, SYNC_SONG,
 };
+use ciel_platform::startup;
 use serde_json::json;
 use slint::ComponentHandle;
 
 use super::Screen;
-use crate::{App, Preferences};
+use crate::{App, Preferences, Toast};
+
+/// Not one of the settings: the computer's own list of what to open says whether it is on.
+const SIGN_IN: &str = "openAtSignIn";
 
 /// Each switch: its name in Ciel Desktop's settings, and where it reaches.
-const SWITCHES: [(&str, Option<&std::sync::atomic::AtomicBool>); 6] = [
+const SWITCHES: [(&str, Option<&std::sync::atomic::AtomicBool>); 7] = [
     ("hideAiMusic", Some(&HIDE_AI_MUSIC)),
     ("preferMusicOnly", Some(&PREFER_MUSIC_ONLY)),
     ("shareHistory", Some(&SHARE_HISTORY)),
     ("premiumAudio", Some(&PREMIUM_AUDIO)),
     ("showNerdStats", None),
     ("syncSong", Some(&SYNC_SONG)),
+    ("announceSongs", None),
 ];
 
 pub(super) fn join(app: &App, screen: &Screen) {
@@ -34,12 +39,29 @@ pub(super) fn join(app: &App, screen: &Screen) {
         show(app, key, kept(key, otherwise));
     }
     listenbrainz(app, screen);
+    open_at_sign_in(app, &screen.online.app_id(), None);
 
     let on = screen.clone();
     app.global::<Preferences>().on_set(move |key, value| {
+        let app = on.window.unwrap();
+        if key == SIGN_IN {
+            return open_at_sign_in(&app, &on.online.app_id(), Some(value));
+        }
         on.online.keep(&key, json!(value));
-        show(&on.window.unwrap(), &key, value);
+        show(&app, &key, value);
     });
+}
+
+/// Changes it if asked to, then shows how it really is.
+fn open_at_sign_in(app: &App, app_id: &str, wanted: Option<bool>) {
+    if let Some(on) = wanted
+        && let Err(problem) = startup::set_opens_at_sign_in(app_id, on)
+    {
+        let problem = format!("That couldn’t be changed: {problem:#}");
+        app.global::<Toast>().invoke_say(problem.into());
+    }
+    let view = app.global::<Preferences>();
+    view.set_open_at_sign_in(startup::opens_at_sign_in(app_id));
 }
 
 fn show(app: &App, key: &str, value: bool) {
@@ -54,14 +76,15 @@ fn show(app: &App, key: &str, value: bool) {
         "premiumAudio" => view.set_premium_audio(value),
         "showNerdStats" => view.set_show_nerd_stats(value),
         "syncSong" => view.set_sync_song(value),
+        "announceSongs" => view.set_announce_songs(value),
         _ => {}
     }
 }
 
-const LISTENBRAINZ: &str = "listenBrainzToken";
+pub(super) const LISTENBRAINZ: &str = "listenBrainzToken";
 const LISTENBRAINZ_USER: &str = "listenBrainzUser";
 
-/// ListenBrainz: the token is checked, kept sealed, and each counted play is sent.
+/// ListenBrainz: the token is checked and kept sealed; `scrobbling` sends the plays.
 fn listenbrainz(app: &App, screen: &Screen) {
     let user = screen
         .online
@@ -71,18 +94,6 @@ fn listenbrainz(app: &App, screen: &Screen) {
         .and_then(|u| u.as_str().map(str::to_owned));
     let view = app.global::<Preferences>();
     view.set_listenbrainz_user(user.unwrap_or_default().into());
-    let online = screen.online.clone();
-    screen.replay.on_counted(move |session| {
-        let Some(token) = online.secret(LISTENBRAINZ) else {
-            return;
-        };
-        let session = session.clone();
-        std::thread::spawn(move || {
-            if let Err(problem) = ciel_core::scrobble::submit(&token, &session) {
-                eprintln!("listenbrainz: {problem:#}");
-            }
-        });
-    });
     let on = screen.clone();
     view.on_listenbrainz_token(move |token| {
         let token = token.trim().to_owned();

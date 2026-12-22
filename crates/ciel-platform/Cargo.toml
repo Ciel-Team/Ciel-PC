@@ -12,9 +12,18 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 interprocess = "2.4.11"
+notify-rust = "4.19"
 serde_json.workspace = true
 aes-gcm = "0.11.1"
 base64 = "0.23.1"
+
+[target.'cfg(not(windows))'.dependencies]
+# The media keys and now-playing card of macOS and Linux (MPRIS).
+souvlaki = { version = "0.9.3", default-features = false, features = ["use_zbus"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The Secret Service, which keeps the secrets' key on Linux.
+keyring = "4.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The Keychain, which keeps the secrets' key on a Mac.

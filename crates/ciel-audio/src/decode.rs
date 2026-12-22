@@ -101,9 +101,14 @@ impl Sound {
                 }
             };
             let at = self.time_base.calc_time_saturating(packet.pts);
-            let early = (self.from - at.as_secs_f64()).max(0.0) * f64::from(self.rate);
+            let mut early = (self.from - at.as_secs_f64()) * f64::from(self.rate);
+            // Symphonia's own decoders have already cut the encoder's lead-in off, which
+            // this stamp still counts. Opus is decoded by ropus, which cuts nothing.
+            if let Codec::Other(..) = self.codec {
+                early -= packet.trim_start.get() as f64;
+            }
             let frames = self.samples.chunks_exact(channels).map(to_stereo);
-            let frames: Vec<Frame> = frames.skip(early.round() as usize).collect();
+            let frames: Vec<Frame> = frames.skip(early.max(0.0).round() as usize).collect();
             return Ok(Some(self.resampler.push(&frames)));
         }
         if self.ended {
@@ -215,6 +220,23 @@ mod tests {
             let [left, right] = to_stereo(&vec![1.0; channels]);
             assert!(left <= 1.0001 && right <= 1.0001, "{channels}");
         }
+    }
+
+    #[test]
+    fn a_trimmed_mp3_loses_its_lead_in_and_padding_and_nothing_else() {
+        // A silent MPEG-1 Layer III frame: 48 kHz, 192 kbit/s, 1152 samples in 576 bytes.
+        let mut frame = [0; 576];
+        frame[..4].copy_from_slice(&[0xff, 0xfb, 0xb4, 0x00]);
+        // LAME's header frame: four sound frames, 1105 samples of lead-in, 471 of padding.
+        let mut info = frame;
+        info[36..40].copy_from_slice(b"Info");
+        info[43] = 1;
+        info[47] = 4;
+        info[48..57].copy_from_slice(b"LAME3.100");
+        info[69..72].copy_from_slice(&((576_u32 << 12) | 1000).to_be_bytes()[1..]);
+        let file = [info, frame, frame, frame, frame].concat();
+        let frames = decode_all(std::io::Cursor::new(file)).unwrap().len();
+        assert_eq!(frames, 4 * 1152 - 1105 - 471);
     }
 
     /// Every file in `CIEL_SAMPLES` decodes to sound: one of each kind Ciel plays.
