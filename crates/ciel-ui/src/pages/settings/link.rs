@@ -29,7 +29,7 @@ pub fn LinkedDevices() -> Element {
     let runtime = use_runtime();
     let Linked(linked) = use_context();
     let view = linked();
-    let [receiving, sharing] = [(); 2].map(|()| runtime.clone());
+    let [receiving, sharing, relaying] = [(); 3].map(|()| runtime.clone());
     rsx! {
         h2 { class: HEADING, "Files, TVs and Computers" }
         section { class: GROUP,
@@ -46,6 +46,13 @@ pub fn LinkedDevices() -> Element {
                 icon: "MusicNoteSquareStackFill",
                 checked: view.share,
                 onchange: move |on| sharing.link().set_share(on),
+            }
+            Toggle {
+                label: "Reach From Anywhere",
+                detail: "Paired phones can control this computer away from home, through ciel.party. Files never go that way.",
+                icon: "Globe",
+                checked: view.relay,
+                onchange: move |on| relaying.link().set_relay(on),
             }
             // Phones are listed under "Your Phones".
             for device in view.devices.iter().filter(|d| d.kind != "phone").cloned() {
@@ -65,7 +72,7 @@ pub fn LinkedDevices() -> Element {
             EnterCode {}
         }
         p { class: FOOTER,
-            "Sent directly between devices. For Bluetooth, pair them in system settings."
+            "Files go directly between devices. For Bluetooth, pair them in system settings."
         }
     }
 }

@@ -39,7 +39,7 @@ These are in `Ciel.zip` or `Ciel1.zip` but not in your Electron app. **Tell me w
 ## Phone and TV (Ciel Link)
 
 - **The phone app has had little use on a real phone, and the TV app none on a TV.** They compile
-  and pass their unit tests and lint. The changes are uncommitted in `Ciel-Android`.
+  and pass their unit tests.
 - **Scanning with the camera opens the released app only.** A locally built one needs
   ciel.party added under "Open by default", because the site vouches for the release signature.
 - **A scanned or typed code is weaker than comparing codes.** Someone already intercepting your
@@ -48,8 +48,9 @@ These are in `Ciel.zip` or `Ciel1.zip` but not in your Electron app. **Tell me w
   been tried on it.
 - **Nothing has crossed Bluetooth yet.** There is no Bluetooth code for macOS; the Linux code
   only type-checks.
-- **Away from home:** the apps can use an internet relay. The computer doesn't: you asked for
-  no costs, so it works on the same network or over Bluetooth.
+- **Away from home** (`link.ciel.party`, `relay/`): remote control and library sync only. Files
+  and Ciel Connect need the same network, and the computer can't control a phone or TV that is
+  away. It hasn't been tried from a phone on mobile data.
 - **Sync** covers liked songs, saved items and followed artists. Other playlists don't go
   across, and downloads aren't fetched by themselves.
 - **From a TV** you can only send the song that is playing, and only if it is saved on the TV.
@@ -59,12 +60,17 @@ These are in `Ciel.zip` or `Ciel1.zip` but not in your Electron app. **Tell me w
 
 They follow the Android app now. These parts of it are not there:
 
-- Speed dial, the add-ons' "radio" rows, and the switch that hides Home's filter chips.
 - Songs you disliked and fan uploads are not filtered out of the history shelves.
 - A filtered Home (Relax, Workout…) has no add-on rows.
 - YouTube Music refuses searches from a connection that sends many at once. The chart shelves
   need about fifty a day, so they are asked two at a time and kept; while refused, the last
   charts are shown.
+
+## Android tidy-up
+
+Almost nothing is copied twice and no other languages are left. But three files are each one huge
+function or class (`PlaybackService` about 8,500 lines, `CielApp` 4,900, `SettingsScreen`
+2,500). Splitting them safely means retesting every screen, so I didn't.
 
 ## Not ported from the Electron screen
 
@@ -102,12 +108,12 @@ there, so each can get a screen again.
   Together.
 - **Discord, Last.fm, ListenBrainz, Resonance** with the real services.
 - **By ear:** mixes, karaoke, effects.
-- **macOS (both kinds) and Linux:** the new app has never been compiled for them.
-- **Installer:** built but never run, because your real Ciel is installed and it would
-  overwrite it. Its shortcuts carry no Windows app ID, so notifications may not show, and it
+- **macOS (both kinds) and Linux:** never run. GitHub's Linux build of `main` failed on a
+  function only Windows and Mac had (fixed since, not yet run again), which cancelled the Mac
+  builds. Windows passed.
+- **Installer:** its shortcuts carry no Windows app ID, so notifications may not show, and it
   doesn't check for the WebView2 runtime.
 - **Updater and model downloads:** no release exists yet.
-- **GitHub workflows** for this branch: never run.
 - Opening a chosen exclusive device, the full-screen window button, the tray icon change,
   Local Music's import and delete dialogs, saving a Replay story.
 

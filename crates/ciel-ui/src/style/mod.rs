@@ -51,6 +51,9 @@ img.ciel-ink.ciel-scan { filter: brightness(0) invert(var(--ciel-ink, 1)) drop-s
 .home-chips { display: flex; gap: 8px; overflow-x: auto; padding: 6px var(--body-gutter) 2px; scrollbar-width: none; }
 .home-chips button { flex: none; padding: 5px 14px; border-radius: 1000px; background: var(--systemQuinary); font: var(--callout-emphasized); }
 .home-chips button[aria-pressed=true] { background: var(--keyColor); color: #fff; }
+.speed-dial { display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); grid-auto-columns: 132px; justify-content: start; gap: 8px; overflow-x: auto; padding: 0 var(--body-gutter); scroll-padding-inline: var(--body-gutter); scrollbar-width: none; }
+.speed-tile { position: relative; display: block; width: 100%; overflow: hidden; border-radius: 10px; cursor: pointer; }
+.speed-tile > span { position: absolute; inset: auto 0 0; z-index: 1; padding: 10px 7px 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; font: 500 12px/16px var(--font-family); color: #fff; background: linear-gradient(transparent, rgb(0 0 0 / 0.6)); }
 .explore-heroes { display: flex; gap: 20px; overflow-x: auto; padding: 0 var(--body-gutter); scrollbar-width: none; }
 .explore-heroes li { flex: none; width: min(88%, 360px); }
 .explore-heroes button { display: flex; flex-direction: column; width: 100%; min-width: 0; text-align: left; font-size: 20px; line-height: 1.25; cursor: pointer; }

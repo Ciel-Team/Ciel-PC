@@ -6,7 +6,10 @@ use std::time::Duration;
 
 use ciel_core::{ai_music, choices, model::Track, youtube::Library};
 use ciel_platform::locale;
-use ciel_runtime::radio::{self, Station};
+use ciel_runtime::{
+    feeds,
+    radio::{self, Station},
+};
 use dioxus::prelude::*;
 
 use crate::{
@@ -18,7 +21,7 @@ use crate::{
     ui::{
         art::picture,
         search_bar::ScrollSearchBar,
-        shelf::{SECTION, Scroller, ShelfTitle},
+        shelf::{SECTION, Scroller, ShelfRow, ShelfTitle},
         toast::use_toasts,
     },
 };
@@ -69,6 +72,7 @@ pub fn Radio() -> Element {
     rsx! {
         Header { title: "Radio" }
         Find { typed, charts: !chosen.is_empty() }
+        AddonRadio { typed }
         Recent { countries: chosen.clone() }
         Results { typed, countries: chosen.clone() }
         if signed_in && chosen.is_empty() {
@@ -76,6 +80,26 @@ pub fn Radio() -> Element {
         }
         for country in countries {
             Chart { key: "{country}", country }
+        }
+    }
+}
+
+/// Stations from the add-ons, as on the phone; out of the way while searching.
+#[component]
+fn AddonRadio(typed: Signal<String>) -> Element {
+    let runtime = use_runtime();
+    let replay = runtime.replay().clone();
+    let key = use_hook(|| feeds::addon_key(runtime.online(), "radio"));
+    let (rows, _) = use_page(key, move |online| {
+        anyhow::Ok(feeds::addon_radio(online, &replay))
+    });
+    let shelves = match rows {
+        Load::Ready(rows) if typed.read().is_empty() => rows.to_vec(),
+        _ => Vec::new(),
+    };
+    rsx! {
+        for (place, shelf) in shelves.into_iter().enumerate() {
+            ShelfRow { key: "{place}-{shelf.title}", shelf }
         }
     }
 }

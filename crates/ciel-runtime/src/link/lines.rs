@@ -1,4 +1,5 @@
-//! The lines Link holds open: one to each phone and TV, and the Bluetooth service.
+//! The lines Link holds open: one to each phone and TV, one to the relay, and the
+//! Bluetooth service.
 
 use std::{
     sync::{
@@ -11,11 +12,11 @@ use std::{
 
 use ciel_core::{
     connect::discovery,
-    link::{BLUETOOTH_SERVICE, SOCKET_SERVICE, auth, http, socket},
+    link::{BLUETOOTH_SERVICE, SOCKET_SERVICE, auth, hex, http, random, relay, socket},
 };
 use ciel_platform::bluetooth;
 
-use super::{Inner, State, lock, routes};
+use super::{Inner, RELAY_SECRET, State, lock, routes};
 
 impl Inner {
     /// Bluetooth is for files and for pairing with no network, so only while one may happen.
@@ -37,6 +38,32 @@ impl Inner {
                 Err(problem) => eprintln!("link: no Bluetooth: {problem:#}"),
             }
         }
+    }
+
+    /// The line to the relay, while it is switched on and someone is paired.
+    pub(super) fn open_relay(self: &Arc<Self>, wanted: bool) {
+        let mut state = lock(&self.state);
+        if !wanted {
+            if let Some(stop) = state.relay.take() {
+                stop.store(true, Relaxed);
+            }
+        } else if state.relay.is_none() {
+            let stop = Arc::new(AtomicBool::new(false));
+            state.relay = Some(stop.clone());
+            let inner = Arc::downgrade(self);
+            thread::spawn(move || hold_relay(&inner, &stop));
+        }
+    }
+
+    /// What proves to the relay that this computer's place on it is ours.
+    fn relay_secret(&self) -> String {
+        self.online.secret(RELAY_SECRET).unwrap_or_else(|| {
+            let secret = hex(&random::<32>());
+            if let Err(problem) = self.online.keep_secret(RELAY_SECRET, &secret) {
+                eprintln!("link: couldn't keep the relay secret: {problem:#}");
+            }
+            secret
+        })
     }
 
     /// Holds a line to each phone and TV whose address is known.
@@ -97,21 +124,9 @@ fn hold(inner: &Weak<Inner>, id: &str, stop: &AtomicBool) {
                 reached = true;
                 say(true);
             },
-            |method, path, signature, body| {
-                let mut request = http::Request {
-                    method: method.to_owned(),
-                    target: path.to_owned(),
-                    body: body.to_vec(),
-                    ..http::Request::default()
-                };
-                if let Some(signature) = signature {
-                    let name = auth::HEADER.to_owned();
-                    request.headers.insert(name, signature.to_owned());
-                }
-                match inner.upgrade() {
-                    Some(inner) => inner.answer(&request, None),
-                    None => (409, String::new()),
-                }
+            |method, path, signature, body| match inner.upgrade() {
+                Some(inner) => inner.answer(&asked(method, path, signature, body), None),
+                None => (409, String::new()),
             },
         );
         say(false);
@@ -127,10 +142,61 @@ fn hold(inner: &Weak<Inner>, id: &str, stop: &AtomicBool) {
                 inner.moved(id, host);
             }
         }
-        let until = Instant::now() + wait;
-        while Instant::now() < until && !stop.load(Relaxed) {
-            thread::sleep(Duration::from_millis(200));
-        }
+        pause(wait, stop);
         wait = (wait * 2).min(Duration::from_secs(60));
+    }
+}
+
+/// The relay's line, held and re-opened until switched off.
+fn hold_relay(inner: &Weak<Inner>, stop: &AtomicBool) {
+    let mut wait = Duration::from_secs(5);
+    while !stop.load(Relaxed) {
+        let Some((id, secret)) = inner
+            .upgrade()
+            .map(|inner| (inner.me().id, inner.relay_secret()))
+        else {
+            return;
+        };
+        let mut reached = false;
+        let held = relay::hold(
+            &id,
+            &secret,
+            stop,
+            || reached = true,
+            |method, target, signature, body| match inner.upgrade() {
+                Some(inner) => inner.answer_relayed(&asked(method, target, signature, body)),
+                None => (409, String::new()),
+            },
+        );
+        if let Err(problem) = held {
+            eprintln!("link: no relay: {problem:#}");
+        }
+        if reached {
+            wait = Duration::from_secs(5);
+        }
+        pause(wait, stop);
+        wait = (wait * 2).min(Duration::from_secs(60));
+    }
+}
+
+/// A request that arrived over a line, as the server would have read it.
+fn asked(method: &str, target: &str, signature: Option<&str>, body: &[u8]) -> http::Request {
+    let mut request = http::Request {
+        method: method.to_owned(),
+        target: target.to_owned(),
+        body: body.to_vec(),
+        ..http::Request::default()
+    };
+    if let Some(signature) = signature {
+        let name = auth::HEADER.to_owned();
+        request.headers.insert(name, signature.to_owned());
+    }
+    request
+}
+
+fn pause(wait: Duration, stop: &AtomicBool) {
+    let until = Instant::now() + wait;
+    while Instant::now() < until && !stop.load(Relaxed) {
+        thread::sleep(Duration::from_millis(200));
     }
 }

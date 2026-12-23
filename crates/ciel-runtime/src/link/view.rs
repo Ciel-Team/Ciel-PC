@@ -9,6 +9,8 @@ pub struct View {
     /// Whether paired devices may send files here, and read this library.
     pub receive: bool,
     pub share: bool,
+    /// Whether they may control it from elsewhere, through ciel.party.
+    pub relay: bool,
     pub sending: Option<Sending>,
     /// Count up as a library is merged in or a file arrives, so pages read them again.
     pub library: u32,

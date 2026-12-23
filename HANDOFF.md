@@ -78,7 +78,7 @@ the `OWN` constant there.
 | | Windows | macOS (Apple silicon, Intel) | Linux |
 | --- | --- | --- | --- |
 | Compiled and run | yes | no | no |
-| Release file | NSIS installer (built, never run) | `.dmg` (script only) | `.tar.gz` (script only) |
+| Release file | NSIS installer (run on Windows) | `.dmg` (script only) | `.tar.gz` (script only) |
 | Secrets | DPAPI | Keychain | Secret Service |
 | Music video | Media Foundation | AVFoundation | none |
 | Choose output device, exclusive output | yes (WASAPI) | no | no |
@@ -88,7 +88,7 @@ the `OWN` constant there.
 | Spotify | yes | untested | not supported |
 
 The `release` and `check` workflows name all four targets (`windows`, `ubuntu-22.04`,
-`macos-latest`, `macos-15-intel`). They have never run for this branch.
+`macos-latest`, `macos-15-intel`). On `main` the Linux build failed once and cancelled the Mac ones.
 
 ## Phone and TV apps
 
@@ -133,8 +133,14 @@ and `ANDROID_HOME`, then `gradlew.bat :app:assembleDevDebug :tv:assembleDevDebug
 --max-workers=1 --no-parallel`. Without those two flags the APK packaging step deadlocked here.
 Release signing needs the owner's key.
 Receiving is off until switched on. Audio only, up to 1 GB. The computer keeps what arrives in
-Local Music, the apps in `Music/Ciel`. The apps' internet relay stays off by default, and the
-computer never uses it.
+Local Music, the apps in `Music/Ciel`.
+
+**Away from home.** Remote control and library sync can go through a relay, off until switched
+on; files and pairing never do. The server is `relay/worker.js` (`node relay/check.mjs`), meant
+deployed to `link.ciel.party` on 2026-12-23 as the `ciel-link-relay` worker. Check it end to end
+with `cargo test -p ciel-core comes_round -- --ignored` and
+`cargo test -p ciel-runtime from_elsewhere -- --ignored`. The computer only receives through it; it
+doesn't call phones or TVs that way.
 
 ## Data, migration and rollback
 
@@ -318,7 +324,7 @@ built; *Win* = Windows only. **State** is one of *ported*, *already implemented*
 | Notifications, open at sign-in, single copy, clipboard, file pickers | W `desktop/src/main.ts`; P `ciel-platform` | yes | `platform/notify.rs`, `startup.rs`, `one_copy.rs`, `clipboard.rs`, `folders.rs` | system | unit, live (notification) | all | already implemented |
 | Window frame and buttons, full screen | W `app/src/shell/WindowControls.tsx` | yes | `ui/chrome.rs` | none | app; full-screen button untried | all | ported |
 | Updater and release notes | W `desktop/src/updates.ts`, `updateRelease.ts`, `UpdateDialog.tsx` | yes | `core/updates.rs` · `ui/update.rs` | public releases | unit, live (check) | all | ported |
-| Installer and uninstaller | P `installer/ciel.nsi` | yes | `xtask/src/package.rs`, `installer/ciel.nsi` | NSIS | builds; never run | Win | already implemented |
+| Installer and uninstaller | P `installer/ciel.nsi` | yes | `xtask/src/package.rs`, `installer/ciel.nsi` | NSIS | run over an existing install | Win | already implemented |
 | Song log for problems | W `app/src/playback/trackLog.ts` | yes | `runtime/player/tracklog.rs` | none | app | all | already implemented |
 | AI model downloads with checksums | P `ciel-app/src/models.rs`, `screens/ai_models.rs` | yes | `runtime/models.rs` · no settings page | a release | unit; real download untried | all | adapted: fetched when needed, the settings page is gone |
 | Studio playlist builder | P `ciel-app/src/screens/studio.rs`; E none | yes | `core/studio/`, `runtime/text_model.rs` · none | text model | unit | all | adapted: the screen is gone (Electron has none) |

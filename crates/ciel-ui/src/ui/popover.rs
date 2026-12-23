@@ -158,7 +158,7 @@ pub fn MenuItem(
             span { class: "flex min-w-0 flex-1 flex-col",
                 span { class: "break-words", {children} }
                 if !description.is_empty() {
-                    span { class: "truncate text-[11px] leading-[14px] text-secondary", "{description}" }
+                    span { class: "break-words text-[11px] leading-[14px] text-secondary", "{description}" }
                 }
             }
             if let Some(trailing) = trailing {

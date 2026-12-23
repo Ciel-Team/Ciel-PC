@@ -11,7 +11,7 @@ use ciel_core::{
 };
 use serde_json::{Value, json};
 
-use super::{Link, Playing, RECEIVE, SHARE, Sending, Showing, lock, outbox, wire};
+use super::{Link, Playing, RECEIVE, RELAY, SHARE, Sending, Showing, lock, outbox, wire};
 
 const WAIT: Duration = Duration::from_secs(6);
 /// A handoff waits for the other device to load the songs.
@@ -49,6 +49,12 @@ impl Link {
         self.0.online.keep(SHARE, json!(on));
         lock(&self.0.view_settings).share = on;
         self.0.refresh();
+    }
+
+    pub fn set_relay(&self, on: bool) {
+        self.0.online.keep(RELAY, json!(on));
+        lock(&self.0.view_settings).relay = on;
+        self.0.open();
     }
 
     /// Shows a code for a phone to send back, until one does or `hide_code`.

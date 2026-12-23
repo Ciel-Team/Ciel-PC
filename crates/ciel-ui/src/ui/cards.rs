@@ -151,6 +151,36 @@ fn LockupArtwork(item: Item, width: u32, aspect: f64) -> Element {
     }
 }
 
+/// A square cover with its name across the bottom.
+#[component]
+pub fn Tile(item: Item) -> Element {
+    let runtime = use_runtime();
+    let nav = use_nav();
+    let menu = use_menu();
+    let heard = use_context::<Heard>();
+    let heard_here = current(heard, &item.id);
+    let asked = item.track();
+    let opened = item.clone();
+    rsx! {
+        button {
+            class: "speed-tile",
+            "aria-label": "{item.title}",
+            oncontextmenu: move |event: MouseEvent| {
+                if let Some(track) = asked.clone() {
+                    event.prevent_default();
+                    menu.show(track, &event);
+                }
+            },
+            onclick: move |_| actions::open(&runtime, nav, &opened),
+            Art { src: item.thumbnail.clone(), width: 140, radius: "10px" }
+            span { "{item.title}" }
+            if let Some(playing) = heard_here {
+                PlayingIndicator { playing, class: "pointer-events-none absolute top-2 left-2" }
+            }
+        }
+    }
+}
+
 /// A cover with its name under it: square, round or wide.
 #[component]
 pub fn Card(item: Item, layout: Layout) -> Element {

@@ -184,14 +184,17 @@ fn hidden(track: &Track) -> bool {
     )
 }
 
-/// What every add-on finds for `words`, taking turns.
-fn addon_row(online: &Online, words: &str, title: String) -> Option<Shelf> {
+/// What every add-on finds for `words`, taking turns, or mixed up.
+fn addon_row(online: &Online, words: &str, title: String, mix: bool) -> Option<Shelf> {
     let found = online.ask_addons(words).into_iter().filter_map(Result::ok);
     let found = found.map(|songs| {
         let fit = songs.into_iter().filter(|song| !hidden(song));
         fit.take(ROW * 2).collect()
     });
-    let songs = blend::interleave(found.collect());
+    let mut songs = blend::interleave(found.collect());
+    if mix {
+        fastrand::shuffle(&mut songs);
+    }
     let items = songs.iter().take(ROW).map(Item::song).collect();
     shelf(title, Layout::Square, items)
 }
@@ -200,21 +203,44 @@ fn has_addons(online: &Online) -> bool {
     online.addons().iter().any(|addon| addon.enabled)
 }
 
+/// Names a page's add-on rows, so they are fetched again when the add-ons change.
+pub fn addon_key(online: &Online, page: &str) -> String {
+    let addons = online.addons();
+    let ids = addons.iter().filter(|a| a.enabled).map(|a| a.id.as_str());
+    format!("addons {page} {}", ids.collect::<Vec<_>>().join(" "))
+}
+
+fn played_artists(replay: &Replay) -> Vec<String> {
+    let artists = replay.summary(Period::All).artists;
+    artists.into_iter().map(|row| row.title).collect()
+}
+
+/// Three artists' songs from the add-ons, mixed up, for Radio.
+pub fn addon_radio(online: &Online, replay: &Replay) -> Vec<Shelf> {
+    if !has_addons(online) {
+        return Vec::new();
+    }
+    let mut artists = blend::taste_artists(&[chosen(online, "name"), played_artists(replay)]);
+    artists.truncate(3);
+    all_at_once(&artists, |artist| {
+        addon_row(online, artist, format!("{artist} radio"), true)
+    })
+}
+
 /// A row for each of six artists: ones chosen, ones played most and `recommended` ones.
 pub fn addon_home(online: &Online, replay: &Replay, recommended: Vec<String>) -> Vec<Shelf> {
     if !has_addons(online) {
         return Vec::new();
     }
-    let played = replay.summary(Period::All).artists;
-    let played = played.into_iter().map(|row| row.title).collect();
-    let mut artists = blend::taste_artists(&[chosen(online, "name"), played, recommended]);
+    let named = chosen(online, "name");
+    let mut artists = blend::taste_artists(&[named, played_artists(replay), recommended]);
     artists.truncate(6);
     all_at_once(&artists, |artist| {
         let title = match blend::STARTERS.contains(&artist.as_str()) {
             true => artist.clone(),
             false => format!("More from {artist}"),
         };
-        addon_row(online, artist, title)
+        addon_row(online, artist, title, false)
     })
 }
 
@@ -226,6 +252,6 @@ pub fn addon_explore(online: &Online, replay: &Replay) -> Vec<Shelf> {
     let played = replay.summary(Period::All).artists;
     let played: Vec<(String, u64)> = played.into_iter().map(|r| (r.title, r.ms)).collect();
     all_at_once(&genres::top(&played), |genre| {
-        addon_row(online, genre, genre.clone())
+        addon_row(online, genre, genre.clone(), false)
     })
 }

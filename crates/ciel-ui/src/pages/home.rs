@@ -22,12 +22,14 @@ use crate::{
         header::PageHeader,
         moods::MoodShelf,
         picks::PickedForYou,
-        shelf::{ShelfRow, TrackShelf},
+        shelf::{GridShelf, ShelfRow, TrackShelf},
         states::{Failed, Loading},
     },
 };
 
 const RECENT: &str = "Recently Played";
+/// YouTube's shelves the "Listen again grid" switch turns into a grid.
+const GRID_SOURCES: [&str; 2] = ["Speed dial", "Listen again"];
 
 #[component]
 pub fn Home() -> Element {
@@ -36,6 +38,7 @@ pub fn Home() -> Element {
         Ok(Arc::new(online.youtube()?.home(&feed_countries())?))
     });
     let history = use_history();
+    let no_chips = use_setting("hideHomeChips");
     let shown = match (filter(), feed.clone(), history) {
         (Some(chip), ..) => rsx! { Filtered { key: "{chip.params}", params: chip.params } },
         (None, Load::Failed(why), Some(history)) => rsx! {
@@ -50,11 +53,20 @@ pub fn Home() -> Element {
     };
     rsx! {
         PageHeader { title: "Listen now" }
-        if let Load::Ready(feed) = feed {
+        if let Load::Ready(feed) = feed && !no_chips {
             Chips { chips: feed.chips.clone(), filter }
         }
         {shown}
     }
+}
+
+/// A Home switch from Content Preference, as it was when the page opened.
+fn use_setting(key: &'static str) -> bool {
+    let runtime = use_runtime();
+    use_hook(move || {
+        let store = runtime.online().store();
+        store.settings.get(key).and_then(serde_json::Value::as_bool) == Some(true)
+    })
 }
 
 /// YouTube's filters for Home; picking the chosen one again clears it.
@@ -200,25 +212,17 @@ fn Shelves(first: ReadSignal<Arc<Feed>>, history: Arc<Vec<Track>>) -> Element {
     });
     let (charts, _) = use_page("charts".into(), feeds::charts);
     let (supplement, _) = use_page("supplement".into(), feeds::supplement);
-    let key = use_hook(|| {
-        let addons = runtime.online().addons();
-        let ids = addons.iter().filter(|a| a.enabled).map(|a| a.id.as_str());
-        format!("addons home {}", ids.collect::<Vec<_>>().join(" "))
-    });
+    let key = use_hook(|| feeds::addon_key(runtime.online(), "home"));
     let replay = runtime.replay().clone();
     let followed = use_hook(|| recommended(&first.peek().shelves));
     let (addons, _) = use_page(key, move |online| {
         anyhow::Ok(feeds::addon_home(online, &replay, followed.clone()))
     });
     // What Content Preference hides.
-    let [no_picks, no_moods, guest] = use_hook(|| {
-        let online = runtime.online();
-        let store = online.store();
-        let [picks, moods] = ["hideTopPicks", "hideMoods"]
-            .map(|key| store.settings.get(key).and_then(serde_json::Value::as_bool) == Some(true));
-        drop(store);
-        [picks, moods, online.cookies().is_none()]
-    });
+    let no_picks = use_setting("hideTopPicks");
+    let no_moods = use_setting("hideMoods");
+    let as_grid = use_setting("homeSpeedDial");
+    let guest = use_hook(|| runtime.online().cookies().is_none());
     let picked_from = Arc::new(youtube.clone());
 
     let mut shelves = Vec::new();
@@ -247,11 +251,23 @@ fn Shelves(first: ReadSignal<Arc<Feed>>, history: Arc<Vec<Track>>) -> Element {
         shelves = blend::merge(shelves, addons.to_vec());
     }
 
+    // The grid leads, ahead of the other shelves.
+    let is_source = |shelf: &Shelf| {
+        let title = shelf.title.trim();
+        !shelf.items.is_empty() && GRID_SOURCES.iter().any(|s| s.eq_ignore_ascii_case(title))
+    };
+    let grid = as_grid
+        .then(|| shelves.iter().position(is_source))
+        .flatten();
+    let grid = grid.map(|at| shelves.remove(at));
     let mut shelves = shelves.into_iter().enumerate();
     let top: Vec<_> = shelves.by_ref().take(2).collect();
     rsx! {
         if !no_picks {
             PickedForYou { shelves: picked_from, history: history.clone() }
+        }
+        if let Some(shelf) = grid {
+            GridShelf { shelf }
         }
         for (place, shelf) in top {
             HomeShelf { key: "{place}-{shelf.title}", shelf, history: history.clone() }
