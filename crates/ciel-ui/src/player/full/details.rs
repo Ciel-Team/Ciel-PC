@@ -5,6 +5,7 @@ use ciel_runtime::player::read_exclusive;
 use dioxus::prelude::*;
 use serde_json::Value;
 
+use crate::i18n::{fill, tr};
 use crate::{
     nav::{Route, use_nav},
     state::{Heard, use_runtime},
@@ -85,7 +86,7 @@ fn NerdStats() -> Element {
         return rsx! {};
     }
     let stream = match now.stream.as_str() {
-        "" => "Measuring the stream…",
+        "" => tr("Measuring the stream…"),
         stream => stream,
     };
     let upgrading = now
@@ -94,13 +95,13 @@ fn NerdStats() -> Element {
         .is_some_and(|track| runtime.online().upgrading(&track.video_id));
     let looking = match upgrading {
         false => "",
-        true if read_exclusive(&runtime.online().store()) => " · Upgrading To Bit-Perfect…",
-        true => " · Upgrading quality…",
+        true if read_exclusive(&runtime.online().store()) => tr(" · Upgrading To Bit-Perfect…"),
+        true => tr(" · Upgrading quality…"),
     };
     let automix = now.automix.then(|| match &now.mix_style {
-        Some(style) if now.mixing => format!("Automix · mixing now · {style}"),
-        Some(style) => format!("Automix · {style} mix ready"),
-        None => "Automix · waiting".to_owned(),
+        Some(style) if now.mixing => fill("Automix · mixing now · {style}", &[("style", &style)]),
+        Some(style) => fill("Automix · {style} mix ready", &[("style", &style)]),
+        None => tr("Automix · waiting").to_owned(),
     });
     rsx! {
         div { class: "mt-1 flex min-w-0 flex-col gap-px type-[500_11px/14px] tabular-nums [text-shadow:0_1px_4px_rgb(0_0_0/0.55)]",

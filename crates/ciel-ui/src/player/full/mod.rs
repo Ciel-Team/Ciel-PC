@@ -19,6 +19,7 @@ use super::{
     lcd::use_art,
     video::{Surface, Video},
 };
+use crate::i18n::tr;
 use crate::{
     look::Looks,
     nav::use_nav,
@@ -84,7 +85,7 @@ fn Stage(closing: bool) -> Element {
         div { class: "ciel-full-player fixed inset-0 z-[calc(var(--z-contextual-menus)-2)] isolate overflow-hidden text-primary [contain:strict] [transform:translate3d(0,0,0)]",
             role: "dialog",
             "aria-modal": "true",
-            "aria-label": "Now Playing",
+            "aria-label": tr("Now Playing"),
             tabindex: "-1",
             "data-full-screen": "true",
             "data-closing": closing.then_some("true"),
@@ -100,13 +101,13 @@ fn Stage(closing: bool) -> Element {
                 "data-lyrics": layout.two_columns().then_some("true"),
                 Column { layout: layout.clone(), track: track.clone(), playing: now.playing }
                 if lyrics && !video {
-                    section { class: "flex min-h-0 self-stretch [contain:layout_style] md:pl-6", "aria-label": "Lyrics",
+                    section { class: "flex min-h-0 self-stretch [contain:layout_style] md:pl-6", "aria-label": tr("Lyrics"),
                         Lyrics { full: true }
                     }
                 }
                 if up_next {
                     section { class: "flex min-h-0 flex-col self-stretch [contain:layout_style] [mask-image:linear-gradient(180deg,#000_calc(100%-80px),transparent)] animate-column-in",
-                        "aria-label": "Up Next",
+                        "aria-label": tr("Up Next"),
                         UpNext {}
                     }
                 }
@@ -115,7 +116,7 @@ fn Stage(closing: bool) -> Element {
             if layout.video_lyrics() {
                 aside { class: "absolute inset-y-0 right-0 z-2 flex w-[340px] animate-slide-in flex-col border-l border-white/14 bg-[#121216]/60 shadow-[-12px_0_40px_rgba(0,0,0,0.45)] [backdrop-filter:saturate(2)_blur(28px)] will-change-transform [contain:layout_style] max-sm:w-full",
                     "data-fs-column": "true",
-                    "aria-label": "Lyrics",
+                    "aria-label": tr("Lyrics"),
                     Lyrics {}
                 }
             }

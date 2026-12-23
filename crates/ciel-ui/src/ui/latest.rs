@@ -8,6 +8,7 @@ use ciel_core::{
 };
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     actions,
     icons::Icon,
@@ -55,7 +56,7 @@ pub fn Latest(
     source: Source,
 ) -> Element {
     let Some(release) = release else {
-        return rsx! { TrackShelf { title: "Top Songs", to: see_all, tracks, source } };
+        return rsx! { TrackShelf { title: tr("Top Songs"), to: see_all, tracks, source } };
     };
     rsx! {
         div { class: "relative pt-9",
@@ -64,8 +65,8 @@ pub fn Latest(
                     Release { key: "{release.id}", item: release }
                 }
                 if !tracks.is_empty() {
-                    section { class: "min-w-0 md:flex-none", "aria-label": "Top Songs",
-                        ShelfTitle { title: "Top Songs", to: see_all, class: "mb-3.5 flex min-h-[22px] items-center type-title-2-emphasized max-md:mx-(--body-gutter)" }
+                    section { class: "min-w-0 md:flex-none", "aria-label": tr("Top Songs"),
+                        ShelfTitle { title: tr("Top Songs"), to: see_all, class: "mb-3.5 flex min-h-[22px] items-center type-title-2-emphasized max-md:mx-(--body-gutter)" }
                         ul { class: "grid grid-flow-col grid-rows-[repeat(4,max-content)] auto-cols-[270px] gap-x-2.5 gap-y-0 *:min-w-0 *:snap-start max-md:-my-[15px] max-md:px-(--body-gutter) max-md:py-[15px] max-md:scroll-px-(--body-gutter) max-md:overflow-x-auto max-md:overflow-y-hidden max-md:overscroll-x-none max-md:snap-x max-md:snap-mandatory max-md:scroll-smooth max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden md:auto-cols-[295px] lg:auto-cols-[310px] lg:gap-x-5 xl:auto-cols-[330px]",
                             TrackCards { tracks, source }
                         }
@@ -94,8 +95,10 @@ fn Release(item: Item) -> Element {
         Load::Ready(page) => {
             let mut parts = page.meta.split('•').map(str::trim);
             let counted = parts.find(|part| part.contains("song"));
-            let songs =
-                counted.map_or_else(|| format!("{} songs", page.tracks.len()), str::to_owned);
+            let songs = counted.map_or_else(
+                || fill("{count} songs", &[("count", &page.tracks.len())]),
+                str::to_owned,
+            );
             (Some(songs), page.tracks.clone())
         }
         _ => (None, Vec::new()),
@@ -116,9 +119,9 @@ fn Release(item: Item) -> Element {
         None => play.call(()),
     });
     rsx! {
-        section { class: "min-w-0 w-fit max-w-full", "aria-label": "Latest Release",
+        section { class: "min-w-0 w-fit max-w-full", "aria-label": tr("Latest Release"),
             div { class: "mb-3.5 flex min-h-[22px] items-center",
-                h2 { class: "type-title-2-emphasized", "Latest Release" }
+                h2 { class: "type-title-2-emphasized", {tr("Latest Release")} }
             }
             div { class: "inline-flex max-w-full items-center gap-4",
                 div { class: "group/art relative aspect-square size-[180px] sm:size-[196px] shrink-0 overflow-hidden rounded-artwork-lg shadow-[0_8px_24px_-6px_#00000066]",
@@ -133,7 +136,7 @@ fn Release(item: Item) -> Element {
                     button {
                         r#type: "button",
                         class: "pointer-events-auto absolute bottom-2.5 left-2.5 z-3 grid size-8 place-items-center rounded-full bg-[#00000066] text-white opacity-0 shadow-[0_2px_8px_#0000004d] ring-1 ring-white/15 [backdrop-filter:saturate(180%)_blur(16px)] transition-[opacity,transform,background-color] duration-150 group-hover/art:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:opacity-100 hover:scale-105 hover:bg-(--artist-icon,var(--keyColorBG)) active:scale-95 disabled:opacity-45",
-                        "aria-label": "Play {item.title}",
+                        "aria-label": fill("Play {title}", &[("title", &item.title)]),
                         onclick: move |event| {
                             event.stop_propagation();
                             play.call(());

@@ -12,6 +12,7 @@ use super::{
     models::ModelRow,
     signature::ArtistSignatures,
 };
+use crate::i18n::tr;
 use crate::{
     app_icon::{self, AppIcon},
     icons::Icon,
@@ -34,7 +35,7 @@ pub fn Appearance() -> Element {
     });
     let mut sources = use_signal(|| false);
     rsx! {
-        Frame { title: "Appearance",
+        Frame { title: tr("Appearance"),
             Basics { look: look.clone(), change }
             IconPicker {}
             Colors { look: look.clone(), change }
@@ -47,8 +48,8 @@ pub fn Appearance() -> Element {
                     onclick: move |_| sources.set(true),
                     span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "QuoteBubble", size: 18 } }
                     span { class: ROW_TEXT,
-                        span { "Lyric Sources" }
-                        span { class: ROW_DETAIL, "Order and enabled providers" }
+                        span { {tr("Lyric Sources")} }
+                        span { class: ROW_DETAIL, {tr("Order and enabled providers")} }
                     }
                     Icon { name: "ChevronRight", size: 16, class: "text-tertiary" }
                 }
@@ -69,9 +70,9 @@ fn Basics(look: Look, change: Callback<Look>) -> Element {
         section { class: GROUP,
             div { class: "{ROW} gap-4",
                 span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "Paintpalette", size: 18 } }
-                span { class: "flex-1", "Theme" }
+                span { class: "flex-1", {tr("Theme")} }
                 Pills {
-                    label: "Theme",
+                    label: tr("Theme"),
                     value: look.theme.clone(),
                     options: &[("dark", "Dark"), ("system", "System"), ("light", "Light")],
                     onchange: {
@@ -81,15 +82,15 @@ fn Basics(look: Look, change: Callback<Look>) -> Element {
                 }
             }
             Toggle {
-                label: "Reduce motion",
-                detail: "Still the whole app, icons and backgrounds included, as the system setting does.",
+                label: tr("Reduce motion"),
+                detail: tr("Still the whole app, icons and backgrounds included, as the system setting does."),
                 icon: "GaugeWithNeedle",
                 checked: look.reduce_motion,
                 onchange: move |on| change.call(Look { reduce_motion: on, ..stilling.clone() }),
             }
             Toggle {
-                label: "Reduce blur",
-                detail: "Plain panels instead of frosted glass. Faster on older computers.",
+                label: tr("Reduce blur"),
+                detail: tr("Plain panels instead of frosted glass. Faster on older computers."),
                 icon: "SquareStack",
                 checked: look.reduce_blur,
                 onchange: move |on| change.call(Look { reduce_blur: on, ..clearing.clone() }),
@@ -102,11 +103,11 @@ fn Basics(look: Look, change: Callback<Look>) -> Element {
 #[component]
 fn Colors(look: Look, change: Callback<Look>) -> Element {
     rsx! {
-        section { class: "{GROUP} mt-3 p-4", "aria-label": "Ciel colors",
-            h2 { class: CARD_HEADING, "Color theme" }
-            p { class: CARD_NOTE, "Choose the colors of the app surfaces." }
+        section { class: "{GROUP} mt-3 p-4", "aria-label": tr("Ciel colors"),
+            h2 { class: CARD_HEADING, {tr("Color theme")} }
+            p { class: CARD_NOTE, {tr("Choose the colors of the app surfaces.")} }
             div { class: "mt-3 grid grid-cols-3 gap-2",
-                for (id, label, colors) in PALETTES {
+                for (id, label, colors) in PALETTES.map(|(id, label, colors)| (id, tr(label), colors)) {
                     button {
                         key: "{id}",
                         r#type: "button",
@@ -151,15 +152,15 @@ fn Artwork(look: Look, change: Callback<Look>) -> Element {
     rsx! {
         section { class: "{GROUP} mt-3",
             Toggle {
-                label: "Artist Art",
-                detail: "Artist pages take Apple Music’s photo, logo and colour.",
+                label: tr("Artist Art"),
+                detail: tr("Artist pages take Apple Music’s photo, logo and colour."),
                 icon: "Photo",
                 checked: now.artist_art,
                 onchange: move |artist_art| keep_pictures.call(motion::Settings { artist_art, ..now }),
             }
             Toggle {
-                label: "Animated Artwork",
-                detail: "Moving covers from Apple Music. Off on metered data or reduced motion.",
+                label: tr("Animated Artwork"),
+                detail: tr("Moving covers from Apple Music. Off on metered data or reduced motion."),
                 icon: "Sparkles",
                 checked: now.motion,
                 onchange: move |motion| keep_pictures.call(motion::Settings { motion, ..now }),
@@ -168,13 +169,13 @@ fn Artwork(look: Look, change: Callback<Look>) -> Element {
                 div { class: "{ROW} gap-4",
                     span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "GaugeWithNeedle", size: 18 } }
                     span { class: ROW_TEXT,
-                        span { "Animated Artwork Quality" }
+                        span { {tr("Animated Artwork Quality")} }
                         span { class: ROW_DETAIL,
-                            "Auto adjusts to your connection speed; High uses max quality with fallback."
+                            {tr("Auto adjusts to your connection speed; High uses max quality with fallback.")}
                         }
                     }
                     Pills {
-                        label: "Animated Artwork Quality",
+                        label: tr("Animated Artwork Quality"),
                         value: match now.motion_quality {
                             Quality::Auto => "auto",
                             Quality::High => "high",
@@ -194,9 +195,9 @@ fn Artwork(look: Look, change: Callback<Look>) -> Element {
             }
             div { class: "{ROW} gap-4",
                 span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "SquareStack", size: 18 } }
-                span { class: "flex-1", "Interface Style" }
+                span { class: "flex-1", {tr("Interface Style")} }
                 Pills {
-                    label: "Interface Style",
+                    label: tr("Interface Style"),
                     value: look.full_screen.clone(),
                     options: &[("simple", "Simple"), ("glassy", "Glassy")],
                     onchange: {
@@ -219,8 +220,8 @@ fn Timing() -> Element {
     rsx! {
         section { class: "{GROUP} mt-3",
             Toggle {
-                label: "Prefer syllable timing",
-                detail: "Keep looking past a line-timed answer for a word-timed one.",
+                label: tr("Prefer syllable timing"),
+                detail: tr("Keep looking past a line-timed answer for a word-timed one."),
                 icon: "Waveform",
                 checked: syllables,
                 onchange: move |on| {
@@ -239,10 +240,10 @@ fn IconPicker() -> Element {
     let runtime = use_runtime();
     let AppIcon(mut icon) = use_context();
     rsx! {
-        section { class: "{GROUP} mt-3 p-4", "aria-label": "Ciel icon",
-            h2 { class: CARD_HEADING, "Ciel icon" }
+        section { class: "{GROUP} mt-3 p-4", "aria-label": tr("Ciel icon"),
+            h2 { class: CARD_HEADING, {tr("Ciel icon")} }
             p { class: CARD_NOTE,
-                "Choose the desktop window and extension toolbar icon. The in-app mark follows your theme."
+                {tr("Choose the desktop window and extension toolbar icon. The in-app mark follows your theme.")}
             }
             div { class: "mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4",
                 for choice in &app_icon::CHOICES {
@@ -269,7 +270,7 @@ fn IconPicker() -> Element {
                             }
                         }
                         span { class: "flex items-center justify-between gap-1 pt-1.5 type-callout-emphasized text-primary",
-                            "{choice.label}"
+                            {tr(choice.label)}
                             if icon() == choice.id {
                                 Icon { name: "Checkmark", size: 14 }
                             }

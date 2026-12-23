@@ -8,6 +8,7 @@ use super::{
     lcd::use_art,
     sheen::{Sheen, use_sheen},
 };
+use crate::i18n::tr;
 use crate::{
     icons::Icon,
     nav::{Route, use_nav},
@@ -40,7 +41,7 @@ pub fn PlayerBar() -> Element {
                 div {
                     class: "glass-pill group/pill relative size-full rounded-pill px-4 pointer-events-auto visible {cursor}",
                     role: "region",
-                    "aria-label": "Player",
+                    "aria-label": tr("Player"),
                     "data-player-pill": "true",
                     onclick: move |_| {
                         if playing {
@@ -78,7 +79,7 @@ fn Transport() -> Element {
             onclick: move |event| event.stop_propagation(),
             button {
                 class: TOGGLE,
-                "aria-label": "Shuffle",
+                "aria-label": tr("Shuffle"),
                 "aria-pressed": "{now.shuffle}",
                 onclick: move |_| shuffling.toggle_shuffle(),
                 Icon { name: "Shuffle", size: 28 }
@@ -87,7 +88,7 @@ fn Transport() -> Element {
                 button {
                     class: TRANSPORT,
                     disabled: none,
-                    "aria-label": "Previous",
+                    "aria-label": tr("Previous"),
                     onclick: move |_| going_back.back(),
                     Icon { name: "BackwardEndFill", size: 26 }
                 }
@@ -101,7 +102,7 @@ fn Transport() -> Element {
                 button {
                     class: TRANSPORT,
                     disabled: none || !has_next,
-                    "aria-label": "Next",
+                    "aria-label": tr("Next"),
                     onclick: move |_| going_on.next(),
                     Icon { name: "ForwardEndFill", size: 26 }
                 }
@@ -174,7 +175,7 @@ fn Lcd() -> Element {
             button {
                 "data-pill-artwork": "true",
                 class: "group/art relative block h-[34px] overflow-hidden rounded-[6px] bg-joe p-0 transition-[filter,opacity] {size}",
-                "aria-label": "Open full screen player",
+                "aria-label": tr("Open full screen player"),
                 onclick: move |event| {
                     event.stop_propagation();
                     full.set(true);

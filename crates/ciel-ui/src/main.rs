@@ -9,6 +9,7 @@ mod app;
 mod app_icon;
 mod chrome;
 mod fresh;
+mod i18n;
 mod ico;
 mod icons;
 mod keys;
@@ -121,10 +122,11 @@ fn run() -> Result<()> {
 /// The HTML shell, already in the chosen colours when first shown.
 fn page(look: &look::Look) -> String {
     format!(
-        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">\
+        "<!DOCTYPE html><html {}><head><meta charset=\"utf-8\">\
          <meta name=\"color-scheme\" content=\"light dark\"><title>Ciel</title>\
          <style>{}</style><script>{}</script><script>{}</script><script>{}</script><script>{}</script><script>{}</script><script>{}</script><script>{}</script><script>{}</script><script>{}</script></head>\
          <body><div id=\"root\"></div></body></html>",
+        i18n::page_language(),
         style::sheet(),
         look.script(),
         ui::shelf::SCRIPT,

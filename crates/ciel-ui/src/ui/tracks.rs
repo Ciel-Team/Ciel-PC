@@ -4,6 +4,7 @@ use ciel_core::clock;
 use ciel_core::{model::Track, player::Source};
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     nav::{Route, use_nav},
@@ -49,15 +50,15 @@ pub fn TrackList(
             class: "mx-(--body-gutter) type-callout text-secondary",
             "data-variant": if numbered { "album" } else { "playlist" },
             role: "table",
-            "aria-label": "Songs",
+            "aria-label": tr("Songs"),
             if !numbered {
                 div {
                     class: "grid h-8 items-center {COLUMNS} type-callout-emphasized text-secondary max-md:hidden",
                     "aria-hidden": "true",
-                    div { class: "{CELL} gap-3 ps-[7px]", "Song" }
-                    div { class: "{CELL} pe-2.5 max-md:hidden", "Artist" }
-                    div { class: "{CELL} pe-4 max-md:hidden", "Album" }
-                    div { class: "{CELL} relative justify-end pe-[18px] type-body tabular-nums", "Time" }
+                    div { class: "{CELL} gap-3 ps-[7px]", {tr("Song")} }
+                    div { class: "{CELL} pe-2.5 max-md:hidden", {tr("Artist")} }
+                    div { class: "{CELL} pe-4 max-md:hidden", {tr("Album")} }
+                    div { class: "{CELL} relative justify-end pe-[18px] type-body tabular-nums", {tr("Time")} }
                 }
             }
             for (place, track) in tracks.clone().into_iter().enumerate() {
@@ -116,8 +117,8 @@ fn Row(
         false => onplay.call(()),
     });
     let hint = unavailable.map(|why| match why {
-        "matching" => "Looking for this on YouTube Music…",
-        _ => "Not found on YouTube Music",
+        "matching" => tr("Looking for this on YouTube Music…"),
+        _ => tr("Not found on YouTube Music"),
     });
     let lost = unavailable == Some("missing");
     let columns = if numbered { "" } else { COLUMNS };
@@ -129,11 +130,15 @@ fn Row(
         "bg-lockup-hover text-white"
     };
     let end = if numbered { "pe-3" } else { "pe-[18px]" };
-    let press_label = format!("{} {}", if playing { "Pause" } else { "Play" }, track.title);
+    let press_label = format!(
+        "{} {}",
+        if playing { tr("Pause") } else { tr("Play") },
+        track.title
+    );
     let glyph = if playing { "PauseFill" } else { "PlayFill" };
     let number = track.index.unwrap_or(place as u32 + 1);
     let length = match lost {
-        true => "Not found".to_owned(),
+        true => tr("Not found").to_owned(),
         false => track.duration_sec.map(clock).unwrap_or_default(),
     };
     let (for_menu, for_context) = (track.clone(), track.clone());
@@ -216,7 +221,7 @@ fn Row(
                 if unavailable.is_none() {
                     button {
                         class: "absolute end-2.5 hidden size-7 place-items-center rounded-full text-key group-focus-within/row:grid group-hover/row:grid hover:bg-quinary",
-                        "aria-label": "More options for {track.title}",
+                        "aria-label": fill("More options for {title}", &[("title", &track.title)]),
                         "aria-haspopup": "menu",
                         onclick: move |event| menu.show(for_menu.clone(), &event),
                         Icon { name: "Ellipsis", size: 16 }

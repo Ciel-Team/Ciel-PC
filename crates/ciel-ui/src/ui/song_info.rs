@@ -6,6 +6,7 @@ use std::time::Duration;
 use ciel_core::{addons, clock, model::Track, youtube::Info};
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     actions::copy_text,
     icons::Icon,
@@ -104,13 +105,17 @@ fn Card(track: Track) -> Element {
         .or(playing.then(|| f64::from(now.duration)))
         .filter(|seconds| *seconds > 0.0);
     let source = if addons::parts(&id).is_some() {
-        "Source ID"
+        tr("Source ID")
     } else {
-        "Video ID"
+        tr("Video ID")
     };
     let extra = [
         ("Duration", seconds.map(clock), false),
-        ("Explicit", track.explicit.then(|| "Yes".to_owned()), false),
+        (
+            "Explicit",
+            track.explicit.then(|| tr("Yes").to_owned()),
+            false,
+        ),
         ("Plays", track.plays.clone(), false),
         (source, Some(id), true),
         (
@@ -132,7 +137,7 @@ fn Card(track: Track) -> Element {
                 let _ = event.set_focus(true).await;
             },
             div { class: "px-5 pt-4 pb-3.5 text-center",
-                h2 { id: "song-info-title", class: "text-[17px] leading-[22px] font-bold tracking-[-0.01em]", "Song Info" }
+                h2 { id: "song-info-title", class: "text-[17px] leading-[22px] font-bold tracking-[-0.01em]", {tr("Song Info")} }
                 p { class: "mt-1 line-clamp-2 text-[13px] leading-[17px] font-medium text-white/95", "{track.title}" }
                 if !artists.is_empty() {
                     p { class: "truncate text-[13px] leading-[17px] text-white/60", "{artists}" }
@@ -141,16 +146,16 @@ fn Card(track: Track) -> Element {
             dl { class: "max-h-[min(460px,calc(100vh-200px))] overflow-y-auto border-t border-white/12 px-5 pb-2 [scrollbar-width:none]",
                 for (label, value) in standard {
                     div { key: "{label}", class: "{ROW} first:border-t-0",
-                        dt { class: NAME, "{label}" }
+                        dt { class: NAME, {tr(label)} }
                         dd { class: VALUE,
                             if let Some(value) = value {
                                 span { class: "text-white", "{value}" }
                             } else if loading {
-                                span { class: "ml-auto inline-block animate-spin align-[-2px] text-white/50", "aria-label": "Loading {label}",
+                                span { class: "ml-auto inline-block animate-spin align-[-2px] text-white/50", "aria-label": fill("Loading {label}", &[("label", &tr(label))]),
                                     Icon { name: "CircleDotted", size: 14 }
                                 }
                             } else {
-                                span { class: "text-white/45", "Unavailable" }
+                                span { class: "text-white/45", {tr("Unavailable")} }
                             }
                         }
                     }
@@ -158,16 +163,16 @@ fn Card(track: Track) -> Element {
                 for (label, value, copyable) in extra {
                     if let Some(value) = value {
                         div { key: "{label}", class: ROW,
-                            dt { class: NAME, "{label}" }
+                            dt { class: NAME, {tr(label)} }
                             dd { class: "{VALUE} text-white",
                                 if copyable {
                                     span { class: "inline-flex max-w-full items-center justify-end gap-1.5",
                                         button { class: "shrink-0 rounded-full p-1 text-white/55 transition-colors hover:bg-white/12 hover:text-white",
-                                            "aria-label": "Copy {label}",
+                                            "aria-label": fill("Copy {label}", &[("label", &label)]),
                                             onclick: {
                                                 move |_| {
                                                     copy_text(&value);
-                                                    toasts.say(format!("{label} copied"));
+                                                    toasts.say(fill("{label} copied", &[("label", &label)]));
                                                 }
                                             },
                                             Icon { name: "DocumentOnDocument", size: 13 }
@@ -188,18 +193,18 @@ fn Card(track: Track) -> Element {
                     }
                 }
                 if info.partial {
-                    p { class: "pt-1 pb-2 text-[12px] leading-[16px] text-red", "Couldn’t load full song info." }
+                    p { class: "pt-1 pb-2 text-[12px] leading-[16px] text-red", {tr("Couldn’t load full song info.")} }
                 }
             }
             if info.partial {
                 div { class: "border-t border-white/12 p-2 pb-0",
-                    button { class: "{FOOT} py-2 font-medium text-white/90", onclick: move |_| attempt += 1, "Retry" }
+                    button { class: "{FOOT} py-2 font-medium text-white/90", onclick: move |_| attempt += 1, {tr("Retry")} }
                 }
             }
             div { class: "border-t border-white/12 p-2",
                 button { class: "{FOOT} py-2.5 font-semibold text-white",
                     onclick: move |_| shown.set(None),
-                    "Done"
+                    {tr("Done")}
                 }
             }
         }

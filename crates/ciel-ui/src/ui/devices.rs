@@ -3,6 +3,7 @@
 use ciel_runtime::connect::{Device, View};
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     nav::{Route, use_nav},
@@ -65,9 +66,9 @@ pub fn use_phones() {
 /// What a paired phone is doing, in a line.
 pub fn doing(device: &Device) -> String {
     match (&device.song, device.connected) {
-        (_, false) => "Not on this network".to_owned(),
-        (Some(song), _) if device.playing => format!("Playing {song}"),
-        _ => "Connected".to_owned(),
+        (_, false) => tr("Not on this network").to_owned(),
+        (Some(song), _) if device.playing => fill("Playing {song}", &[("song", &song)]),
+        _ => tr("Connected").to_owned(),
     }
 }
 
@@ -85,7 +86,7 @@ pub fn DevicesButton() -> Element {
     rsx! {
         button {
             class: FADING,
-            "aria-label": "Devices",
+            "aria-label": tr("Devices"),
             "aria-pressed": "{view.remote.is_some() || open()}",
             onclick: move |_| {
                 // A phone that just joined shows up while it is open.
@@ -100,7 +101,7 @@ pub fn DevicesButton() -> Element {
             }
         }
         if open() {
-            Popover { place: "above-end", label: "Devices", width: "w-[300px]", onclose: move |()| open.set(false),
+            Popover { place: "above-end", label: tr("Devices"), width: "w-[300px]", onclose: move |()| open.set(false),
                 Panel { onclose: move |()| open.set(false) }
             }
         }
@@ -130,10 +131,10 @@ fn Panel(onclose: EventHandler<()>) -> Element {
     let note = "px-2 py-1.5 type-footnote text-secondary";
     rsx! {
         div { class: "flex flex-col gap-1 p-2",
-            Heading { "Current device" }
+            Heading { {tr("Current device")} }
             Row {
                 symbol: computer,
-                title: "This computer",
+                title: tr("This computer"),
                 subtitle: view.name.clone(),
                 active: view.remote.is_none(),
                 onpress: move |()| {
@@ -142,7 +143,7 @@ fn Panel(onclose: EventHandler<()>) -> Element {
                 },
             }
             if !ready.is_empty() {
-                Heading { "Play on" }
+                Heading { {tr("Play on")} }
             }
             for device in ready {
                 Ready {
@@ -155,11 +156,11 @@ fn Panel(onclose: EventHandler<()>) -> Element {
             if let Some(pairing) = pairing {
                 if matches!(pairing.status, "connecting" | "waiting") {
                     div { class: "mx-1 mt-1 rounded-[12px] bg-white/8 p-3",
-                        div { class: "type-footnote text-secondary", "Pairing with {pairing.name}" }
+                        div { class: "type-footnote text-secondary", {fill("Pairing with {name}", &[("name", &pairing.name)])} }
                         if !pairing.code.is_empty() {
                             div { class: "mt-1 font-mono text-[26px] tracking-[0.2em] text-primary", "{spaced(&pairing.code)}" }
                             div { class: "type-footnote text-secondary",
-                                "Check the phone shows the same code, and tap Pair there."
+                                {tr("Check the phone shows the same code, and tap Pair there.")}
                             }
                         } else {
                             svg { class: "mt-2 animate-spin text-secondary", width: "18", height: "18", view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2", "stroke-linecap": "round", "aria-hidden": "true",
@@ -169,27 +170,27 @@ fn Panel(onclose: EventHandler<()>) -> Element {
                         button {
                             class: "mt-2 type-footnote text-secondary underline",
                             onclick: move |_| cancel.connect().cancel_pairing(),
-                            "Cancel"
+                            {tr("Cancel")}
                         }
                     }
                 } else if pairing.status == "declined" {
-                    div { class: "mx-1 type-footnote text-secondary", "{pairing.name} said no." }
+                    div { class: "mx-1 type-footnote text-secondary", {fill("{name} said no.", &[("name", &pairing.name)])} }
                 } else if pairing.status == "failed" {
                     div { class: "mx-1 type-footnote text-secondary",
-                        "Couldn’t pair with {pairing.name}. {pairing.message}"
+                        {fill("Couldn’t pair with {name}. {message}", &[("name", &pairing.name), ("message", &pairing.message)])}
                     }
                 }
             }
             if !found.is_empty() {
-                Heading { "Phones on this network" }
+                Heading { {tr("Phones on this network")} }
             }
             for device in found {
                 Row {
                     key: "{device.id}",
                     symbol: "Iphone",
                     title: device.name.clone(),
-                    subtitle: "Pair to play on it",
-                    badge: "Pair",
+                    subtitle: tr("Pair to play on it"),
+                    badge: tr("Pair"),
                     onpress: {
                         let (runtime, id) = (runtime.clone(), device.id);
                         move |()| runtime.connect().pair(&id)
@@ -197,28 +198,28 @@ fn Panel(onclose: EventHandler<()>) -> Element {
                 }
             }
             if !away.is_empty() {
-                Heading { "Paired, not here" }
+                Heading { {tr("Paired, not here")} }
             }
             for device in away {
                 Row {
                     key: "{device.id}",
                     symbol: "Iphone",
                     title: device.name,
-                    subtitle: "Open Ciel on it, on this network",
+                    subtitle: tr("Open Ciel on it, on this network"),
                     disabled: true,
                 }
             }
             if view.devices.is_empty() {
                 p { class: note,
-                    "Open Ciel on your phone on the same Wi-Fi, hotspot or USB to pair."
+                    {tr("Open Ciel on your phone on the same Wi-Fi, hotspot or USB to pair.")}
                 }
             }
             Tvs { onclose }
             div { class: "mx-2 my-1 h-px bg-white/10" }
             Row {
                 symbol: "Gear",
-                title: "Connect to Phone Settings",
-                subtitle: "Name, paired phones, addons",
+                title: tr("Connect to Phone Settings"),
+                subtitle: tr("Name, paired phones, addons"),
                 onpress: move |()| {
                     onclose.call(());
                     nav.go(Route::Setting(Which::Connect));
@@ -287,8 +288,8 @@ pub fn Row(
 fn Ready(device: Device, active: bool, onclose: EventHandler<()>) -> Element {
     let runtime = use_runtime();
     let detail = match active {
-        true if device.playing => "Playing".to_owned(),
-        true => "Paused".to_owned(),
+        true if device.playing => tr("Playing").to_owned(),
+        true => tr("Paused").to_owned(),
         false => doing(&device),
     };
     let toggle = if device.playing {
@@ -315,9 +316,9 @@ fn Ready(device: Device, active: bool, onclose: EventHandler<()>) -> Element {
         if active {
             div { class: "flex justify-center gap-4 py-1",
                 for (action, symbol, label) in [
-                    ("previous", "BackwardEndFill", "Previous on the phone"),
-                    ("play-pause", toggle, "Play or pause on the phone"),
-                    ("next", "ForwardEndFill", "Next on the phone"),
+                    ("previous", "BackwardEndFill", tr("Previous on the phone")),
+                    ("play-pause", toggle, tr("Play or pause on the phone")),
+                    ("next", "ForwardEndFill", tr("Next on the phone")),
                 ] {
                     button {
                         key: "{action}",

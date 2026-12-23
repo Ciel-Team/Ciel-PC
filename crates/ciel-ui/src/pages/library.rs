@@ -13,6 +13,7 @@ use ciel_core::{
 use ciel_runtime::{files, own_library};
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     actions,
     icons::Icon,
@@ -83,30 +84,30 @@ pub fn Library() -> Element {
         .into_iter()
         .filter(move |(title, _)| signed_in || *title != "Songs");
     let spotify_detail = match spotify {
-        true => "Your playlists, and import them",
-        false => "Sign in to bring your playlists in",
+        true => tr("Your playlists, and import them"),
+        false => tr("Sign in to bring your playlists in"),
     };
     rsx! {
-        Header { title: "Library" }
+        Header { title: tr("Library") }
         div { class: "mx-(--body-gutter) mt-5",
             if heard {
                 section { class: "mb-6",
-                    div { class: "mb-3", h2 { class: "type-header-emphasized", "Your Wrapped" } }
+                    div { class: "mb-3", h2 { class: "type-header-emphasized", {tr("Your Wrapped")} } }
                     ReplayCards { period: Period::All }
                 }
             }
-            nav { "aria-label": "Library sections", class: "ciel-library-sections",
+            nav { "aria-label": tr("Library sections"), class: "ciel-library-sections",
                 for (title, icon) in rows {
                     Row {
                         key: "{title}",
-                        title,
+                        title: tr(title),
                         icon,
                         onclick: move |()| nav.go(route(title, signed_in)),
                     }
                 }
                 // Always here, as on the phone.
                 Row {
-                    title: "Spotify",
+                    title: tr("Spotify"),
                     detail: spotify_detail,
                     brand: Brand::Spotify,
                     onclick: move |()| nav.go(Route::Spotify),
@@ -121,7 +122,7 @@ pub fn Library() -> Element {
             OnDevice {}
             if !signed_in && empty {
                 p { class: "mt-6 text-secondary",
-                    "Like, save and follow to fill your library. Downloads are always here."
+                    {tr("Like, save and follow to fill your library. Downloads are always here.")}
                 }
             }
         }
@@ -190,7 +191,7 @@ fn Added(items: Vec<Item>) -> Element {
     }
     rsx! {
         section { class: "mt-8",
-            h2 { class: HEADING, "Recently Added" }
+            h2 { class: HEADING, {tr("Recently Added")} }
             ul { class: "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6",
                 for (place, item) in items.into_iter().enumerate() {
                     li { key: "{place}-{item.id}",
@@ -233,7 +234,7 @@ fn OnDevice() -> Element {
     }
     rsx! {
         section { class: "mt-8 pb-8",
-            h2 { class: HEADING, "On Device" }
+            h2 { class: HEADING, {tr("On Device")} }
             ul { class: "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6",
                 for (place, track) in tracks.iter().take(12).cloned().enumerate() {
                     li { key: "{place}-{track.video_id}",
@@ -242,7 +243,7 @@ fn OnDevice() -> Element {
                             onclick: {
                                 let (runtime, tracks) = (runtime.clone(), tracks.clone());
                                 move |_| {
-                                    let from = actions::source("On Device", SourceKind::Library, None);
+                                    let from = actions::source(tr("On Device"), SourceKind::Library, None);
                                     runtime.play_list(tracks.clone(), place, from);
                                 }
                             },
@@ -287,23 +288,23 @@ pub fn Section(section: Part) -> Element {
             return rsx! {
                 Header { title: section.title(), back: true }
                 Empty {
-                    title: "Sign in to see your library",
-                    detail: "Your playlists, albums, artists and songs are kept by YouTube Music.",
+                    title: tr("Sign in to see your library"),
+                    detail: tr("Your playlists, albums, artists and songs are kept by YouTube Music."),
                 }
             };
         }
     };
     // Signed out, the songs here are the ones liked on this computer.
     let title = match section {
-        Part::Songs => "Liked Songs",
+        Part::Songs => tr("Liked Songs"),
         _ => section.title(),
     };
     if grid.is_empty() && tracks.is_empty() {
         return rsx! {
             Header { title, back: true }
             Empty {
-                title: "Nothing here yet",
-                detail: "Songs you like and things you save or follow show here.",
+                title: tr("Nothing here yet"),
+                detail: tr("Songs you like and things you save or follow show here."),
             }
         };
     }

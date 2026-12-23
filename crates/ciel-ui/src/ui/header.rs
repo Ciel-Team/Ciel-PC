@@ -2,6 +2,7 @@
 
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     icons::Icon,
     nav::{Route, use_nav},
@@ -28,8 +29,8 @@ pub fn BackButton(
         button {
             r#type: "button",
             class: "{BACK} {variant} {class}",
-            "aria-label": "Back",
-            title: "Back",
+            "aria-label": tr("Back"),
+            title: tr("Back"),
             onclick: move |_| {
                 if nav.can_back() {
                     nav.back();

@@ -8,6 +8,7 @@ use ciel_core::signature::{self, Settings};
 use ciel_runtime::online::Online;
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::state::use_runtime;
 
 /// A signature ready to draw.
@@ -83,7 +84,7 @@ fn ink(bytes: &[u8]) -> Option<String> {
 fn SignedBy(name: String, #[props(default)] class: &'static str) -> Element {
     rsx! {
         p { class: "type-callout text-secondary {class}",
-            "Signed by "
+            {tr("Signed by ")}
             span { class: "font-semibold text-primary", "{name}" }
         }
     }

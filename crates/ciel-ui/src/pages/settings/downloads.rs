@@ -5,6 +5,7 @@ use dioxus::prelude::*;
 use serde_json::{Value, json};
 
 use super::kit::{CONTROL_ROW, Frame, GROUP, ROW_DETAIL, ROW_ICON, ROW_TEXT, Toggle};
+use crate::i18n::tr;
 use crate::{icons::Icon, state::use_runtime, ui::form::Select};
 
 const QUALITIES: [(&str, &str, &str); 4] = [
@@ -48,37 +49,37 @@ pub fn Downloads() -> Element {
     });
     let quality = kept.read()["quality"].as_str().unwrap_or("auto").to_owned();
     let detail = QUALITIES.iter().find(|(value, ..)| *value == quality);
-    let detail = detail.map_or(QUALITIES[0].2, |(.., detail)| detail);
+    let detail = tr(detail.map_or(QUALITIES[0].2, |(.., detail)| detail));
     let options: Vec<(String, String)> = QUALITIES
         .iter()
-        .map(|(value, label, _)| ((*value).to_owned(), (*label).to_owned()))
+        .map(|(value, label, _)| ((*value).to_owned(), tr(label).to_owned()))
         .collect();
     rsx! {
-        Frame { title: "Downloads",
+        Frame { title: tr("Downloads"),
             section { class: GROUP,
                 div { class: "{CONTROL_ROW} cursor-default",
                     span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "ArrowDownCircle", size: 18 } }
                     span { class: ROW_TEXT,
-                        span { "Download Quality" }
+                        span { {tr("Download Quality")} }
                         span { class: ROW_DETAIL, "{detail}" }
                     }
                     Select {
-                        label: "Download Quality",
+                        label: tr("Download Quality"),
                         value: quality,
                         options,
                         onchange: move |picked: String| keep.call(("quality", json!(picked))),
                     }
                 }
                 Toggle {
-                    label: "Download Lyrics with Songs",
-                    detail: "Save synced lyrics alongside downloaded songs in Ciel/lyrics and embed lyrics tags.",
+                    label: tr("Download Lyrics with Songs"),
+                    detail: tr("Save synced lyrics alongside downloaded songs in Ciel/lyrics and embed lyrics tags."),
                     icon: "QuoteBubble",
                     checked: kept.read()["downloadLyrics"] != false,
                     onchange: move |on| keep.call(("downloadLyrics", json!(on))),
                 }
                 Toggle {
-                    label: "Download animated song art",
-                    detail: "Save Apple Music or Spotify motion artwork alongside downloaded songs.",
+                    label: tr("Download animated song art"),
+                    detail: tr("Save Apple Music or Spotify motion artwork alongside downloaded songs."),
                     icon: "Sparkles",
                     checked: kept.read()["downloadAnimatedArt"] == true,
                     onchange: move |on| keep.call(("downloadAnimatedArt", json!(on))),

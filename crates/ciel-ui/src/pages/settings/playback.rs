@@ -10,6 +10,7 @@ use super::{
     },
     models::ModelRow,
 };
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     state::{Heard, use_runtime},
@@ -41,26 +42,34 @@ pub fn Playback() -> Element {
     let mut fades: Vec<(String, String)> = FADES
         .iter()
         .map(|&seconds| match seconds {
-            0 => ("0".to_owned(), "Off".to_owned()),
-            _ => (seconds.to_string(), format!("{seconds} seconds")),
+            0 => ("0".to_owned(), tr("Off").to_owned()),
+            _ => (
+                seconds.to_string(),
+                fill("{seconds} seconds", &[("seconds", &seconds)]),
+            ),
         })
         .collect();
-    fades.push(("automix".to_owned(), "Automix".to_owned()));
+    fades.push(("automix".to_owned(), tr("Automix").to_owned()));
     // A crossfade length set elsewhere still shows as itself.
     if !fades.iter().any(|(value, _)| *value == choice) {
-        fades.push((choice.clone(), format!("{fade} seconds")));
+        fades.push((choice.clone(), fill("{fade} seconds", &[("fade", &fade)])));
     }
     let bars: Vec<(String, String)> = BLENDS
         .iter()
-        .map(|&bars| (bars.to_string(), format!("Up to {bars} bars")))
+        .map(|&bars| {
+            (
+                bars.to_string(),
+                fill("Up to {bars} bars", &[("bars", &bars)]),
+            )
+        })
         .collect();
     let [endless, fading, blending] = [(); 3].map(|()| runtime.clone());
     rsx! {
-        Frame { title: "Playback",
+        Frame { title: tr("Playback"),
             section { class: GROUP,
                 Toggle {
                     label: "AutoPlay",
-                    detail: "When the queue ends, keep playing similar music.",
+                    detail: tr("When the queue ends, keep playing similar music."),
                     icon: "MusicNoteList",
                     checked: now.autoplay,
                     onchange: move |_| endless.toggle_autoplay(),
@@ -68,13 +77,13 @@ pub fn Playback() -> Element {
                 label { class: "{CONTROL_ROW} {held}",
                     span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "Waveform", size: 18 } }
                     span { class: ROW_TEXT,
-                        span { "Crossfade" }
+                        span { {tr("Crossfade")} }
                         if in_party {
-                            span { class: ROW_DETAIL, "Off during a Listen Together party, so everyone changes track together" }
+                            span { class: ROW_DETAIL, {tr("Off during a Listen Together party, so everyone changes track together")} }
                         }
                     }
                     Select {
-                        label: "Crossfade",
+                        label: tr("Crossfade"),
                         value: choice,
                         options: fades,
                         disabled: in_party,
@@ -93,13 +102,13 @@ pub fn Playback() -> Element {
                     label { class: "{CONTROL_ROW} {held}",
                         span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "Waveform", size: 18 } }
                         span { class: ROW_TEXT,
-                            span { "Blend Length" }
+                            span { {tr("Blend Length")} }
                             if in_party {
-                                span { class: ROW_DETAIL, "Resumes when you leave the party" }
+                                span { class: ROW_DETAIL, {tr("Resumes when you leave the party")} }
                             }
                         }
                         Select {
-                            label: "Blend Length",
+                            label: tr("Blend Length"),
                             value: now.automix_bars.to_string(),
                             options: bars,
                             disabled: in_party,
@@ -113,21 +122,21 @@ pub fn Playback() -> Element {
                 }
                 Stored {
                     name: "showNerdStats",
-                    label: "Show Stats for Nerds",
-                    detail: "Shows the audio format and Automix activity in the full-screen player.",
+                    label: tr("Show Stats for Nerds"),
+                    detail: tr("Shows the audio format and Automix activity in the full-screen player."),
                     icon: "GaugeWithNeedle",
                 }
                 Stored {
                     name: "syncSong",
-                    label: "Sync Song",
-                    detail: "Sync your song across Desktop and Mobile Application logged in with same Account",
+                    label: tr("Sync Song"),
+                    detail: tr("Sync your song across Desktop and Mobile Application logged in with same Account"),
                     icon: "Desktopcomputer",
                     otherwise: true,
                 }
             }
             if now.automix {
                 p { class: "{FOOTER} {held}",
-                    "Blends songs on the beat, matching tempo and key. Based on AutoMix by David Finnegan (AGPL-3.0)."
+                    {tr("Blends songs on the beat, matching tempo and key. Based on AutoMix by David Finnegan (AGPL-3.0).")}
                 }
             }
             if cfg!(windows) {

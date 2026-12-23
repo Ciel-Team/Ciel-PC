@@ -2,6 +2,7 @@
 
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     state::use_runtime,
@@ -25,13 +26,13 @@ pub fn Strip() -> Element {
     let running = queue.active.len() + queue.batches.len();
     let failures = match queue.failed.len() {
         0 => String::new(),
-        count => format!(" · {count} failed"),
+        count => format!(" · {}", fill("{count} failed", &[("count", &count)])),
     };
     rsx! {
-        section { "aria-label": "Active downloads", class: "mx-(--body-gutter) mb-6 overflow-hidden rounded-[14px] bg-quinary shadow-[0_4px_20px_rgb(0_0_0/0.14)] ring-1 ring-white/10",
+        section { "aria-label": tr("Active downloads"), class: "mx-(--body-gutter) mb-6 overflow-hidden rounded-[14px] bg-quinary shadow-[0_4px_20px_rgb(0_0_0/0.14)] ring-1 ring-white/10",
             div { class: "flex items-center justify-between border-b border-divider px-4 py-2.5 type-subhead-emphasized uppercase tracking-[0.08em] text-secondary",
-                span { "Active Queue" }
-                span { class: "tabular-nums", "{running} running{failures}" }
+                span { {tr("Active Queue")} }
+                span { class: "tabular-nums", {fill("{running} running", &[("running", &running)]) + &failures} }
             }
             div { class: "divide-y divide-divider",
                 for batch in queue.batches.clone() {
@@ -39,7 +40,7 @@ pub fn Strip() -> Element {
                         span { class: "text-primary", Ring { fraction: batch.fraction(&queue.active), size: 20, stop: true } }
                         div { class: "min-w-0 flex-1",
                             div { class: "truncate type-body-emphasized text-primary", "{batch.title}" }
-                            div { class: "type-caption-1 text-secondary tabular-nums", "Album · {batch.completed} of {batch.total} songs" }
+                            div { class: "type-caption-1 text-secondary tabular-nums", {fill("Album · {completed} of {total} songs", &[("completed", &batch.completed), ("total", &batch.total)])} }
                         }
                         if batch.fraction(&queue.active) > 0.0 {
                             span { class: "type-caption-1 font-semibold text-primary tabular-nums", {format!("{:.0}%", batch.fraction(&queue.active) * 100.0)} }
@@ -51,7 +52,7 @@ pub fn Strip() -> Element {
                                 let (runtime, id) = (runtime.clone(), batch.id);
                                 move |_| runtime.downloading().cancel_album(&id)
                             },
-                            "Cancel"
+                            {tr("Cancel")}
                         }
                     }
                 }
@@ -70,12 +71,12 @@ pub fn Strip() -> Element {
                         button {
                             r#type: "button",
                             class: "{PILL} text-primary hover:brightness-125",
-                            "aria-label": "Cancel {one.track.title}",
+                            "aria-label": fill("Cancel {title}", &[("title", &one.track.title)]),
                             onclick: {
                                 let (runtime, id) = (runtime.clone(), one.track.video_id);
                                 move |_| runtime.downloading().cancel(&id)
                             },
-                            "Cancel"
+                            {tr("Cancel")}
                         }
                     }
                 }
@@ -84,7 +85,7 @@ pub fn Strip() -> Element {
                         Icon { name: "ExclamationmarkCircle", size: 17, class: "shrink-0 text-red" }
                         div { class: "min-w-0 flex-1",
                             div { class: "truncate type-body text-primary", "{track.title}" }
-                            div { class: "truncate type-caption-1 text-red", "Download failed" }
+                            div { class: "truncate type-caption-1 text-red", {tr("Download failed")} }
                         }
                         button {
                             r#type: "button",
@@ -93,7 +94,7 @@ pub fn Strip() -> Element {
                                 let (runtime, id) = (runtime.clone(), track.video_id.clone());
                                 move |_| runtime.downloading().dismiss(&id)
                             },
-                            "Dismiss"
+                            {tr("Dismiss")}
                         }
                         button {
                             r#type: "button",
@@ -102,7 +103,7 @@ pub fn Strip() -> Element {
                                 let (runtime, track) = (runtime.clone(), track);
                                 move |_| song(runtime.clone(), track.clone(), toasts)
                             },
-                            "Retry"
+                            {tr("Retry")}
                         }
                     }
                 }

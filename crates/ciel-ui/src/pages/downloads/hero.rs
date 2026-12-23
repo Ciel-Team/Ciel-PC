@@ -6,6 +6,7 @@ use ciel_runtime::files::Saved;
 use dioxus::prelude::*;
 
 use super::{Sort, View, settings, source};
+use crate::i18n::tr;
 use crate::{
     icons::Icon,
     nav::use_nav,
@@ -69,15 +70,15 @@ pub fn Hero(view: View, summary: String, all: Vec<Saved>, tracks: Vec<Track>) ->
     let (play, shuffle) = ((runtime.clone(), tracks.clone()), (runtime, tracks.clone()));
     let mut grid = view.grid;
     let (to, to_label, glyph) = match grid() {
-        true => ("List view", "Switch to list", "ListBullet"),
-        false => ("Grid view", "Switch to grid", "SquareGrid2x2Fill"),
+        true => (tr("List view"), tr("Switch to list"), "ListBullet"),
+        false => (tr("Grid view"), tr("Switch to grid"), "SquareGrid2x2Fill"),
     };
     rsx! {
         div { class: "mx-(--body-gutter) mb-9 grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[1fr_auto] gap-x-[34px] pt-10 [grid-template-areas:'artwork_headings'_'artwork_actions'] max-md:grid-cols-[1fr] max-md:grid-rows-[auto] max-md:justify-items-center max-md:pt-6 max-md:text-center max-md:[grid-template-areas:'artwork'_'headings'_'actions']",
             Collage { songs: covers }
             div { class: "flex flex-col pt-[37px] [grid-area:headings] max-md:items-center max-md:pt-5",
-                h1 { class: "type-large-title-emphasized leading-[30px]", "Downloads" }
-                p { class: "mt-1 type-large-title leading-[30px] text-key", "Offline Library" }
+                h1 { class: "type-large-title-emphasized leading-[30px]", {tr("Downloads")} }
+                p { class: "mt-1 type-large-title leading-[30px] text-key", {tr("Offline Library")} }
                 p { class: "mt-1.5 type-callout-emphasized text-secondary", "{summary}" }
             }
             div { class: "mt-5 flex flex-wrap items-center justify-between gap-3 self-end [grid-area:actions] max-md:w-full max-md:justify-center",
@@ -86,8 +87,8 @@ pub fn Hero(view: View, summary: String, all: Vec<Saved>, tracks: Vec<Track>) ->
                         r#type: "button",
                         class: CIRCLE,
                         disabled: tracks.is_empty(),
-                        "aria-label": "Shuffle downloads",
-                        title: "Shuffle",
+                        "aria-label": tr("Shuffle downloads"),
+                        title: tr("Shuffle"),
                         onclick: move |_| shuffle.0.shuffle_list(shuffle.1.clone(), source()),
                         Icon { name: "Shuffle", size: 18 }
                     }
@@ -97,7 +98,7 @@ pub fn Hero(view: View, summary: String, all: Vec<Saved>, tracks: Vec<Track>) ->
                         disabled: tracks.is_empty(),
                         onclick: move |_| play.0.play_list(play.1.clone(), 0, source()),
                         Icon { name: "PlayFill", size: 18 }
-                        span { "Play" }
+                        span { {tr("Play")} }
                     }
                 }
                 div { class: "flex items-center gap-2.5",
@@ -139,10 +140,10 @@ fn SortAndSearch(view: View) -> Element {
                     r#type: "button",
                     tabindex: tab,
                     class: "{CIRCLE} shrink-0 {faded}",
-                    "aria-label": "Sort downloads",
+                    "aria-label": tr("Sort downloads"),
                     "aria-haspopup": "menu",
                     "aria-expanded": "{sorting}",
-                    title: "Sort",
+                    title: tr("Sort"),
                     onclick: move |_| sorting.toggle(),
                     Icon { name: "Line3HorizontalDecrease", size: 17 }
                 }
@@ -150,8 +151,8 @@ fn SortAndSearch(view: View) -> Element {
                     r#type: "button",
                     tabindex: tab,
                     class: "{CIRCLE} ml-2.5 shrink-0 {faded}",
-                    "aria-label": "Search downloads",
-                    title: "Search",
+                    "aria-label": tr("Search downloads"),
+                    title: tr("Search"),
                     onclick: move |_| search.set(Some(String::new())),
                     Icon { name: "Magnifyingglass", size: 17 }
                 }
@@ -162,8 +163,8 @@ fn SortAndSearch(view: View) -> Element {
                             class: "m-0 min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 type-body text-primary outline-none placeholder:text-tertiary",
                             r#type: "text",
                             value: "{words}",
-                            placeholder: "Find in downloads",
-                            "aria-label": "Filter downloaded songs",
+                            placeholder: tr("Find in downloads"),
+                            "aria-label": tr("Filter downloaded songs"),
                             onmounted: move |event| async move {
                                 let _ = event.set_focus(true).await;
                             },
@@ -183,7 +184,7 @@ fn SortAndSearch(view: View) -> Element {
                         button {
                             r#type: "button",
                             class: "grid size-6 shrink-0 place-items-center rounded-full text-secondary hover:bg-quaternary hover:text-primary",
-                            "aria-label": "Close download search",
+                            "aria-label": tr("Close download search"),
                             onclick: move |_| search.set(None),
                             Icon { name: "Xmark", size: 14 }
                         }
@@ -191,9 +192,9 @@ fn SortAndSearch(view: View) -> Element {
                 }
             }
             if sorting() {
-                Popover { place: "below-end", label: "Sort downloads", width: "w-[228px]", onclose: move |()| sorting.set(false),
-                    MenuHeader { "Sort" }
-                    for (order, label) in Sort::ALL {
+                Popover { place: "below-end", label: tr("Sort downloads"), width: "w-[228px]", onclose: move |()| sorting.set(false),
+                    MenuHeader { {tr("Sort")} }
+                    for (order, label) in Sort::ALL.map(|(order, label)| (order, tr(label))) {
                         MenuItem {
                             key: "{label}",
                             checked: sort() == order,
@@ -222,15 +223,15 @@ fn More(view: View, songs: usize) -> Element {
             button {
                 r#type: "button",
                 class: CIRCLE,
-                "aria-label": "More download actions",
+                "aria-label": tr("More download actions"),
                 "aria-haspopup": "menu",
                 "aria-expanded": "{open}",
-                title: "More",
+                title: tr("More"),
                 onclick: move |_| open.toggle(),
                 Icon { name: "Ellipsis", size: 18 }
             }
             if open() {
-                Popover { place: "below-end", label: "Download actions", width: "w-[240px]", onclose: move |()| open.set(false),
+                Popover { place: "below-end", label: tr("Download actions"), width: "w-[240px]", onclose: move |()| open.set(false),
                     MenuItem {
                         symbol: "CheckmarkSquare",
                         disabled: songs == 0,
@@ -238,7 +239,7 @@ fn More(view: View, songs: usize) -> Element {
                             open.set(false);
                             chosen.set((!choosing).then(Default::default));
                         },
-                        if choosing { "Exit selection" } else { "Select songs" }
+                        if choosing { {tr("Exit selection")} } else { {tr("Select songs")} }
                     }
                     MenuItem {
                         symbol: "ArrowClockwise",
@@ -246,7 +247,7 @@ fn More(view: View, songs: usize) -> Element {
                             open.set(false);
                             scans += 1;
                         },
-                        "Scan folder"
+                        {tr("Scan folder")}
                     }
                     MenuItem {
                         symbol: "Folder",
@@ -261,7 +262,7 @@ fn More(view: View, songs: usize) -> Element {
                                 }
                             }
                         },
-                        "Open Songs Folder"
+                        {tr("Open Songs Folder")}
                     }
                     MenuItem {
                         symbol: "Gear",
@@ -269,7 +270,7 @@ fn More(view: View, songs: usize) -> Element {
                             open.set(false);
                             nav.go(settings());
                         },
-                        "Download Settings"
+                        {tr("Download Settings")}
                     }
                     if songs > 0 {
                         MenuSeparator {}
@@ -280,7 +281,7 @@ fn More(view: View, songs: usize) -> Element {
                                 open.set(false);
                                 clearing.set(true);
                             },
-                            "Remove All Downloads"
+                            {tr("Remove All Downloads")}
                         }
                     }
                 }
@@ -299,23 +300,23 @@ pub fn Nothing(view: View) -> Element {
             div { class: "mb-4 grid size-16 place-items-center rounded-full border border-white/15 bg-quaternary/80 text-primary shadow-md backdrop-blur-md",
                 Icon { name: "ArrowDownCircle", size: 28 }
             }
-            h2 { class: "type-title-2 text-primary", "No Downloaded Songs" }
+            h2 { class: "type-title-2 text-primary", {tr("No Downloaded Songs")} }
             p { class: "mt-1.5 max-w-[420px] type-body text-secondary",
-                "Use ⋯ or Download all. Files are saved in Music/Ciel/songs."
+                {tr("Use ⋯ or Download all. Files are saved in Music/Ciel/songs.")}
             }
             div { class: "mt-6 flex flex-wrap items-center justify-center gap-3",
                 button {
                     r#type: "button",
                     class: "rounded-pill bg-pill-bg px-5 py-1.5 type-callout-emphasized text-pill hover:opacity-90",
                     onclick: move |_| nav.go(settings()),
-                    "Downloads Settings"
+                    {tr("Downloads Settings")}
                 }
                 button {
                     r#type: "button",
                     class: "inline-flex items-center gap-1.5 rounded-pill border-[0.75px] border-quaternary bg-quinary px-4 py-1.5 type-callout text-primary hover:bg-quaternary",
                     onclick: move |_| scans += 1,
                     Icon { name: "ArrowClockwise", size: 14 }
-                    span { "Scan Folder" }
+                    span { {tr("Scan Folder")} }
                 }
             }
         }

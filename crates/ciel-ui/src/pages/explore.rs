@@ -8,6 +8,7 @@ use ciel_core::{
 use ciel_runtime::feeds;
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     actions,
     load::{Load, use_page},
@@ -60,7 +61,7 @@ pub fn Explore() -> Element {
         }
     };
     rsx! {
-        Header { title: "Explore" }
+        Header { title: tr("Explore") }
         if let Load::Ready(rows) = addons {
             for (place, shelf) in rows.iter().cloned().enumerate() {
                 ShelfRow { key: "{place}-{shelf.title}", shelf }
@@ -82,7 +83,7 @@ fn Releases(shelves: Vec<Shelf>) -> Element {
     };
     let heroes: Vec<Item> = first.items.drain(..first.items.len().min(HEROES)).collect();
     rsx! {
-        section { class: SECTION, "aria-label": "New releases",
+        section { class: SECTION, "aria-label": tr("New releases"),
             div { class: "group/shelf relative mb-2", "data-shelf-row": "true",
                 ul { class: "explore-heroes",
                     for (place, item) in heroes.into_iter().enumerate() {

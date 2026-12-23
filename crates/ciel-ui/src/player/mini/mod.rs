@@ -18,6 +18,7 @@ use self::{
     panel::{Lines, QueueList},
 };
 use super::{lcd::use_art, small_window};
+use crate::i18n::tr;
 use crate::{
     app_icon, icons,
     panel::Side,
@@ -89,7 +90,7 @@ fn config(main: &DesktopContext, at: Option<(f64, f64)>, profile: &Path) -> Wind
         ))
     };
     let mut frame = WindowBuilder::new()
-        .with_title("Ciel Mini Player")
+        .with_title(tr("Ciel Mini Player"))
         .with_inner_size(LogicalSize::new(WIDTH, HEIGHT))
         .with_decorations(false)
         .with_transparent(true)
@@ -183,7 +184,7 @@ fn Small() -> Element {
             div { class: "mini-content",
                 div { class: "mini-cover",
                     img { src: "{cover}", draggable: false, referrerpolicy: "no-referrer",
-                        alt: if artwork.is_some() { "Album artwork" } else { "Ciel" },
+                        alt: if artwork.is_some() { tr("Album artwork") } else { "Ciel" },
                         onerror: move |_| {
                             if let Some(address) = artwork.clone() {
                                 failed.set(address);

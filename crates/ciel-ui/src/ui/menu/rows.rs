@@ -8,6 +8,7 @@ use ciel_runtime::{own_library, player::local};
 use dioxus::prelude::*;
 
 use super::{Page, account, extras, pages, playing, rate};
+use crate::i18n::tr;
 use crate::{
     icons::Icon,
     nav::use_nav,
@@ -50,7 +51,7 @@ pub(super) fn Quick(track: Track, signed: bool, liked: bool, onclose: EventHandl
         div { class: "grid auto-cols-fr grid-flow-col gap-1 px-0.5 py-0.5",
             MenuQuickAction {
                 icon: rsx! { Icon { name: star, size: 18 } },
-                label: "Like",
+                label: tr("Like"),
                 active: liked,
                 onselect: move |()| {
                     // Signed out, and for a song from this computer, the like stays here.
@@ -66,7 +67,7 @@ pub(super) fn Quick(track: Track, signed: bool, liked: bool, onclose: EventHandl
             }
             MenuQuickAction {
                 icon: rsx! { extras::BrokenHeart {} },
-                label: "Dislike",
+                label: tr("Dislike"),
                 disabled: !signed,
                 onselect: move |()| {
                     rate(down.0.clone(), down.1.clone(), Some(false), toasts, changed);
@@ -75,11 +76,11 @@ pub(super) fn Quick(track: Track, signed: bool, liked: bool, onclose: EventHandl
             }
             MenuQuickAction {
                 icon: rsx! { Icon { name: "SquareAndArrowUp", size: 18 } },
-                label: "Share",
+                label: tr("Share"),
                 disabled: !youtube,
                 onselect: move |()| {
                     crate::actions::copy_text(&link);
-                    toasts.say("Link copied");
+                    toasts.say(tr("Link copied"));
                     onclose.call(());
                 },
             }
@@ -117,7 +118,7 @@ pub(super) fn Actions(
                 symbol: "TextBadgePlus",
                 trailing: rsx! { Icon { name: "ChevronRight", size: 14 } },
                 onselect: move |()| onpage.call(Page::Playlists),
-                "Add to playlist"
+                {tr("Add to playlist")}
             }
         }
         if let Some(row) = removal {
@@ -127,7 +128,7 @@ pub(super) fn Actions(
                     onclose.call(());
                     account::unlist(unlisting.0.clone(), unlisting.1.clone(), row.clone(), toasts, changed);
                 },
-                "Remove from this playlist"
+                {tr("Remove from this playlist")}
             }
         }
         MenuSeparator {}
@@ -138,13 +139,13 @@ pub(super) fn Actions(
                     radio.0.player().start_radio(radio.1.clone());
                     onclose.call(());
                 },
-                "Start radio"
+                {"Start radio"}
             }
         }
         QueueItems {
             onadd: move |next: bool| {
                 queue.0.add(vec![queue.1.clone()], next);
-                toasts.say(if next { "Playing next" } else { "Added to queue" });
+                toasts.say(if next { tr("Playing next") } else { tr("Added to queue") });
                 onclose.call(());
             },
         }
@@ -158,7 +159,7 @@ pub(super) fn Actions(
                     onclose.call(());
                     account::forget(forgetting.0.clone(), token.clone(), toasts, changed);
                 },
-                "Remove from history"
+                {tr("Remove from history")}
             }
         }
     }
@@ -194,7 +195,7 @@ pub(super) fn About(track: Track, playing: bool, onclose: EventHandler<()>) -> E
                     onclose.call(());
                     pages::album(opening.0.clone(), opening.1.clone(), nav, search);
                 },
-                "Open album"
+                {tr("Open album")}
             }
         }
         if has_artist {
@@ -205,7 +206,7 @@ pub(super) fn About(track: Track, playing: bool, onclose: EventHandler<()>) -> E
                     onclose.call(());
                     pages::artist(crediting.0.clone(), crediting.1.clone(), nav, search);
                 },
-                "Open artist"
+                {tr("Open artist")}
             }
         }
         MenuItem {
@@ -214,7 +215,7 @@ pub(super) fn About(track: Track, playing: bool, onclose: EventHandler<()>) -> E
                 onclose.call(());
                 about.set(Some(info_of.clone()));
             },
-            "Song Info"
+            {tr("Song Info")}
         }
         if let Some(song) = canvas {
             MenuItem {
@@ -223,11 +224,11 @@ pub(super) fn About(track: Track, playing: bool, onclose: EventHandler<()>) -> E
                     onclose.call(());
                     crate::actions::copy_text(&song);
                     match ciel_platform::open::link("https://canvas.ciel.party") {
-                        Ok(()) => toasts.say("Song link copied. Paste it on the page with your video."),
-                        Err(_) => toasts.say("Link copied. Couldn’t open the browser"),
+                        Ok(()) => toasts.say(tr("Song link copied. Paste it on the page with your video.")),
+                        Err(_) => toasts.say(tr("Link copied. Couldn’t open the browser")),
                     }
                 },
-                "Submit Live Canvas"
+                {tr("Submit Live Canvas")}
             }
         }
         if youtube {

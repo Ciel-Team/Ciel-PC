@@ -8,6 +8,7 @@ use ciel_runtime::player::local;
 use dioxus::{desktop::window, prelude::*};
 use tokio::sync::watch;
 
+use crate::i18n::tr;
 use crate::{
     nav::{Route, use_nav},
     player::MiniMode,
@@ -60,7 +61,7 @@ pub fn use_launches() {
                             };
                             runtime.play_one(track, source);
                         }
-                        _ => toasts.say("That song couldn’t be opened"),
+                        _ => toasts.say(tr("That song couldn’t be opened")),
                     }
                 });
             } else if let Some(id) = page.strip_prefix("/album/") {

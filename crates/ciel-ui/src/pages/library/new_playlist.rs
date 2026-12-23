@@ -5,6 +5,7 @@ use dioxus::prelude::*;
 
 use super::Row;
 use crate::{
+    i18n::tr,
     nav::{Route, use_nav},
     state::use_runtime,
     ui::dialog::{Dialog, DialogButton, FIELD},
@@ -52,28 +53,28 @@ pub(super) fn NewPlaylist() -> Element {
         });
     });
     rsx! {
-        Row { title: "New Playlist", icon: "Plus", onclick: move |()| open.set(true) }
+        Row { title: tr("New Playlist"), icon: "Plus", onclick: move |()| open.set(true) }
         if open() {
             Dialog {
-                title: "New playlist",
+                title: tr("New playlist"),
                 description: match (problem().is_empty(), signed_in) {
                     (false, _) => problem(),
-                    (true, true) => "Saved to YouTube Music, private.".to_owned(),
-                    (true, false) => "Kept on this computer.".to_owned(),
+                    (true, true) => tr("Saved to YouTube Music, private.").to_owned(),
+                    (true, false) => tr("Kept on this computer.").to_owned(),
                 },
                 onclose: move |()| open.set(false),
                 actions: rsx! {
-                    DialogButton { onclick: move |()| open.set(false), "Cancel" }
+                    DialogButton { onclick: move |()| open.set(false), {tr("Cancel")} }
                     DialogButton {
                         primary: true,
                         disabled: busy() || name().trim().is_empty(),
                         onclick: move |()| create.call(()),
-                        "Create"
+                        {tr("Create")}
                     }
                 },
                 input {
                     class: FIELD,
-                    placeholder: "Playlist name",
+                    placeholder: tr("Playlist name"),
                     value: "{name}",
                     oninput: move |event| name.set(event.value()),
                     onkeydown: move |event| {

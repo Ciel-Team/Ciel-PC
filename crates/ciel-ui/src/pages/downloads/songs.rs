@@ -6,6 +6,7 @@ use ciel_runtime::files::Saved;
 use dioxus::prelude::*;
 
 use super::{View, heard_here, remove, size, source};
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     nav::{Route, use_nav},
@@ -36,8 +37,8 @@ fn Quality(song: Saved) -> Element {
     let lossless = ["flac", "alac", "wav"].contains(&kind.to_lowercase().as_str());
     let kind = kind.to_uppercase();
     let label = match lossless {
-        true => format!("Lossless ({kind})"),
-        false => format!("High quality ({kind})"),
+        true => fill("Lossless ({kind})", &[("kind", &kind)]),
+        false => fill("High quality ({kind})", &[("kind", &kind)]),
     };
     rsx! {
         span {
@@ -58,7 +59,7 @@ fn Quality(song: Saved) -> Element {
 fn Artists(track: Track) -> Element {
     let nav = use_nav();
     if track.artists.is_empty() {
-        return rsx! { "Unknown Artist" };
+        return rsx! { {tr("Unknown Artist")} };
     }
     rsx! {
         for (place, artist) in track.artists.into_iter().enumerate() {
@@ -107,18 +108,18 @@ pub fn Table(view: View, listed: Vec<Saved>) -> Element {
     let press = use_press(&listed);
     let choosing = view.chosen.read().is_some();
     rsx! {
-        div { class: "mx-(--body-gutter) type-callout text-secondary", role: "table", "aria-label": "Downloaded songs",
+        div { class: "mx-(--body-gutter) type-callout text-secondary", role: "table", "aria-label": tr("Downloaded songs"),
             div { class: "hidden h-8 items-center px-2 type-callout-emphasized text-secondary md:grid {COLUMNS}", "aria-hidden": "true",
                 div { class: SONG,
                     if choosing {
                         span { class: "w-5 shrink-0" }
                     }
                     span { class: "w-10 shrink-0" }
-                    span { "Song" }
+                    span { {tr("Song")} }
                 }
-                div { class: META, span { "Artist" } }
-                div { class: META, span { "Album" } }
-                div { class: TIME, span { class: "w-10 text-right", "Time" } }
+                div { class: META, span { {tr("Artist")} } }
+                div { class: META, span { {tr("Album")} } }
+                div { class: TIME, span { class: "w-10 text-right", {tr("Time")} } }
             }
             for (place, song) in listed.iter().cloned().enumerate() {
                 Row { key: "{song.path.display()}", view, song, place, press }
@@ -137,7 +138,7 @@ fn Row(view: View, song: Saved, place: usize, press: Callback<usize>) -> Element
     let track = song.track.clone();
     let length = track.duration_sec.map(clock).unwrap_or_default();
     let album = track.album.as_ref().map(|a| a.name.clone());
-    let verb = if playing { "Pause" } else { "Play" };
+    let verb = if playing { tr("Pause") } else { tr("Play") };
     let glyph = if playing { "PauseFill" } else { "PlayFill" };
     let (for_row, for_tick, for_box) = (song.clone(), song.clone(), song.clone());
     let (for_menu, for_context) = (track.clone(), track.clone());
@@ -229,7 +230,7 @@ fn Row(view: View, song: Saved, place: usize, press: Callback<usize>) -> Element
                     button {
                         r#type: "button",
                         class: "absolute end-1 hidden size-7 place-items-center rounded-full text-primary group-focus-within/row:grid group-hover/row:grid [@media(hover:none)]:grid hover:bg-quinary",
-                        "aria-label": "More options for {track.title}",
+                        "aria-label": fill("More options for {title}", &[("title", &track.title)]),
                         "aria-haspopup": "menu",
                         onclick: move |event| menu.show(for_menu.clone(), &event),
                         Icon { name: "Ellipsis", size: 16 }
@@ -244,7 +245,7 @@ fn Row(view: View, song: Saved, place: usize, press: Callback<usize>) -> Element
 pub fn Grid(view: View, listed: Vec<Saved>) -> Element {
     let press = use_press(&listed);
     rsx! {
-        ul { class: GRID, "aria-label": "Downloaded songs grid",
+        ul { class: GRID, "aria-label": tr("Downloaded songs grid"),
             for (place, song) in listed.iter().cloned().enumerate() {
                 Cover { key: "{song.path.display()}", view, song, place, press }
             }
@@ -260,7 +261,7 @@ fn Cover(view: View, song: Saved, place: usize, press: Callback<usize>) -> Eleme
     let playing = here == Some(true);
     let checked = view.chosen.read().as_ref().map(|c| c.contains(&song.path));
     let track = song.track.clone();
-    let verb = if playing { "Pause" } else { "Play" };
+    let verb = if playing { tr("Pause") } else { tr("Play") };
     let glyph = if playing { "PauseFill" } else { "PlayFill" };
     let for_tick = song.clone();
     let for_menu = track.clone();
@@ -279,7 +280,7 @@ fn Cover(view: View, song: Saved, place: usize, press: Callback<usize>) -> Eleme
                     button {
                         r#type: "button",
                         class: "absolute inset-0 z-2",
-                        "aria-label": "Select {track.title}",
+                        "aria-label": fill("Select {title}", &[("title", &track.title)]),
                         "aria-pressed": "{checked}",
                         onclick: move |_| tick(view, &for_tick),
                         span { class: "absolute top-2 right-2 grid size-6 place-items-center rounded-full border {tone}",
@@ -308,7 +309,7 @@ fn Cover(view: View, song: Saved, place: usize, press: Callback<usize>) -> Eleme
                     button {
                         r#type: "button",
                         class: MORE,
-                        "aria-label": "More options for {track.title}",
+                        "aria-label": fill("More options for {title}", &[("title", &track.title)]),
                         "aria-haspopup": "menu",
                         onclick: move |event| menu.show(for_menu.clone(), &event),
                         Icon { name: "Ellipsis", size: 16 }
@@ -351,12 +352,12 @@ pub fn Choosing(view: View, listed: Vec<Saved>) -> Element {
     let next = (runtime.clone(), picked.clone());
     rsx! {
         div { class: "flex flex-wrap items-center gap-2 rounded-pill bg-quinary px-3 py-1 ring-1 ring-white/10",
-            span { class: "type-callout-emphasized text-primary tabular-nums", "{ticked.len()} selected" }
+            span { class: "type-callout-emphasized text-primary tabular-nums", {fill("{len} selected", &[("len", &ticked.len())])} }
             button {
                 r#type: "button",
                 class: "rounded-pill px-2.5 py-0.5 type-caption-1 font-medium text-secondary hover:text-primary",
                 onclick: move |_| chosen.set(Some(every.iter().cloned().collect())),
-                "Select all"
+                {tr("Select all")}
             }
             if !ticked.is_empty() {
                 button {
@@ -364,31 +365,33 @@ pub fn Choosing(view: View, listed: Vec<Saved>) -> Element {
                     class: "rounded-pill bg-quaternary px-2.5 py-0.5 type-caption-1 font-medium text-primary hover:brightness-125",
                     onclick: move |_| {
                         let tracks: Vec<Track> = next.1.iter().map(|s| s.track.clone()).collect();
-                        toasts.say(format!("Playing {} next", tracks.len()));
+                        toasts.say(fill("Playing {count} next", &[("count", &tracks.len())]));
                         next.0.add(tracks, true);
                         chosen.set(None);
                     },
-                    "Play next"
+                    {tr("Play next")}
                 }
                 button {
                     r#type: "button",
                     class: "inline-flex items-center gap-1 rounded-pill bg-red/20 px-2.5 py-0.5 type-caption-1 font-semibold text-red hover:bg-red/30",
                     onclick: move |_| {
                         let paths: Vec<_> = picked.iter().map(|s| s.path.clone()).collect();
-                        let s = if paths.len() == 1 { "" } else { "s" };
-                        let done = format!("Removed {} downloaded song{s}", paths.len());
+                        let done = match paths.len() {
+                            1 => tr("Removed 1 downloaded song").to_owned(),
+                            count => fill("Removed {count} downloaded songs", &[("count", &count)]),
+                        };
                         chosen.set(None);
                         remove(runtime.clone(), paths, done, toasts, changed);
                     },
                     Icon { name: "Trash", size: 12 }
-                    span { "Remove" }
+                    span { {tr("Remove")} }
                 }
             }
             button {
                 r#type: "button",
                 class: "rounded-pill px-2 py-0.5 type-caption-1 font-semibold text-primary hover:bg-quaternary",
                 onclick: move |_| chosen.set(None),
-                "Done"
+                {tr("Done")}
             }
         }
     }

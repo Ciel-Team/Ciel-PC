@@ -3,6 +3,7 @@
 
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     icons::Icon,
     state::{Heard, use_runtime},
@@ -15,9 +16,9 @@ pub fn KaraokeControl() -> Element {
     let now = use_context::<Heard>().now.read().clone();
     let (on, preparing) = (now.karaoke, now.karaoke_status == "preparing");
     let label = match (on, preparing) {
-        (true, true) => "Getting the vocals ready",
-        (true, false) => "Stop singing along",
-        _ => "Sing along: turn the vocals down",
+        (true, true) => tr("Getting the vocals ready"),
+        (true, false) => tr("Stop singing along"),
+        _ => tr("Sing along: turn the vocals down"),
     };
     let [level, switch] = [(); 2].map(|()| runtime.clone());
     rsx! {
@@ -29,7 +30,7 @@ pub fn KaraokeControl() -> Element {
                     max: 1.0,
                     step: 0.01,
                     value: now.karaoke_level,
-                    label: "Vocal level",
+                    label: tr("Vocal level"),
                     onchange: move |to| level.player().set_karaoke_level(to),
                 }
             }
@@ -55,8 +56,8 @@ pub fn KaraokeNote() -> Element {
     let mixing = now.automix || now.crossfade > 0.0;
     let note = match (now.karaoke, now.karaoke_status) {
         (false, _) => None,
-        (true, "failed") => Some("Karaoke couldn’t read this song."),
-        _ => mixing.then_some("Automix and crossfade are paused while you sing."),
+        (true, "failed") => Some(tr("Karaoke couldn’t read this song.")),
+        _ => mixing.then_some(tr("Automix and crossfade are paused while you sing.")),
     };
     rsx! {
         if let Some(note) = note {

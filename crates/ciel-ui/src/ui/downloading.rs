@@ -15,6 +15,7 @@ use super::{
     popover::MenuItem,
     toast::{Toasts, use_toasts},
 };
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     spotify::Spotify,
@@ -79,9 +80,9 @@ fn keep_canvases(runtime: &Runtime, spotify: Option<&Spotify>, tracks: &[Track])
 /// Downloads one song, saying how it went.
 pub fn song(runtime: Arc<Runtime>, track: Track, toasts: Toasts) {
     let Some(downloads) = runtime.downloads().cloned() else {
-        return toasts.say("There is no library folder to download into.");
+        return toasts.say(tr("There is no library folder to download into."));
     };
-    toasts.say(format!("Downloading “{}”…", track.title));
+    toasts.say(fill("Downloading “{title}”…", &[("title", &track.title)]));
     let spotify = try_consume_context::<Spotify>();
     spawn_forever(async move {
         let title = track.title.clone();
@@ -96,15 +97,19 @@ pub fn song(runtime: Arc<Runtime>, track: Track, toasts: Toasts) {
         });
         match done.await {
             Ok(Done::Saved(path)) => {
-                toasts.offer(format!("Downloaded “{title}”"), "Show", move || {
-                    if let Err(problem) = ciel_platform::open::reveal(&path) {
-                        eprintln!("showing a download: {problem}");
-                    }
-                });
+                toasts.offer(
+                    fill("Downloaded “{title}”", &[("title", &title)]),
+                    tr("Show"),
+                    move || {
+                        if let Err(problem) = ciel_platform::open::reveal(&path) {
+                            eprintln!("showing a download: {problem}");
+                        }
+                    },
+                );
             }
-            Ok(Done::Busy) => toasts.say("Already downloading"),
+            Ok(Done::Busy) => toasts.say(tr("Already downloading")),
             Ok(Done::Stopped) => {}
-            Ok(Done::Failed) | Err(_) => toasts.say("Couldn’t download this song"),
+            Ok(Done::Failed) | Err(_) => toasts.say(tr("Couldn’t download this song")),
         }
     });
 }
@@ -112,7 +117,7 @@ pub fn song(runtime: Arc<Runtime>, track: Track, toasts: Toasts) {
 /// Downloads the songs of a list that aren't here yet.
 pub fn album(runtime: Arc<Runtime>, id: String, title: String, tracks: Vec<Track>, toasts: Toasts) {
     let Some(downloads) = runtime.downloads().cloned() else {
-        return toasts.say("There is no library folder to download into.");
+        return toasts.say(tr("There is no library folder to download into."));
     };
     let mut seen = std::collections::HashSet::new();
     let pending: Vec<Track> = tracks
@@ -122,11 +127,17 @@ pub fn album(runtime: Arc<Runtime>, id: String, title: String, tracks: Vec<Track
         .filter(|track| downloaded(&runtime, &track.video_id).is_none())
         .collect();
     if pending.is_empty() {
-        return toasts.say(format!("“{title}” is already downloaded"));
+        return toasts.say(fill(
+            "“{title}” is already downloaded",
+            &[("title", &title)],
+        ));
     }
     let total = pending.len();
-    let s = if total == 1 { "" } else { "s" };
-    toasts.say(format!("Downloading “{title}” ({total} song{s})…"));
+    let said = match total {
+        1 => "Downloading “{title}” (1 song)…",
+        _ => "Downloading “{title}” ({total} songs)…",
+    };
+    toasts.say(fill(said, &[("title", &title), ("total", &total)]));
     let spotify = try_consume_context::<Spotify>();
     spawn_forever(async move {
         let name = title.clone();
@@ -139,10 +150,13 @@ pub fn album(runtime: Arc<Runtime>, id: String, title: String, tracks: Vec<Track
             saved
         });
         toasts.say(match done.await {
-            Ok(Some(saved)) if saved == total => format!("Downloaded “{title}”"),
-            Ok(Some(saved)) => format!("Downloaded {saved} of {total} songs from “{title}”"),
-            Ok(None) => format!("Cancelled download for “{title}”"),
-            Err(_) => format!("Couldn’t download “{title}”"),
+            Ok(Some(saved)) if saved == total => fill("Downloaded “{title}”", &[("title", &title)]),
+            Ok(Some(saved)) => fill(
+                "Downloaded {saved} of {total} songs from “{title}”",
+                &[("saved", &saved), ("total", &total), ("title", &title)],
+            ),
+            Ok(None) => fill("Cancelled download for “{title}”", &[("title", &title)]),
+            Err(_) => fill("Couldn’t download “{title}”", &[("title", &title)]),
         });
     });
 }
@@ -217,7 +231,7 @@ pub fn Row(track: Track, onclose: EventHandler<()>) -> Element {
                 lead: rsx! { span { class: "text-primary", Ring { fraction, size: 17 } } },
                 trailing: percent.map(|percent| rsx! { span { class: "type-caption-1 font-semibold text-primary tabular-nums", "{percent}" } }),
                 onselect: move |()| runtime.downloading().cancel(&id),
-                "Downloading"
+                {tr("Downloading")}
             }
         };
     }
@@ -225,10 +239,10 @@ pub fn Row(track: Track, onclose: EventHandler<()>) -> Element {
         return rsx! {
             MenuItem {
                 lead: rsx! { Icon { name: "ExclamationmarkCircle", size: 17, class: "text-red" } },
-                trailing: rsx! { span { class: "type-caption-1 font-semibold text-red", "Retry" } },
-                description: "Download failed",
+                trailing: rsx! { span { class: "type-caption-1 font-semibold text-red", {tr("Retry")} } },
+                description: tr("Download failed"),
                 onselect: again,
-                "Download failed"
+                {tr("Download failed")}
             }
         };
     }
@@ -236,18 +250,18 @@ pub fn Row(track: Track, onclose: EventHandler<()>) -> Element {
         return rsx! {
             MenuItem {
                 lead: rsx! { span { class: "text-primary", Icon { name: "CheckmarkCircle", size: 17 } } },
-                trailing: rsx! { span { class: "type-caption-1 font-medium text-primary", "Remove" } },
+                trailing: rsx! { span { class: "type-caption-1 font-medium text-primary", {tr("Remove")} } },
                 onselect: move |()| {
                     onclose.call(());
-                    let said = "Removed download".to_owned();
+                    let said = tr("Removed download").to_owned();
                     crate::ui::menu::remove(runtime.clone(), vec![path.clone()], said, toasts, changed);
                 },
-                "Downloaded"
+                {tr("Downloaded")}
             }
         };
     }
     rsx! {
-        MenuItem { symbol: "ArrowDownCircle", onselect: again, "Download" }
+        MenuItem { symbol: "ArrowDownCircle", onselect: again, {tr("Download")} }
     }
 }
 
@@ -296,19 +310,18 @@ pub fn AlbumRow(
         }
     }));
     if let Some((fraction, completed, total)) = batch {
-        let s = if total == 1 { "" } else { "s" };
         let percent = (fraction * 100.0).round();
         let cancel = match percent > 0.0 {
-            true => format!("{percent:.0}% · Cancel"),
-            false => "Cancel".to_owned(),
+            true => fill("{percent}% · Cancel", &[("percent", &percent)]),
+            false => tr("Cancel").to_owned(),
         };
         return rsx! {
             MenuItem {
                 lead: rsx! { span { class: "text-primary", Ring { fraction, size: 17, stop: true } } },
-                description: "{completed} of {total} song{s}",
+                description: fill(if total == 1 { "{completed} of 1 song" } else { "{completed} of {total} songs" }, &[("completed", &completed), ("total", &total)]),
                 trailing: rsx! { span { class: "type-caption-1 font-semibold text-primary tabular-nums", "{cancel}" } },
                 onselect: move |()| runtime.downloading().cancel_album(&id),
-                "Downloading"
+                {tr("Downloading")}
             }
         };
     }
@@ -316,19 +329,22 @@ pub fn AlbumRow(
         return rsx! {
             MenuItem {
                 lead: rsx! { span { class: "text-primary", Icon { name: "CheckmarkCircle", size: 17 } } },
-                trailing: rsx! { span { class: "type-caption-1 font-medium text-primary", "Remove" } },
+                trailing: rsx! { span { class: "type-caption-1 font-medium text-primary", {tr("Remove")} } },
                 onselect: move |()| {
                     onclose.call(());
-                    let said = format!("Removed downloads for “{title}”");
+                    let said = fill("Removed downloads for “{title}”", &[("title", &title)]);
                     crate::ui::menu::remove(runtime.clone(), files.clone(), said, toasts, changed);
                 },
-                "Downloaded"
+                {tr("Downloaded")}
             }
         };
     }
     let left = match have {
         0 => String::new(),
-        have => format!("{} of {total} remaining", total - have),
+        have => fill(
+            "{left} of {total} remaining",
+            &[("left", &(total - have)), ("total", &total)],
+        ),
     };
     rsx! {
         MenuItem {
@@ -338,7 +354,7 @@ pub fn AlbumRow(
             onselect: move |()| {
                 album(runtime.clone(), id.clone(), title.clone(), songs.clone(), toasts);
             },
-            "Download all"
+            {tr("Download all")}
         }
     }
 }

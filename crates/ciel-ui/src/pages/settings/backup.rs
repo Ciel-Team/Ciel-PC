@@ -16,6 +16,7 @@ use super::{
     drive::GoogleDrive,
     kit::{GROUP, HEADING, ROW, ROW_DETAIL, ROW_TEXT, SECONDARY_BUTTON},
 };
+use crate::i18n::{fill, tr};
 use crate::state::use_runtime;
 
 #[derive(Clone, Copy)]
@@ -66,7 +67,7 @@ pub fn Backup() -> Element {
                     named.save_file().await
                 }
                 Job::Restore => {
-                    let only = picker.add_filter("Ciel backup", &["json", "gz"]);
+                    let only = picker.add_filter(tr("Ciel backup"), &["json", "gz"]);
                     only.pick_file().await
                 }
                 Job::Import => picker.pick_file().await,
@@ -84,9 +85,9 @@ pub fn Backup() -> Element {
         });
     });
     rsx! {
-        h2 { class: HEADING, "Backup" }
+        h2 { class: HEADING, {tr("Backup")} }
         section { class: GROUP,
-            for (job, title, detail, action) in ROWS {
+            for (job, title, detail, action) in ROWS.map(|(job, title, detail, action)| (job, tr(title), tr(detail), tr(action))) {
                 div { key: "{title}", class: "{ROW} gap-3",
                     span { class: ROW_TEXT,
                         span { "{title}" }
@@ -139,7 +140,7 @@ fn save(runtime: &Runtime, path: &Path) -> Result<String> {
         &runtime.replay().sessions(),
     );
     std::fs::write(path, serde_json::to_vec_pretty(&file)?)?;
-    Ok("Backup saved.".to_owned())
+    Ok(tr("Backup saved.").to_owned())
 }
 
 pub(super) fn restore(runtime: &Runtime, bytes: &[u8]) -> Result<String> {
@@ -162,9 +163,12 @@ pub(super) fn restore(runtime: &Runtime, bytes: &[u8]) -> Result<String> {
         }
         store.save()?;
     }
-    let mut said = format!("Restored {plays} plays and {settings} settings.");
+    let mut said = fill(
+        "Restored {plays} plays and {settings} settings.",
+        &[("plays", &plays), ("settings", &settings)],
+    );
     if settings > 0 {
-        said.push_str(" Restart Ciel for every setting to show.");
+        said.push_str(tr(" Restart Ciel for every setting to show."));
     }
     Ok(said)
 }
@@ -191,22 +195,25 @@ fn import(runtime: &Runtime, bytes: &[u8]) -> Result<String> {
     }
     let mut lists = library.playlists;
     if !library.liked.is_empty() {
-        lists.push(("Liked songs (imported)".into(), library.liked));
+        lists.push((tr("Liked songs (imported)").into(), library.liked));
     }
     let mut made = 0;
     if !lists.is_empty() {
         let youtube = runtime.online().youtube()?;
         for (name, ids) in &lists {
-            match youtube.create_playlist(name, "Imported into Ciel", ids) {
+            match youtube.create_playlist(name, tr("Imported into Ciel"), ids) {
                 Ok(_) => made += 1,
                 Err(problem) => eprintln!("import {name}: {problem:#}"),
             }
         }
     }
-    let mut said = format!("Imported {plays} plays");
-    match lists.len() {
-        0 => said.push('.'),
-        all => said.push_str(&format!(" and {made} of {all} playlists.")),
-    }
-    Ok(said)
+    let said = match lists.len() {
+        0 => "Imported {plays} plays.",
+        _ => "Imported {plays} plays and {made} of {all} playlists.",
+    };
+    let all = lists.len();
+    Ok(fill(
+        said,
+        &[("plays", &plays), ("made", &made), ("all", &all)],
+    ))
 }

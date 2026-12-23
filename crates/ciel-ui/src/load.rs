@@ -7,6 +7,7 @@ use anyhow::Result;
 use ciel_runtime::online::Online;
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::state::use_runtime;
 
 /// How long a cached page is used before reloading.
@@ -71,7 +72,7 @@ pub fn use_page<T: Send + 'static>(
                         state.set(Load::Failed(format!("{problem:#}").into()));
                     }
                 }
-                Err(_) => state.set(Load::Failed("Loading stopped unexpectedly.".into())),
+                Err(_) => state.set(Load::Failed(tr("Loading stopped unexpectedly.").into())),
             }
         }
     });

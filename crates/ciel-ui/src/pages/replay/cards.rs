@@ -6,6 +6,7 @@ use chrono::{Local, TimeZone};
 use ciel_core::replay::{Row, Session, Summary, thousands};
 
 use super::listening;
+use crate::i18n::{fill, tr};
 
 pub type StoryPage = &'static str;
 
@@ -33,76 +34,93 @@ pub fn hue(page: &str) -> f32 {
     }
 }
 
+/// "1 minute" or "1,234 minutes", for each thing Replay counts.
 fn count(n: usize, noun: &str) -> String {
-    let s = if n == 1 { "" } else { "s" };
-    format!("{} {noun}{s}", thousands(n as u64))
+    let (one, many) = match noun {
+        "minute" => ("1 minute", "{count} minutes"),
+        "play" => ("1 play", "{count} plays"),
+        "song" => ("1 song", "{count} songs"),
+        _ => ("1 artist", "{count} artists"),
+    };
+    match n {
+        1 => tr(one).to_owned(),
+        _ => fill(many, &[("count", &thousands(n as u64))]),
+    }
 }
 
 fn minutes(ms: u64) -> usize {
     (ms / 60_000) as usize
 }
 
-/// The heading in three parts; the middle one is highlighted.
+/// The heading in three parts; the middle one is highlighted. Each is one sentence to
+/// translate, the highlighted part marked `{highlight}`.
 pub fn headline(s: &Summary, page: &str, label: &str, week: bool) -> [String; 3] {
-    let three = |a: &str, b: String, c: String| [a.to_owned(), b, c];
+    let split = |sentence: &'static str, middle: String| {
+        let text = tr(sentence);
+        let (before, after) = text.split_once("{highlight}").unwrap_or((text, ""));
+        let after = after.replace("{artists}", &count(s.artists.len(), "artist"));
+        [before.to_owned(), middle, after]
+    };
     match page {
-        "intro" => three("Your ", "Wrapped".into(), " is here.".into()),
-        "minutes" => three(
-            "You spent ",
+        "intro" => split("Your {highlight} is here.", tr("Wrapped").into()),
+        "minutes" => split(
+            "You spent {highlight} listening.",
             count(minutes(s.total_ms), "minute"),
-            " listening.".into(),
         ),
-        "songs" => three(
-            "All told, ",
+        "songs" => split(
+            "All told, {highlight} made up your listening.",
             count(s.plays as usize, "play"),
-            " made up your listening.".into(),
         ),
-        "artists" => three(
-            "The ",
-            "artist".into(),
-            " who kept pulling you back.".into(),
+        "artists" => split(
+            "The {highlight} who kept pulling you back.",
+            tr("artist").into(),
         ),
-        "albums" => three("Lately, ", "The album".into(), " had your ear.".into()),
-        "habits" => three(
-            "You found ",
+        "albums" => split("Lately, {highlight} had your ear.", tr("The album").into()),
+        "habits" => split(
+            "You found {highlight} from {artists}.",
             count(s.songs.len(), "song"),
-            format!(" from {}.", count(s.artists.len(), "artist")),
         ),
-        _ => three(
-            "Your ",
+        _ => split(
+            "Your {highlight} in music.",
             if week {
-                "week".into()
+                tr("week").into()
             } else {
                 label.to_owned()
             },
-            " in music.".into(),
         ),
     }
 }
 
 pub fn hour(hour: u32) -> String {
     match hour {
-        0 => "Midnight".into(),
-        12 => "Midday".into(),
-        _ => format!("{} {}", hour % 12, if hour < 12 { "AM" } else { "PM" }),
+        0 => tr("Midnight").into(),
+        12 => tr("Midday").into(),
+        _ if hour < 12 => fill("{hour} AM", &[("hour", &(hour % 12))]),
+        _ => fill("{hour} PM", &[("hour", &(hour % 12))]),
     }
 }
 
 /// The line under the collage of the first two pages.
 pub fn note(s: &Summary, page: &str) -> String {
     if page == "intro" {
-        return "Made on this device from your own history. Nothing leaves it.".into();
+        return tr("Made on this device from your own history. Nothing leaves it.").into();
     }
     let hours = s.total_ms / 3_600_000;
-    let start = match hours {
-        0 => "Across ".to_owned(),
-        _ => format!("{} hours, ", thousands(hours)),
-    };
-    let when = s
-        .peak_hour
-        .map(|h| format!(", mostly around {}", hour(h)))
-        .unwrap_or_default();
-    format!("{start}{}{when}.", count(s.plays as usize, "play"))
+    let plays = count(s.plays as usize, "play");
+    let hours_text = thousands(hours);
+    let values: [(&str, &dyn std::fmt::Display); 2] = [("plays", &plays), ("hours", &hours_text)];
+    match (hours, s.peak_hour.map(hour)) {
+        (0, Some(at)) => fill(
+            "Across {plays}, mostly around {hour}.",
+            &[values[0], ("hour", &at)],
+        ),
+        (0, None) => fill("Across {plays}.", &values[..1]),
+        (_, Some(at)) => fill(
+            "{hours} hours, {plays}, mostly around {hour}.",
+            &[values[0], values[1], ("hour", &at)],
+        ),
+        (_, None) => fill("{hours} hours, {plays}.", &values),
+    }
 }
 
 /// The pictures of the collage: up to three covers, then up to three faces (`true`).
@@ -150,18 +168,21 @@ pub fn habits(s: &Summary) -> Vec<(String, String)> {
     if !s.albums.is_empty() {
         facts.push((
             thousands(s.albums.len() as u64),
-            "Different albums".to_owned(),
+            tr("Different albums").to_owned(),
         ));
     }
     if let Some(day) = s
         .busiest_day
         .and_then(|ms| Local.timestamp_millis_opt(ms).single())
     {
-        let busy = format!("Busiest day: {}", listening(s.busiest_day_ms));
+        let busy = fill(
+            "Busiest day: {time}",
+            &[("time", &listening(s.busiest_day_ms))],
+        );
         facts.push((day.format("%B %-d").to_string(), busy));
     }
     if let Some(peak) = s.peak_hour {
-        facts.push((hour(peak), "Your listening hours".to_owned()));
+        facts.push((hour(peak), tr("Your listening hours").to_owned()));
     }
     facts
 }
@@ -176,7 +197,7 @@ pub fn recap(s: &Summary) -> Vec<(String, String)> {
         ("Top album", first(&s.albums)),
     ]
     .into_iter()
-    .filter_map(|(label, value)| Some((label.to_owned(), value?)))
+    .filter_map(|(label, value)| Some((tr(label).to_owned(), value?)))
     .collect()
 }
 

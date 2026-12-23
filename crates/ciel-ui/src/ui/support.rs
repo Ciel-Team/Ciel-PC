@@ -2,6 +2,7 @@
 
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     pages::settings::credit::CommunityLinks,
     ui::dialog::{Dialog, DialogButton},
@@ -16,11 +17,11 @@ pub fn SupportPrompt() -> Element {
     }
     rsx! {
         Dialog {
-            title: "Support Ciel",
-            description: "Support Ciel, visit the website, or join the Discord Server.",
+            title: tr("Support Ciel"),
+            description: tr("Support Ciel, visit the website, or join the Discord Server."),
             onclose: move |()| shown.set(false),
             actions: rsx! {
-                DialogButton { onclick: move |()| shown.set(false), "Close" }
+                DialogButton { onclick: move |()| shown.set(false), {tr("Close")} }
             },
             CommunityLinks { onopen: move |()| shown.set(false) }
         }

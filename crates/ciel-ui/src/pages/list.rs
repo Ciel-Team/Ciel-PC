@@ -10,6 +10,7 @@ use ciel_core::{
 use ciel_runtime::own_library;
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     actions,
     icons::Icon,
@@ -192,7 +193,7 @@ fn Record(page: ReadSignal<Arc<ListPage>>) -> Element {
         }
         if shown.is_empty() {
             div { class: "mx-(--body-gutter) py-10 text-center type-body text-secondary",
-                "No songs matching “{words.trim()}”"
+                {fill("No songs matching “{trim}”", &[("trim", &words.trim())])}
             }
         } else {
             TrackList {
@@ -278,8 +279,8 @@ fn List(page: ReadSignal<Arc<ListPage>>, next: Option<String>) -> Element {
                 button {
                     r#type: "button",
                     class: "grid size-9 place-items-center rounded-full bg-quaternary text-primary",
-                    "aria-label": "Share playlist",
-                    title: "Share",
+                    "aria-label": tr("Share playlist"),
+                    title: tr("Share"),
                     onclick: move |_| {
                         let by = shared.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
                         // A generated mosaic is not a real cover; use the first song's.
@@ -288,7 +289,7 @@ fn List(page: ReadSignal<Arc<ListPage>>, next: Option<String>) -> Element {
                         let about = Preview { title: &shared.title, by: &by, art: &art, album: "" };
                         if let Some(link) = links::share("playlist", &shared.id, about) {
                             actions::copy_text(&link);
-                            toasts.say("Link copied");
+                            toasts.say(tr("Link copied"));
                         }
                     },
                     Icon { name: "SquareAndArrowUp", size: 17 }
@@ -301,10 +302,10 @@ fn List(page: ReadSignal<Arc<ListPage>>, next: Option<String>) -> Element {
                 class: "flex justify-center py-5 type-callout text-secondary",
                 onvisible: move |_| if !*failed.peek() { load.call(()) },
                 if failed() {
-                    "Couldn’t load more songs. "
-                    button { class: "text-key", onclick: move |_| load.call(()), "Retry" }
+                    {tr("Couldn’t load more songs. ")}
+                    button { class: "text-key", onclick: move |_| load.call(()), {tr("Retry")} }
                 } else {
-                    "Loading more songs…"
+                    {tr("Loading more songs…")}
                 }
             }
         }

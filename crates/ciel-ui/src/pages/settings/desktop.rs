@@ -9,6 +9,7 @@ use super::backup::Backup;
 use super::kit::{
     FOOTER, Frame, GROUP, HEADING, LinkRow, ROW, ROW_DETAIL, ROW_TEXT, SECONDARY_BUTTON, Toggle,
 };
+use crate::i18n::{fill, tr};
 #[cfg(windows)]
 use crate::player::{TASKBAR, TaskbarOn};
 use crate::{
@@ -19,16 +20,20 @@ use crate::{
     update::{CODE, CURRENT, Updates},
 };
 
-const KEEP: &str = if cfg!(target_os = "macos") {
-    "Keep in Menu Bar When Closed"
-} else {
-    "Keep in System Tray When Closed"
-};
-const KEEP_DETAIL: &str = if cfg!(target_os = "macos") {
-    "Closing the window keeps the music playing. Quit from the menu bar icon or with ⌘Q."
-} else {
-    "Closing the window keeps the music playing. Quit from the tray icon."
-};
+fn keep() -> &'static str {
+    if cfg!(target_os = "macos") {
+        tr("Keep in Menu Bar When Closed")
+    } else {
+        tr("Keep in System Tray When Closed")
+    }
+}
+fn keep_detail() -> &'static str {
+    if cfg!(target_os = "macos") {
+        tr("Closing the window keeps the music playing. Quit from the menu bar icon or with ⌘Q.")
+    } else {
+        tr("Closing the window keeps the music playing. Quit from the tray icon.")
+    }
+}
 
 #[component]
 pub fn Desktop() -> Element {
@@ -52,14 +57,14 @@ pub fn Desktop() -> Element {
     let mut problem = use_signal(|| None::<String>);
     let kept = runtime.clone();
     rsx! {
-        Frame { title: "Desktop",
+        Frame { title: tr("Desktop"),
             section { class: GROUP,
                 if cfg!(windows) {
                     TaskbarRow {}
                 }
                 Toggle {
-                    label: KEEP,
-                    detail: KEEP_DETAIL,
+                    label: keep(),
+                    detail: keep_detail(),
                     icon: "Desktopcomputer",
                     checked: hides(),
                     onchange: move |on| {
@@ -69,8 +74,8 @@ pub fn Desktop() -> Element {
                     },
                 }
                 Toggle {
-                    label: "Notify on a new song",
-                    detail: "A notification with its name while Ciel is in the background.",
+                    label: tr("Notify on a new song"),
+                    detail: tr("A notification with its name while Ciel is in the background."),
                     icon: "Sparkles",
                     checked: announces(),
                     onchange: move |on| {
@@ -79,13 +84,13 @@ pub fn Desktop() -> Element {
                     },
                 }
                 Toggle {
-                    label: "Open at sign-in",
-                    detail: "Start Ciel when you sign in to this computer.",
+                    label: tr("Open at sign-in"),
+                    detail: tr("Start Ciel when you sign in to this computer."),
                     icon: "RectanglePortraitAndArrowRight",
                     checked: on(),
                     onchange: move |to| {
                         let done = startup::set_opens_at_sign_in(&app_id, to);
-                        problem.set(done.err().map(|p| format!("That couldn’t be changed: {p:#}")));
+                        problem.set(done.err().map(|p| fill("That couldn’t be changed: {problem}", &[("problem", &format!("{p:#}"))])));
                         on.set(startup::opens_at_sign_in(&app_id));
                     },
                 }
@@ -107,8 +112,8 @@ fn TaskbarRow() -> Element {
         let TaskbarOn(mut shown) = use_context();
         rsx! {
             Toggle {
-                label: "Taskbar Player",
-                detail: "Show playback controls directly on the Windows taskbar.",
+                label: tr("Taskbar Player"),
+                detail: tr("Show playback controls directly on the Windows taskbar."),
                 icon: "Macwindow",
                 checked: shown(),
                 onchange: move |on| {
@@ -126,28 +131,31 @@ fn TaskbarRow() -> Element {
 #[component]
 pub fn Rollback() -> Element {
     let offers = use_context::<Updates>();
-    let mut said = use_signal(|| "Install a previous version of Ciel".to_owned());
+    let mut said = use_signal(|| tr("Install a previous version of Ciel").to_owned());
     let mut asking = use_signal(|| false);
     let find = use_callback(move |()| {
         if *asking.peek() {
             return;
         }
         asking.set(true);
-        said.set("Looking…".to_owned());
+        said.set(tr("Looking…").to_owned());
         spawn(async move {
             match tokio::task::spawn_blocking(|| updates::versions(CURRENT)).await {
                 Ok(Ok(all)) => {
                     let mut older = all.into_iter();
                     match older.find(|one| updates::is_newer(CURRENT, &one.version)) {
                         Some(one) => {
-                            said.set(format!("Previous: Ciel {}", one.version));
+                            said.set(fill(
+                                "Previous: Ciel {version}",
+                                &[("version", &one.version)],
+                            ));
                             offers.offer(one, true);
                         }
-                        None => said.set("No older version for this computer".to_owned()),
+                        None => said.set(tr("No older version for this computer").to_owned()),
                     }
                 }
-                Ok(Err(_)) => said.set("GitHub couldn’t be reached".to_owned()),
-                Err(_) => said.set("That stopped unexpectedly".to_owned()),
+                Ok(Err(_)) => said.set(tr("GitHub couldn’t be reached").to_owned()),
+                Err(_) => said.set(tr("That stopped unexpectedly").to_owned()),
             }
             asking.set(false);
         });
@@ -155,7 +163,7 @@ pub fn Rollback() -> Element {
     rsx! {
         LinkRow {
             lead: rsx! { Icon { name: "ArrowUturnBackward", size: 20 } },
-            title: "Version Rollback",
+            title: tr("Version Rollback"),
             value: said(),
             onclick: move |()| find.call(()),
         }
@@ -175,17 +183,20 @@ fn Versions() -> Element {
         match tokio::task::spawn_blocking(|| updates::versions(CURRENT)).await {
             Ok(Ok(versions)) => {
                 if versions.is_empty() {
-                    said.set("No other versions have an installer for this computer.".into());
+                    said.set(tr("No other versions have an installer for this computer.").into());
                 }
                 found.set(versions);
             }
-            Ok(Err(problem)) => said.set(format!("GitHub couldn’t be reached: {problem}")),
-            Err(_) => said.set("That stopped unexpectedly.".into()),
+            Ok(Err(problem)) => said.set(fill(
+                "GitHub couldn’t be reached: {problem}",
+                &[("problem", &problem)],
+            )),
+            Err(_) => said.set(tr("That stopped unexpectedly.").into()),
         }
         asking.set(false);
     };
     rsx! {
-        h2 { class: HEADING, "Versions" }
+        h2 { class: HEADING, {tr("Versions")} }
         section { class: GROUP,
             div { class: "{ROW} gap-3",
                 span { class: ROW_TEXT,
@@ -194,13 +205,13 @@ fn Versions() -> Element {
                         span { class: ROW_DETAIL, "{said}" }
                     }
                 }
-                button { class: SECONDARY_BUTTON, disabled: asking(), onclick: list, "Show Versions" }
+                button { class: SECONDARY_BUTTON, disabled: asking(), onclick: list, {tr("Show Versions")} }
             }
             for update in found() {
                 div { key: "{update.version}", class: "{ROW} gap-3",
                     span { "{update.version}" }
                     button { class: SECONDARY_BUTTON, onclick: move |_| offers.offer(update.clone(), true),
-                        if updates::is_newer(CURRENT, &update.version) { "Go back" } else { "Update" }
+                        if updates::is_newer(CURRENT, &update.version) { {tr("Go back")} } else { {tr("Update")} }
                     }
                 }
             }

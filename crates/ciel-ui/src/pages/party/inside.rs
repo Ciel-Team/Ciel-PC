@@ -7,6 +7,7 @@ use ciel_core::party::{Connection, Member, State, invite};
 use dioxus::prelude::*;
 
 use super::{CARD, CODE};
+use crate::i18n::{fill, tr};
 use crate::{
     actions::copy_text,
     icons::Icon,
@@ -53,12 +54,13 @@ pub(super) fn InParty(code: String, state: State) -> Element {
     let locked = state.locked();
     let link = invite(&code, state.server.as_deref());
     let status = match state.connection {
-        Connection::Live if state.clock_synced => {
-            format!("In sync · {} ms round trip", state.round_trip_ms)
-        }
-        Connection::Live => "Measuring the clock…".to_owned(),
-        Connection::Connecting => "Reconnecting…".to_owned(),
-        Connection::Offline => "Offline".to_owned(),
+        Connection::Live if state.clock_synced => fill(
+            "In sync · {ms} ms round trip",
+            &[("ms", &state.round_trip_ms)],
+        ),
+        Connection::Live => tr("Measuring the clock…").to_owned(),
+        Connection::Connecting => tr("Reconnecting…").to_owned(),
+        Connection::Offline => tr("Offline").to_owned(),
     };
     let fresh = copied() != forgotten();
     let glyph = if fresh {
@@ -70,7 +72,7 @@ pub(super) fn InParty(code: String, state: State) -> Element {
     let [auto, locking, leaving] = [(); 3].map(|()| runtime.clone());
     rsx! {
         div { class: CARD,
-            p { class: CODE, "aria-label": "Party code", "{code}" }
+            p { class: CODE, "aria-label": tr("Party code"), "{code}" }
             p { class: FOOTER, "{status}" }
             button {
                 r#type: "button",
@@ -87,9 +89,9 @@ pub(super) fn InParty(code: String, state: State) -> Element {
                 },
                 Icon { name: glyph, size: 15 }
                 if fresh {
-                    "Copied"
+                    {tr("Copied")}
                 } else {
-                    "Copy Invite Link"
+                    {tr("Copy Invite Link")}
                 }
             }
         }
@@ -106,19 +108,19 @@ pub(super) fn InParty(code: String, state: State) -> Element {
                     }
                     span { class: VALUE,
                         if member.is_host {
-                            span { "aria-label": "Host", Icon { name: "Crown", size: 14 } }
+                            span { "aria-label": tr("Host"), Icon { name: "Crown", size: 14 } }
                         }
                         span {
                             class: "size-2 rounded-full",
                             class: if member.connected { "bg-green" } else { "bg-quaternary" },
-                            title: if member.connected { "Connected" } else { "Reconnecting" },
+                            title: if member.connected { tr("Connected") } else { tr("Reconnecting") },
                         }
                         if host && me.as_ref() != Some(&member.member_id) {
                             button {
                                 r#type: "button",
                                 class: INLINE_BUTTON,
-                                title: "Remove from the party",
-                                "aria-label": "Remove {member.display_name} from the party",
+                                title: tr("Remove from the party"),
+                                "aria-label": fill("Remove {name} from the party", &[("name", &member.display_name)]),
                                 onclick: {
                                     let (runtime, id) = (runtime.clone(), member.member_id.clone());
                                     move |_| runtime.party().kick(&id)
@@ -130,11 +132,11 @@ pub(super) fn InParty(code: String, state: State) -> Element {
                 }
             }
         }
-        h2 { class: HEADING, "Party" }
+        h2 { class: HEADING, {tr("Party")} }
         section { class: GROUP,
             Toggle {
                 label: "AutoPlay",
-                detail: "Keep the party going with similar music when the queue runs out.",
+                detail: tr("Keep the party going with similar music when the queue runs out."),
                 checked: state.playback.autoplay_enabled,
                 onchange: move |on| {
                     if !locked {
@@ -144,8 +146,8 @@ pub(super) fn InParty(code: String, state: State) -> Element {
             }
             if host {
                 Toggle {
-                    label: "Only I control the music",
-                    detail: "Others can listen but not play, pause, skip or change the queue.",
+                    label: tr("Only I control the music"),
+                    detail: tr("Others can listen but not play, pause, skip or change the queue."),
                     checked: state.host_only_control,
                     onchange: move |on| locking.party().set_host_only(on),
                 }
@@ -153,11 +155,11 @@ pub(super) fn InParty(code: String, state: State) -> Element {
         }
         if locked {
             p { class: FOOTER,
-                "The host controls the music in this party. You can still pause your own device."
+                {tr("The host controls the music in this party. You can still pause your own device.")}
             }
         }
         if !state.activity.is_empty() {
-            h2 { class: HEADING, "Activity" }
+            h2 { class: HEADING, {tr("Activity")} }
             section { class: GROUP,
                 for (at, entry) in state.activity.iter().take(8).enumerate() {
                     div { key: "{at}", class: ROW,
@@ -177,7 +179,7 @@ pub(super) fn InParty(code: String, state: State) -> Element {
             class: "mx-4 mt-6 inline-flex items-center gap-1.5 type-body-emphasized text-red",
             onclick: move |_| leaving.party().leave(),
             Icon { name: "RectanglePortraitAndArrowRight", size: 15 }
-            "Leave Party"
+            {tr("Leave Party")}
         }
     }
 }

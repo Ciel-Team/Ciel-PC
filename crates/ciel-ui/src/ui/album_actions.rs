@@ -9,6 +9,7 @@ use ciel_core::{
 use ciel_runtime::player::local;
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     actions,
     icons::Icon,
@@ -92,17 +93,17 @@ pub fn AlbumActions(
                     r#type: "button",
                     tabindex: if open { "-1" } else { "0" },
                     class: "{CIRCLE} shrink-0 transition-[opacity,transform] duration-200 {hidden}",
-                    "aria-label": "Sort album",
+                    "aria-label": tr("Sort album"),
                     "aria-haspopup": "menu",
                     "aria-expanded": "{sorting}",
-                    title: "Order",
+                    title: tr("Order"),
                     onclick: move |_| sorting.toggle(),
                     Icon { name: "Line3HorizontalDecrease", size: 17 }
                 }
                 if sorting() {
-                    Popover { place: "below-end", label: "Order {title}", onclose: move |()| sorting.set(false),
-                        MenuHeader { "Order" }
-                        for (value, label) in ORDERS {
+                    Popover { place: "below-end", label: fill("Order {title}", &[("title", &title)]), onclose: move |()| sorting.set(false),
+                        MenuHeader { {tr("Order")} }
+                        for (value, label) in ORDERS.map(|(value, label)| (value, tr(label))) {
                             MenuItem {
                                 key: "{label}",
                                 checked: order() == value,
@@ -120,9 +121,9 @@ pub fn AlbumActions(
                 r#type: "button",
                 tabindex: if open { "-1" } else { "0" },
                 class: "{CIRCLE} ml-2.5 shrink-0 transition-[opacity,transform] duration-200 {hidden}",
-                "aria-label": "Search album",
+                "aria-label": tr("Search album"),
                 "aria-expanded": "{open}",
-                title: "Search",
+                title: tr("Search"),
                 onclick: move |_| search.set(Some(String::new())),
                 Icon { name: "Magnifyingglass", size: 17 }
             }
@@ -133,8 +134,8 @@ pub fn AlbumActions(
                         r#type: "text",
                         inputmode: "search",
                         value: "{words}",
-                        placeholder: "Find in album",
-                        "aria-label": "Filter songs in album",
+                        placeholder: tr("Find in album"),
+                        "aria-label": tr("Filter songs in album"),
                         autocomplete: "off",
                         spellcheck: "false",
                         class: "m-0 min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 type-body text-primary shadow-none outline-none placeholder:text-tertiary focus:outline-none",
@@ -154,8 +155,8 @@ pub fn AlbumActions(
                     }
                     button {
                         r#type: "button",
-                        "aria-label": "Close album search",
-                        title: "Close",
+                        "aria-label": tr("Close album search"),
+                        title: tr("Close"),
                         class: "grid size-6 shrink-0 place-items-center rounded-full text-secondary transition-colors hover:bg-quaternary hover:text-primary",
                         onclick: move |_| search.set(None),
                         Icon { name: "Xmark", size: 14 }
@@ -167,10 +168,10 @@ pub fn AlbumActions(
             button {
                 r#type: "button",
                 class: CIRCLE,
-                "aria-label": "More options for {title}",
+                "aria-label": fill("More options for {title}", &[("title", &title)]),
                 "aria-haspopup": "menu",
                 "aria-expanded": "{more}",
-                title: "More",
+                title: tr("More"),
                 onclick: move |_| more.toggle(),
                 Icon { name: "Ellipsis", size: 18 }
             }
@@ -204,9 +205,9 @@ fn More(
         move |next: bool| {
             runtime.add(tracks.peek().clone(), next);
             toasts.say(if next {
-                "Playing next"
+                tr("Playing next")
             } else {
-                "Added to queue"
+                tr("Added to queue")
             });
             onclose.call(());
         }
@@ -226,7 +227,7 @@ fn More(
                     symbol: "TextBadgePlus",
                     trailing: rsx! { Icon { name: "ChevronRight", size: 14 } },
                     onselect: move |()| choosing.set(true),
-                    "Add to playlist"
+                    {tr("Add to playlist")}
                 }
                 MenuSeparator {}
             }
@@ -251,11 +252,11 @@ fn More(
                     };
                     if let Some(link) = links::share("album", &page.id, about) {
                         actions::copy_text(&link);
-                        toasts.say("Link copied");
+                        toasts.say(tr("Link copied"));
                     }
                     onclose.call(());
                 },
-                "Share"
+                {tr("Share")}
             }
         }
     }

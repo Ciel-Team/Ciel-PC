@@ -12,6 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::i18n::tr;
 use anyhow::{Context, Result};
 use ciel_core::youtube::{Cookies, MUSIC};
 use dioxus::desktop::{
@@ -102,8 +103,8 @@ fn page(window: &Window, builder: WebViewBuilder<'_>) -> Result<WebView> {
 pub fn show(folder: PathBuf, spotify: bool) -> Result<()> {
     let event_loop = EventLoop::new();
     let (title, start) = match spotify {
-        true => ("Sign in to Spotify", SPOTIFY_START),
-        false => ("Sign in to YouTube Music", START),
+        true => (tr("Sign in to Spotify"), SPOTIFY_START),
+        false => (tr("Sign in to YouTube Music"), START),
     };
     let window = WindowBuilder::new()
         .with_title(title)

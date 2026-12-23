@@ -5,6 +5,7 @@ use std::sync::Arc;
 use ciel_core::lyrics::{Finder, Query};
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     panel::LyricsChoices,
     state::{Heard, use_runtime},
@@ -30,15 +31,15 @@ pub(super) fn QueueList() -> Element {
         document::eval(FOLLOW);
     });
     rsx! {
-        section { class: "mini-panel", "aria-label": "Queue",
-            h2 { "Up next" }
+        section { class: "mini-panel", "aria-label": tr("Queue"),
+            h2 { {tr("Up next")} }
             div { class: "mini-panel-scroll",
                 if entries.is_empty() {
-                    p { class: "mini-panel-empty", "Your queue is empty" }
+                    p { class: "mini-panel-empty", {tr("Your queue is empty")} }
                 }
                 for (place, entry) in entries.into_iter().enumerate().skip(at).take(MOST) {
                     button { key: "{entry.id}", class: "mini-queue-item", "data-active": "{place == at}",
-                        "aria-label": "Play {entry.track.title}",
+                        "aria-label": fill("Play {title}", &[("title", &entry.track.title)]),
                         onclick: {
                             let runtime = runtime.clone();
                             move |_| runtime.jump(place)
@@ -121,8 +122,10 @@ pub(super) fn Lines() -> Element {
         document::eval(FOLLOW);
     });
     let body = match &*found.read() {
-        None => rsx! { p { class: "mini-panel-empty", "Loading lyrics…" } },
-        Some(None) => rsx! { p { class: "mini-panel-empty", "No lyrics found for this song" } },
+        None => rsx! { p { class: "mini-panel-empty", {tr("Loading lyrics…")} } },
+        Some(None) => {
+            rsx! { p { class: "mini-panel-empty", {tr("No lyrics found for this song")} } }
+        }
         Some(Some(words)) => {
             let lines = words.lines.iter().enumerate();
             let timed = words.timed;
@@ -145,8 +148,8 @@ pub(super) fn Lines() -> Element {
         }
     };
     rsx! {
-        section { class: "mini-panel", "aria-label": "Lyrics",
-            h2 { "Lyrics" }
+        section { class: "mini-panel", "aria-label": tr("Lyrics"),
+            h2 { {tr("Lyrics")} }
             div { class: "mini-panel-scroll", {body} }
         }
     }

@@ -10,6 +10,7 @@ use ciel_core::{
 use ciel_runtime::{Runtime, online::Online};
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     actions,
     load::{Load, use_page},
@@ -81,8 +82,8 @@ pub fn PickedForYou(shelves: Arc<Vec<Shelf>>, history: Arc<Vec<Track>>) -> Eleme
         return rsx! {};
     }
     rsx! {
-        section { class: SECTION, "aria-label": "Picked for you",
-            ShelfTitle { title: "Picked for you" }
+        section { class: SECTION, "aria-label": tr("Picked for you"),
+            ShelfTitle { title: tr("Picked for you") }
             div { class: "group/shelf relative", "data-shelf-row": "true",
                 ul { class: "live-pick-list",
                     for (place, pick) in cards.into_iter().enumerate() {
@@ -129,7 +130,7 @@ async fn play(runtime: Arc<Runtime>, pick: Pick) -> Result<(), String> {
         return Ok(());
     }
     let Ok(Ok(tracks)) = got else {
-        return Err(format!("Couldn’t load {}", pick.title));
+        return Err(fill("Couldn’t load {name}", &[("name", &pick.title)]));
     };
     let kind = match pick.kind {
         PickKind::Artist => SourceKind::Artist,
@@ -239,7 +240,7 @@ fn PickCard(pick: Shown, first: bool) -> Element {
                 span { class: "live-pick-eyebrow", style: "color:{color}", "{pick.eyebrow}" }
                 span { class: "live-pick-title",
                     if loading() {
-                        "Starting…"
+                        {tr("Starting…")}
                     } else {
                         "{pick.title}"
                     }

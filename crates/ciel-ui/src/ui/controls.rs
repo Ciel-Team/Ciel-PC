@@ -3,6 +3,7 @@
 use ciel_core::{ai_music, model::Named};
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     nav::{Route, use_nav},
     state::SavedChanged,
@@ -143,7 +144,7 @@ pub fn ExplicitBadge(#[props(default = 12)] size: u32) -> Element {
             height: "{size}",
             view_box: "0 0 12 12",
             role: "img",
-            "aria-label": "Explicit",
+            "aria-label": tr("Explicit"),
             path {
                 fill: "currentColor",
                 "fill-rule": "evenodd",

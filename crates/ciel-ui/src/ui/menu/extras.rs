@@ -7,6 +7,7 @@ use ciel_runtime::{
 };
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     panel::LyricsChoices,
@@ -32,7 +33,7 @@ const NUDGE: &str = "grid size-7 flex-none place-items-center rounded-full text-
 #[component]
 pub fn Back(onback: EventHandler<()>) -> Element {
     rsx! {
-        MenuItem { symbol: "ChevronLeft", onselect: move |()| onback.call(()), "Back" }
+        MenuItem { symbol: "ChevronLeft", onselect: move |()| onback.call(()), {tr("Back")} }
         MenuSeparator {}
     }
 }
@@ -51,15 +52,18 @@ pub fn SleepChoices(onback: EventHandler<()>, ondone: EventHandler<()>) -> Eleme
     );
     drop(now);
     let title = match (left, after) {
-        (Some(left), _) => format!("Sleep timer · {} left", countdown(left)),
-        (None, true) => "Sleep timer · after this song".into(),
-        (None, false) => "Sleep timer".into(),
+        (Some(left), _) => fill("Sleep timer · {time} left", &[("time", &countdown(left))]),
+        (None, true) => tr("Sleep timer · after this song").into(),
+        (None, false) => tr("Sleep timer").into(),
     };
     let choose = use_callback({
         let runtime = runtime.clone();
         move |minutes: u32| {
             runtime.player().set_sleep(SleepFor::Minutes(minutes));
-            toasts.say(format!("Sleep timer set for {}", sleep_length(minutes)));
+            toasts.say(fill(
+                "Sleep timer set for {time}",
+                &[("time", &sleep_length(minutes))],
+            ));
             ondone.call(());
         }
     });
@@ -71,10 +75,10 @@ pub fn SleepChoices(onback: EventHandler<()>, ondone: EventHandler<()>) -> Eleme
             checked: after,
             onselect: move |()| {
                 song.player().set_sleep(SleepFor::AfterSong);
-                toasts.say("Playback will stop after this song");
+                toasts.say(tr("Playback will stop after this song"));
                 ondone.call(());
             },
-            "After this song"
+            {tr("After this song")}
         }
         for minutes in PRESETS {
             MenuItem { key: "{minutes}", checked: false, onselect: move |()| choose.call(minutes), "{sleep_length(minutes)}" }
@@ -88,14 +92,14 @@ pub fn SleepChoices(onback: EventHandler<()>, ondone: EventHandler<()>) -> Eleme
             }
             button {
                 class: STEPPER,
-                "aria-label": "Shorter",
+                "aria-label": tr("Shorter"),
                 disabled: custom <= SHORTEST,
                 onclick: move |_| shorter.player().set_sleep_minutes(custom.saturating_sub(STEP)),
                 Icon { name: "Minus", size: 13 }
             }
             button {
                 class: STEPPER,
-                "aria-label": "Longer",
+                "aria-label": tr("Longer"),
                 disabled: custom >= LONGEST,
                 onclick: move |_| longer.player().set_sleep_minutes(custom + STEP),
                 Icon { name: "Plus", size: 13 }
@@ -104,19 +108,19 @@ pub fn SleepChoices(onback: EventHandler<()>, ondone: EventHandler<()>) -> Eleme
         MenuSeparator {}
         MenuItem {
             checked: fade,
-            description: "Lowers the volume over the last 30 seconds",
+            description: tr("Lowers the volume over the last 30 seconds"),
             onselect: move |()| faded.player().set_sleep_fade_out(!fade),
-            "Fade out"
+            {tr("Fade out")}
         }
         if left.is_some() || after {
             MenuItem {
                 destructive: true,
                 onselect: move |()| {
                     off.player().set_sleep(SleepFor::Off);
-                    toasts.say("Sleep timer off");
+                    toasts.say(tr("Sleep timer off"));
                     ondone.call(());
                 },
-                "Turn off timer"
+                {tr("Turn off timer")}
             }
         }
     }
@@ -149,15 +153,15 @@ pub fn OffsetChoices(onback: EventHandler<()>) -> Element {
     rsx! {
         Back { onback }
         div { class: "px-2.5 pt-1 pb-2",
-            div { class: "type-[700_15px/19px] text-primary", "Lyrics offset" }
-            p { class: "mt-0.5 type-caption-1 text-secondary", "Positive values show lyrics later" }
+            div { class: "type-[700_15px/19px] text-primary", {tr("Lyrics offset")} }
+            p { class: "mt-0.5 type-caption-1 text-secondary", {tr("Positive values show lyrics later")} }
             div { class: "mt-3 rounded-[14px] bg-quinary px-2.5 py-3 text-center",
                 div { class: "type-[600_21px/26px] tabular-nums text-primary", "{offset_label(offset)}" }
                 div { class: "mt-2.5 flex items-center gap-1.5",
                     button {
                         r#type: "button",
                         class: NUDGE,
-                        "aria-label": "Decrease lyrics offset",
+                        "aria-label": tr("Decrease lyrics offset"),
                         disabled: offset <= -Settings::MOST_OFFSET,
                         onclick: move |_| set.call(offset - OFFSET_STEP),
                         Icon { name: "Minus", size: 14 }
@@ -167,14 +171,14 @@ pub fn OffsetChoices(onback: EventHandler<()>) -> Element {
                         max: Settings::MOST_OFFSET,
                         step: OFFSET_STEP,
                         value: offset,
-                        label: "Lyrics offset",
+                        label: tr("Lyrics offset"),
                         class: "flex-1",
                         onchange: move |to| set.call(to),
                     }
                     button {
                         r#type: "button",
                         class: NUDGE,
-                        "aria-label": "Increase lyrics offset",
+                        "aria-label": tr("Increase lyrics offset"),
                         disabled: offset >= Settings::MOST_OFFSET,
                         onclick: move |_| set.call(offset + OFFSET_STEP),
                         Icon { name: "Plus", size: 14 }
@@ -187,7 +191,7 @@ pub fn OffsetChoices(onback: EventHandler<()>) -> Element {
                     disabled: offset == 0.0,
                     class: "rounded-pill px-4 py-1.5 type-caption-1 font-medium transition-colors {reset}",
                     onclick: move |_| set.call(0.0),
-                    "Reset"
+                    {tr("Reset")}
                 }
             }
         }
@@ -289,8 +293,8 @@ fn Theirs(ids: Vec<String>, ondone: EventHandler<()>) -> Element {
     let note = "px-2.5 py-2 type-body text-secondary";
     rsx! {
         match found() {
-            None => rsx! { p { class: note, "Loading…" } },
-            Some(None) => rsx! { p { class: note, "Couldn’t get your playlists." } },
+            None => rsx! { p { class: note, {tr("Loading…")} } },
+            Some(None) => rsx! { p { class: note, {tr("Couldn’t get your playlists.")} } },
             Some(Some(list)) => rsx! {
                 for playlist in list {
                     MenuItem {

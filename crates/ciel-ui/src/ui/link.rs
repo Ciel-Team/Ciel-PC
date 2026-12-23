@@ -4,6 +4,7 @@
 use ciel_runtime::link::{Paired, View};
 use dioxus::{core::spawn_forever, prelude::*};
 
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     state::{SavedChanged, use_runtime},
@@ -35,7 +36,7 @@ pub fn use_link() {
                     saved += 1;
                 }
                 if view.received > linked.peek().received {
-                    toasts.say("A file arrived in Local Music".to_owned());
+                    toasts.say(tr("A file arrived in Local Music").to_owned());
                 }
                 linked.set(view);
                 if heard.changed().await.is_err() {
@@ -72,9 +73,12 @@ pub fn symbol(kind: &str) -> &'static str {
 
 fn doing(device: &Paired) -> String {
     match &device.playing {
-        Some(song) if song.playing => format!("Playing {} — {}", song.title, song.artist),
-        Some(song) => format!("Paused on {}", song.title),
-        None => "Press to play this there".to_owned(),
+        Some(song) if song.playing => fill(
+            "Playing {title} — {artist}",
+            &[("title", &song.title), ("artist", &song.artist)],
+        ),
+        Some(song) => fill("Paused on {title}", &[("title", &song.title)]),
+        None => tr("Press to play this there").to_owned(),
     }
 }
 
@@ -103,7 +107,7 @@ pub fn Tvs(onclose: EventHandler<()>) -> Element {
         return rsx! {};
     }
     rsx! {
-        Heading { "Your TVs" }
+        Heading { {tr("Your TVs")} }
         for tv in tvs {
             div { key: "{tv.id}",
                 Row {
@@ -122,9 +126,9 @@ pub fn Tvs(onclose: EventHandler<()>) -> Element {
                 if let Some(song) = &tv.playing {
                     div { class: "flex justify-center gap-4 py-1",
                         for (action, glyph, label) in [
-                            ("previous", "BackwardEndFill", "Previous on the TV"),
-                            ("toggle", if song.playing { "PauseFill" } else { "PlayFill" }, "Play or pause on the TV"),
-                            ("next", "ForwardEndFill", "Next on the TV"),
+                            ("previous", "BackwardEndFill", tr("Previous on the TV")),
+                            ("toggle", if song.playing { "PauseFill" } else { "PlayFill" }, tr("Play or pause on the TV")),
+                            ("next", "ForwardEndFill", tr("Next on the TV")),
                         ] {
                             button {
                                 key: "{action}",

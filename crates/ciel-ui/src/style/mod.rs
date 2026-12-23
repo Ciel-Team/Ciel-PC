@@ -45,27 +45,27 @@ body:has([data-modal]) .ciel-full-player:not(:has([data-modal])) { transform: tr
 body:has([data-modal]) .ciel-full-dim:has(+ .ciel-full-player:not(:has([data-modal]))) { opacity: 1; transition-delay: 0s; }
 /* A Canvas is a tall film (9:16). Its box takes that shape, with the controls under it,
    or beside it when the window is wide and nothing else is (morph.rs marks the player). */
-.ciel-full-player[data-canvas] [aria-label=Player] { --canvas: min(calc((100dvh - 340px) * 9 / 16), 84vw); width: max(var(--canvas), 312px); align-items: center; }
+.ciel-full-player[data-canvas] [data-fs-player] { --canvas: min(calc((100dvh - 340px) * 9 / 16), 84vw); width: max(var(--canvas), 312px); align-items: center; }
 .ciel-full-player[data-canvas] :is([data-fs-art-slot], [data-full-art]) { width: var(--canvas); }
 .ciel-full-player[data-canvas] [data-full-art] { aspect-ratio: 9 / 16; }
-.ciel-full-player[data-canvas] [aria-label=Player] > * { transition: translate .5s ease-in-out, opacity .5s ease-in-out; }
-.ciel-full-player[data-canvas] [aria-label=Player] > :last-child { width: 100%; }
-.ciel-full-player[data-canvas] div:not([data-lyrics]):has(> [aria-label=Player]) { grid-template-columns: auto; }
-@media (min-width: 768px) { .ciel-full-player[data-canvas] div[data-lyrics]:has(> [aria-label=Player]) { grid-template-columns: auto minmax(0, 38vw); } }
+.ciel-full-player[data-canvas] [data-fs-player] > * { transition: translate .5s ease-in-out, opacity .5s ease-in-out; }
+.ciel-full-player[data-canvas] [data-fs-player] > :last-child { width: 100%; }
+.ciel-full-player[data-canvas] div:not([data-lyrics]):has(> [data-fs-player]) { grid-template-columns: auto; }
+@media (min-width: 768px) { .ciel-full-player[data-canvas] div[data-lyrics]:has(> [data-fs-player]) { grid-template-columns: auto minmax(0, 38vw); } }
 /* While the pointer rests the controls are put away, as Spotify does over a Canvas. */
 .ciel-full-player[data-canvas][data-idle]:not(:has([data-lyrics])) { cursor: none; }
 .ciel-full-player[data-canvas][data-idle]:not(:has([data-lyrics])) > button { opacity: 0; pointer-events: none; }
-.ciel-full-player[data-canvas][data-idle] div:not([data-lyrics]) > [aria-label=Player] > :last-child:not(:hover) { opacity: 0; pointer-events: none; translate: 0 32px; }
+.ciel-full-player[data-canvas][data-idle] div:not([data-lyrics]) > [data-fs-player] > :last-child:not(:hover) { opacity: 0; pointer-events: none; translate: 0 32px; }
 @media (min-aspect-ratio: 6/5) {
-  .ciel-full-player[data-canvas] div:not([data-lyrics]) > [aria-label=Player] { --canvas: min(calc((100dvh - 128px) * 9 / 16), 40vw); --side: clamp(312px, 30vw, 420px); --apart: clamp(24px, 4vw, 64px); flex-direction: row; width: auto; gap: var(--apart); }
-  .ciel-full-player[data-canvas] div:not([data-lyrics]) > [aria-label=Player] > :last-child { width: var(--side); }
+  .ciel-full-player[data-canvas] div:not([data-lyrics]) > [data-fs-player] { --canvas: min(calc((100dvh - 128px) * 9 / 16), 40vw); --side: clamp(312px, 30vw, 420px); --apart: clamp(24px, 4vw, 64px); flex-direction: row; width: auto; gap: var(--apart); }
+  .ciel-full-player[data-canvas] div:not([data-lyrics]) > [data-fs-player] > :last-child { width: var(--side); }
   /* Put away, they slide off to the side and the film takes the middle. */
-  .ciel-full-player[data-canvas][data-idle] div:not([data-lyrics]) > [aria-label=Player] > :last-child:not(:hover) { translate: 48px 0; }
-  .ciel-full-player[data-canvas][data-idle] div:not([data-lyrics]) > [aria-label=Player]:not(:has(> :last-child:hover)) > :first-child { translate: calc((var(--side) + var(--apart)) / 2) 0; }
+  .ciel-full-player[data-canvas][data-idle] div:not([data-lyrics]) > [data-fs-player] > :last-child:not(:hover) { translate: 48px 0; }
+  .ciel-full-player[data-canvas][data-idle] div:not([data-lyrics]) > [data-fs-player]:not(:has(> :last-child:hover)) > :first-child { translate: calc((var(--side) + var(--apart)) / 2) 0; }
 }
 /* The change of shape, eased by the browser. */
 .ciel-full-player[data-shaping] [data-fs-art-slot] { view-transition-name: ciel-art; }
-.ciel-full-player[data-shaping] [aria-label=Player] > :last-child { view-transition-name: ciel-controls; }
+.ciel-full-player[data-shaping] [data-fs-player] > :last-child { view-transition-name: ciel-controls; }
 ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: ease-in-out; }
 /* A signature's ink follows the page it is on, its own tint before the theme. */
 [data-theme=dark], [data-tint=dark] { --ciel-ink: 1; }

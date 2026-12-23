@@ -12,6 +12,7 @@ use ciel_runtime::own_library;
 use dioxus::prelude::*;
 use tokio::task::JoinSet;
 
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     nav::{Route, use_nav},
@@ -58,8 +59,8 @@ pub fn SpotifyPlaylist(id: String) -> Element {
 fn Unconnected() -> Element {
     rsx! {
         Empty {
-            title: "Sign in to Spotify",
-            detail: "Open Spotify in your Library to connect your account.",
+            title: tr("Sign in to Spotify"),
+            detail: tr("Open Spotify in your Library to connect your account."),
         }
     }
 }
@@ -124,8 +125,8 @@ fn Matched(id: String) -> Element {
     match &*page.read() {
         None => rsx! { Loading {} },
         Some(Err(problem)) => rsx! {
-            Header { title: "Spotify" }
-            Empty { title: "Couldn’t load this page", detail: problem.clone() }
+            Header { title: tr("Spotify") }
+            Empty { title: tr("Couldn’t load this page"), detail: problem.clone() }
         },
         Some(Ok(list)) => rsx! {
             Listed { list: list.clone(), found }
@@ -159,9 +160,15 @@ fn Listed(list: ListPage, found: ReadSignal<Vec<Option<Option<Track>>>>) -> Elem
     let mut meta = vec![list.meta.clone()];
     if matching > 0 {
         let (done, all) = (rows.len() - matching, rows.len());
-        meta.push(format!("finding on YouTube Music, {done} of {all}"));
+        meta.push(fill(
+            "finding on YouTube Music, {done} of {all}",
+            &[("done", &done), ("all", &all)],
+        ));
     } else if missing > 0 {
-        meta.push(format!("{missing} not on YouTube Music"));
+        meta.push(fill(
+            "{missing} not on YouTube Music",
+            &[("missing", &missing)],
+        ));
     }
     let source = Source {
         title: list.title.clone(),
@@ -183,7 +190,7 @@ fn Listed(list: ListPage, found: ReadSignal<Vec<Option<Option<Track>>>>) -> Elem
         }
         TrackList { tracks: rows, source, unavailable }
         footer { class: FOOTER,
-            p { "From Spotify. Songs are matched to YouTube Music by title, artist and length." }
+            p { {tr("From Spotify. Songs are matched to YouTube Music by title, artist and length.")} }
         }
     }
 }
@@ -199,21 +206,24 @@ fn Import(title: String, songs: Vec<Track>, ready: bool) -> Element {
     let mut failed = use_signal(|| false);
     let account = runtime.online().cookies().is_some();
     let count = songs.len();
-    let there = if account {
-        "to YouTube Music"
-    } else {
-        "to your library"
-    };
     let label = if !ready {
-        format!("Import {there} (matching…)")
+        match account {
+            true => tr("Import to YouTube Music (matching…)"),
+            false => tr("Import to your library (matching…)"),
+        }
+        .to_owned()
     } else if making() {
-        "Importing…".to_owned()
+        tr("Importing…").to_owned()
     } else if failed() {
-        "Import failed. Try again".to_owned()
+        tr("Import failed. Try again").to_owned()
     } else if confirming() {
-        format!("Make a playlist of {count} songs?")
+        fill("Make a playlist of {count} songs?", &[("count", &count)])
     } else {
-        format!("Import {there}")
+        match account {
+            true => tr("Import to YouTube Music"),
+            false => tr("Import to your library"),
+        }
+        .to_owned()
     };
     rsx! {
         button {
@@ -255,7 +265,7 @@ fn Import(title: String, songs: Vec<Track>, ready: bool) -> Element {
             },
             Icon { name: "TextBadgePlus", size: 18 }
             if confirming() {
-                span { "Make Playlist" }
+                span { {tr("Make Playlist")} }
             }
         }
     }

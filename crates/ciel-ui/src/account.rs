@@ -6,6 +6,7 @@ use ciel_core::youtube::{Account, Channel};
 use ciel_runtime::Runtime;
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     icons::Icon,
     load::Kept,
@@ -170,16 +171,17 @@ pub fn AccountButton() -> Element {
         .find(|channel| channel.id == who.chosen)
         .cloned();
     let label = match (&chosen, waiting()) {
-        (_, true) => "Signing in…".to_owned(),
+        (_, true) => tr("Signing in…").to_owned(),
         (Some(channel), _) => channel.name.clone(),
-        (None, _) => "Account".to_owned(),
+        (None, _) => tr("Account").to_owned(),
     };
     let settings = matches!(nav.here(), Route::Settings | Route::Setting(_));
     rsx! {
         button {
             r#type: "button",
             class: BUTTON,
-            "aria-label": "Account menu",
+            "aria-label": tr("Account menu"),
+            "data-account-menu": "true",
             "aria-haspopup": "menu",
             "aria-expanded": "{open}",
             "aria-busy": waiting().then_some("true"),
@@ -201,7 +203,7 @@ pub fn AccountButton() -> Element {
         if open() {
             Popover {
                 place: "above-start",
-                label: "Account",
+                label: tr("Account"),
                 width: "w-[min(260px,calc(100vw-16px))]",
                 onclose: move |()| open.set(false),
                 MenuItem {
@@ -214,7 +216,7 @@ pub fn AccountButton() -> Element {
                             nav.go(Route::Settings);
                         }
                     },
-                    if settings { "Close Settings" } else { "Settings" }
+                    if settings { {tr("Close Settings")} } else { {tr("Settings")} }
                 }
                 MenuSeparator {}
                 if !who.signed_in {
@@ -222,7 +224,7 @@ pub fn AccountButton() -> Element {
                         symbol: "RectanglePortraitAndArrowRight",
                         trailing: rsx! { Icon { name: "ArrowUpRight", size: 13 } },
                         onselect: move |()| sign_in.call(()),
-                        "Sign in with Google"
+                        {tr("Sign in with Google")}
                     }
                 }
                 for account in who.accounts.clone() {
@@ -237,7 +239,7 @@ pub fn AccountButton() -> Element {
                                 lead: rsx! {
                                     Avatar { src: channel.picture.clone(), name: channel.name.clone(), size: 20 }
                                 },
-                                trailing: channel.login.page_id.is_some().then(|| rsx! { "Brand" }),
+                                trailing: channel.login.page_id.is_some().then(|| rsx! { {tr("Brand")} }),
                                 onselect: {
                                     let channel = channel.clone();
                                     let chosen = who.chosen.clone();
@@ -258,9 +260,9 @@ pub fn AccountButton() -> Element {
                     MenuItem {
                         trailing: rsx! { Icon { name: "ArrowUpRight", size: 13 } },
                         onselect: move |()| sign_in.call(()),
-                        "Add Account"
+                        {tr("Add Account")}
                     }
-                    MenuItem { destructive: true, onselect: move |()| leave.call(()), "Disconnect from Ciel" }
+                    MenuItem { destructive: true, onselect: move |()| leave.call(()), {tr("Disconnect from Ciel")} }
                 }
             }
         }

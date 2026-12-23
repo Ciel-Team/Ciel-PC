@@ -1,5 +1,6 @@
 //! One deck: the song name and its waveform, with the gold volume fader over it.
 
+use crate::i18n::fill;
 use dioxus::prelude::*;
 
 pub const AREA: f64 = 288.0;
@@ -78,7 +79,7 @@ pub fn DeckHeader(deck: Header) -> Element {
             } else {
                 div { class: "flex flex-none flex-col items-end",
                     if let Some(bpm) = deck.bpm {
-                        div { class: "text-[13px] leading-[17px] font-medium tabular-nums text-white", "{bpm.round()} bpm" }
+                        div { class: "text-[13px] leading-[17px] font-medium tabular-nums text-white", {fill("{round} bpm", &[("round", &bpm.round())])} }
                     }
                     div { class: "mt-1 flex items-center gap-2",
                         if let Some((code, color)) = deck.key {

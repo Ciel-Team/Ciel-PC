@@ -5,6 +5,7 @@ use dioxus::desktop::tao::window::Fullscreen;
 use dioxus::prelude::*;
 
 use super::layout::Layout;
+use crate::i18n::tr;
 use crate::{icons::Icon, panel::Panels, player::video::QualitySwitcher};
 
 #[component]
@@ -18,20 +19,20 @@ pub(super) fn Top(
 ) -> Element {
     let mut panels = use_context::<Panels>();
     let (video, hidden, corner) = (layout.video, layout.hidden(), layout.corner());
-    let swap = if video { "Photo" } else { "Film" };
+    let swap = if video { tr("Photo") } else { tr("Film") };
     rsx! {
         div { class: "absolute inset-x-0 top-0 z-1 h-9", "data-window-drag": "true", onmousedown: move |_| {
             let _ = dioxus::desktop::window().window.drag_window();
         } }
         button {
             class: "group/grabber absolute top-0 left-1/2 z-2 flex h-9 w-28 -translate-x-1/2 touch-none cursor-grab items-start justify-center pt-2.5 transition-opacity duration-300 focus-visible:outline-none active:cursor-grabbing{hidden}",
-            "aria-label": "Minimize player",
+            "aria-label": tr("Minimize player"),
             "data-fs-grabber": "true",
-            title: "Slide down or click to minimize",
+            title: tr("Slide down or click to minimize"),
             onclick: move |_| panels.full.set(false),
             span { class: "h-1 w-9 rounded-pill bg-white/30 transition-[width,background-color] duration-150 group-hover/grabber:w-11 group-hover/grabber:bg-white/55 group-focus-visible/grabber:bg-white/65" }
         }
-        button { class: "{corner} top-4 left-5", "aria-label": "Close",
+        button { class: "{corner} top-4 left-5", "aria-label": tr("Close"),
             onmounted: move |event| async move {
                 let _ = event.set_focus(true).await;
             },
@@ -40,7 +41,7 @@ pub(super) fn Top(
         }
         if let Some(picture) = picture {
             button { class: "{corner} top-4 left-16",
-                "aria-label": if video { "Show artwork" } else { "Show music video" },
+                "aria-label": if video { tr("Show artwork") } else { tr("Show music video") },
                 "aria-pressed": "{video}",
                 onclick: move |_| watched.set((!video).then(|| song.clone())),
                 Icon { name: swap, size: 18 }
@@ -71,8 +72,8 @@ fn WindowFullScreen(class: String) -> Element {
         return rsx! {};
     }
     let (label, symbol) = match filling() {
-        true => ("Exit full screen", "ArrowDownRightAndArrowUpLeft"),
-        false => ("Enter full screen", "ArrowUpLeftAndArrowDownRight"),
+        true => (tr("Exit full screen"), "ArrowDownRightAndArrowUpLeft"),
+        false => (tr("Enter full screen"), "ArrowUpLeftAndArrowDownRight"),
     };
     rsx! {
         button { class, "aria-label": label,

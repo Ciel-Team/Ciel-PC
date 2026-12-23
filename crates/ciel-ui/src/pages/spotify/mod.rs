@@ -14,6 +14,7 @@ use dioxus::prelude::*;
 
 pub use playlist::SpotifyPlaylist;
 
+use crate::i18n::tr;
 use crate::{
     pages::{Header, browse::GRID, library::Row},
     sign_in,
@@ -112,18 +113,18 @@ pub fn SpotifyHome() -> Element {
     } = use_session();
     if name().is_none() {
         return rsx! {
-            Header { title: "Spotify" }
+            Header { title: tr("Spotify") }
             div { class: STATE,
-                p { class: "type-title-2-emphasized", "Sign in to Spotify" }
+                p { class: "type-title-2-emphasized", {tr("Sign in to Spotify")} }
                 p { class: "type-body-tall text-secondary",
-                    "Ciel uses the Spotify account you sign in to here."
+                    {tr("Ciel uses the Spotify account you sign in to here.")}
                 }
-                button { class: BUTTON, disabled: waiting(), onclick: move |_| sign_in.call(()), "Sign In" }
+                button { class: BUTTON, disabled: waiting(), onclick: move |_| sign_in.call(()), {tr("Sign In")} }
             }
         };
     }
     rsx! {
-        Header { title: "Spotify" }
+        Header { title: tr("Spotify") }
         Playlists { name }
     }
 }
@@ -138,8 +139,8 @@ fn Playlists(name: Signal<Option<String>>) -> Element {
     // Signed out, an import becomes a playlist on this computer.
     let account = runtime.online().cookies().is_some();
     let copied = match account {
-        true => "Choose from your account and copy them to YouTube Music",
-        false => "Choose from your account and copy them to your library",
+        true => tr("Choose from your account and copy them to YouTube Music"),
+        false => tr("Choose from your account and copy them to your library"),
     };
     let mut found = use_resource(move || {
         let (spotify, runtime) = (spotify.clone(), runtime.clone());
@@ -174,12 +175,12 @@ fn Playlists(name: Signal<Option<String>>) -> Element {
         },
         Some(Ok(playlists)) => rsx! {
             if playlists.is_empty() {
-                Empty { title: "No playlists yet", detail: "" }
+                Empty { title: tr("No playlists yet"), detail: "" }
             } else {
                 div { class: "mx-(--body-gutter) mb-4",
                     div { class: "ciel-library-sections",
                         Row {
-                            title: "Bring in a Spotify playlist",
+                            title: tr("Bring in a Spotify playlist"),
                             detail: copied,
                             icon: "TextBadgePlus",
                             onclick: move |()| importing.set(true),

@@ -11,6 +11,7 @@ use super::kit::{
     CONTROL_ROW, FOOTER, GROUP, HEADING, INPUT, PRIMARY_BUTTON, ROW_DETAIL, ROW_ICON, ROW_TEXT,
     SECONDARY_BUTTON, Toggle,
 };
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     state::use_runtime,
@@ -31,25 +32,25 @@ pub fn LinkedDevices() -> Element {
     let view = linked();
     let [receiving, sharing, relaying] = [(); 3].map(|()| runtime.clone());
     rsx! {
-        h2 { class: HEADING, "Files, TVs and Computers" }
+        h2 { class: HEADING, {tr("Files, TVs and Computers")} }
         section { class: GROUP,
             Toggle {
-                label: "Receive Files",
-                detail: "Paired devices can send songs into Local Music, over this network or Bluetooth.",
+                label: tr("Receive Files"),
+                detail: tr("Paired devices can send songs into Local Music, over this network or Bluetooth."),
                 icon: "ArrowDownCircle",
                 checked: view.receive,
                 onchange: move |on| receiving.link().set_receive(on),
             }
             Toggle {
-                label: "Share My Library",
-                detail: "Paired devices can add your liked songs, albums and artists to theirs.",
+                label: tr("Share My Library"),
+                detail: tr("Paired devices can add your liked songs, albums and artists to theirs."),
                 icon: "MusicNoteSquareStackFill",
                 checked: view.share,
                 onchange: move |on| sharing.link().set_share(on),
             }
             Toggle {
-                label: "Reach From Anywhere",
-                detail: "Paired phones can control this computer away from home, through ciel.party. Files never go that way.",
+                label: tr("Reach From Anywhere"),
+                detail: tr("Paired phones can control this computer away from home, through ciel.party. Files never go that way."),
                 icon: "Globe",
                 checked: view.relay,
                 onchange: move |on| relaying.link().set_relay(on),
@@ -62,7 +63,7 @@ pub fn LinkedDevices() -> Element {
                 div { class: CONTROL_ROW, role: "status",
                     span { class: ROW_ICON, Icon { name: "ArrowUpCircle", size: 18 } }
                     span { class: ROW_TEXT,
-                        span { "Sending to {sending.to}" }
+                        span { {fill("Sending to {to}", &[("to", &sending.to)])} }
                         span { class: ROW_DETAIL, "{sending.name} · {sending.percent}%" }
                     }
                 }
@@ -72,7 +73,7 @@ pub fn LinkedDevices() -> Element {
             EnterCode {}
         }
         p { class: FOOTER,
-            "Files go directly between devices. For Bluetooth, pair them in system settings."
+            {tr("Files go directly between devices. For Bluetooth, pair them in system settings.")}
         }
     }
 }
@@ -88,13 +89,13 @@ pub(super) fn LinkActions(id: String) -> Element {
             let (link, id) = (link.clone(), id.clone());
             spawn(async move {
                 let chosen = rfd::AsyncFileDialog::new()
-                    .set_title("Send music")
-                    .add_filter("Music", &SOUND)
+                    .set_title(tr("Send music"))
+                    .add_filter(tr("Music"), &SOUND)
                     .pick_files()
                     .await;
                 let Some(chosen) = chosen else { return };
                 let files: Vec<PathBuf> = chosen.iter().map(|f| f.path().to_owned()).collect();
-                call(toasts, Some("Sent".to_owned()), move || {
+                call(toasts, Some(tr("Sent").to_owned()), move || {
                     link.send(&id, &files).map(|_| ())
                 });
             });
@@ -104,7 +105,7 @@ pub(super) fn LinkActions(id: String) -> Element {
         let (link, id) = (runtime.link().clone(), id);
         move |_| {
             let (link, id) = (link.clone(), id.clone());
-            call(toasts, Some("Libraries synced".to_owned()), move || {
+            call(toasts, Some(tr("Libraries synced").to_owned()), move || {
                 link.sync(&id)
             });
         }
@@ -112,11 +113,11 @@ pub(super) fn LinkActions(id: String) -> Element {
     rsx! {
         button { r#type: "button", class: "{SECONDARY_BUTTON} inline-flex items-center gap-1.5", onclick: send,
             Icon { name: "SquareAndArrowUp", size: 14 }
-            "Send Files"
+            {tr("Send Files")}
         }
         button { r#type: "button", class: "{SECONDARY_BUTTON} inline-flex items-center gap-1.5", onclick: sync,
             Icon { name: "ArrowClockwise", size: 14 }
-            "Sync"
+            {tr("Sync")}
         }
     }
 }
@@ -127,8 +128,8 @@ pub(super) fn Device(device: Paired) -> Element {
     let runtime = use_runtime();
     let kind = match device.kind.as_str() {
         "tv" => "TV",
-        "desktop" => "Computer",
-        _ => "Phone",
+        "desktop" => tr("Computer"),
+        _ => tr("Phone"),
     };
     let state = if device.connected {
         "connected"
@@ -148,7 +149,7 @@ pub(super) fn Device(device: Paired) -> Element {
             }
             span { class: "flex gap-1.5",
                 LinkActions { id: device.id }
-                button { r#type: "button", class: SECONDARY_BUTTON, onclick: remove, "Remove" }
+                button { r#type: "button", class: SECONDARY_BUTTON, onclick: remove, {tr("Remove")} }
             }
         }
     }
@@ -188,14 +189,14 @@ pub(super) fn ShowCode(showing: Option<Showing>) -> Element {
         div { class: CONTROL_ROW,
             span { class: ROW_ICON, Icon { name: "Iphone", size: 18 } }
             span { class: ROW_TEXT,
-                span { "Pair with a Code" }
-                span { class: ROW_DETAIL, "Scan it with the phone’s camera, or type the code in Ciel." }
+                span { {tr("Pair with a Code")} }
+                span { class: ROW_DETAIL, {tr("Scan it with the phone’s camera, or type the code in Ciel.")} }
             }
             button {
                 r#type: "button",
                 class: if shown { SECONDARY_BUTTON } else { PRIMARY_BUTTON },
                 onclick: press,
-                if shown { "Done" } else { "Show Code" }
+                if shown { {tr("Done")} } else { {tr("Show Code")} }
             }
         }
         if let Some(showing) = showing {
@@ -205,7 +206,7 @@ pub(super) fn ShowCode(showing: Option<Showing>) -> Element {
                         class: "size-[180px] flex-none rounded-[12px] bg-white",
                         view_box: "0 0 {side} {side}",
                         role: "img",
-                        "aria-label": "Pairing QR code",
+                        "aria-label": tr("Pairing QR code"),
                         path { d: "{path}", fill: "black" }
                     }
                 }
@@ -213,9 +214,9 @@ pub(super) fn ShowCode(showing: Option<Showing>) -> Element {
                     div { class: "font-mono text-[26px] tracking-[0.2em] text-primary", "{showing.code}" }
                     div { class: ROW_DETAIL,
                         if showing.address.is_empty() {
-                            "No network: pair the two in Bluetooth settings, then scan."
+                            {tr("No network: pair the two in Bluetooth settings, then scan.")}
                         } else {
-                            "Address {showing.address}"
+                            {fill("Address {address}", &[("address", &showing.address)])}
                         }
                     }
                 }
@@ -247,7 +248,7 @@ fn EnterCode() -> Element {
     let pair = move |_| {
         let (link, at, typed) = (runtime.link().clone(), address(), code());
         code.set(String::new());
-        call(toasts, Some("Linked".to_owned()), move || {
+        call(toasts, Some(tr("Linked").to_owned()), move || {
             link.pair(&at, &typed).map(|_| ())
         });
     };
@@ -255,23 +256,23 @@ fn EnterCode() -> Element {
         div { class: CONTROL_ROW,
             span { class: ROW_ICON, Icon { name: "Macwindow", size: 18 } }
             span { class: ROW_TEXT,
-                span { "Link a TV" }
-                span { class: ROW_DETAIL, "On the TV: Settings › Connected devices. Type what it shows." }
+                span { {tr("Link a TV")} }
+                span { class: ROW_DETAIL, {tr("On the TV: Settings › Connected devices. Type what it shows.")} }
             }
         }
         div { class: "flex flex-wrap gap-1.5 pb-3 pl-[54px] pr-4",
                 input {
                     class: INPUT,
-                    "aria-label": "Address",
-                    placeholder: "Address",
+                    "aria-label": tr("Address"),
+                    placeholder: tr("Address"),
                     value: "{address}",
                     onkeydown: crate::keys::stay,
                     oninput: move |event| address.set(event.value()),
                 }
                 input {
                     class: "{INPUT} font-mono",
-                    "aria-label": "Code",
-                    placeholder: "Code",
+                    "aria-label": tr("Code"),
+                    placeholder: tr("Code"),
                     maxlength: "6",
                     value: "{code}",
                     onkeydown: crate::keys::stay,
@@ -282,7 +283,7 @@ fn EnterCode() -> Element {
                     class: PRIMARY_BUTTON,
                     disabled: address().trim().is_empty() || code().trim().len() != 6,
                     onclick: pair,
-                    "Link"
+                    {tr("Link")}
                 }
         }
         div { class: "flex flex-wrap items-center gap-2 pb-3 pl-[54px] pr-4",
@@ -299,7 +300,7 @@ fn EnterCode() -> Element {
                 r#type: "button",
                 class: "type-footnote text-secondary underline",
                 onclick: move |_| look.call(()),
-                "Look again"
+                {tr("Look again")}
             }
         }
     }

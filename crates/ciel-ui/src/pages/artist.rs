@@ -9,6 +9,7 @@ use ciel_core::{
 };
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     actions,
     icons::Icon,
@@ -96,7 +97,7 @@ fn About(page: ReadSignal<Arc<ArtistPage>>) -> Element {
     use_artist_icon(colour);
 
     let from = actions::source(
-        &format!("{}: Top Songs", page_now.name),
+        &fill("{name}: Top Songs", &[("name", &page_now.name)]),
         SourceKind::Artist,
         Some(&page_now.id),
     );
@@ -126,7 +127,7 @@ fn About(page: ReadSignal<Arc<ArtistPage>>) -> Element {
         kind: Kind::Artist,
         id: page_now.id.clone(),
         title: page_now.name.clone(),
-        subtitle: "Artist".to_owned(),
+        subtitle: tr("Artist").to_owned(),
         thumbnail: page_now.hero_image.clone(),
         ..Item::default()
     };
@@ -137,7 +138,7 @@ fn About(page: ReadSignal<Arc<ArtistPage>>) -> Element {
         .map(|link| Route::Browse {
             id: link.browse_id,
             params: link.params,
-            title: format!("Top Songs, {}", page_now.name),
+            title: fill("Top Songs, {name}", &[("name", &page_now.name)]),
         });
     rsx! {
         header {

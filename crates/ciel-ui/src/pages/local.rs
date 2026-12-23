@@ -7,6 +7,7 @@ use ciel_core::player::{Source, SourceKind};
 use ciel_runtime::{files, player::local::SOUND};
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     state::use_runtime,
@@ -54,8 +55,8 @@ pub fn LocalMusic() -> Element {
         };
         spawn(async move {
             let chosen = rfd::AsyncFileDialog::new()
-                .set_title("Choose music")
-                .add_filter("Music", &SOUND)
+                .set_title(tr("Choose music"))
+                .add_filter(tr("Music"), &SOUND)
                 .pick_files()
                 .await;
             let Some(chosen) = chosen else { return };
@@ -65,24 +66,26 @@ pub fn LocalMusic() -> Element {
             let online = runtime.online().clone();
             let done = tokio::task::spawn_blocking(move || files::import(&online, &root, &chosen));
             if !matches!(done.await, Ok(Ok(()))) {
-                error.set("Could not import all selected files. Check available storage.".into());
+                error.set(
+                    tr("Could not import all selected files. Check available storage.").into(),
+                );
             }
             busy.set(false);
             changes += 1;
         });
     };
     rsx! {
-        PageHeader { title: "Local Music", back: true }
+        PageHeader { title: tr("Local Music"), back: true }
         div { class: "mx-(--body-gutter) mt-6 mb-10",
             button { r#type: "button", class: BUTTON, disabled: busy() || root.is_none(), onclick: import,
                 Icon { name: "Folder", size: 18 }
-                if busy() { "Importing…" } else { "Import music" }
+                if busy() { {tr("Importing…")} } else { {tr("Import music")} }
             }
             if !error().is_empty() {
                 p { role: "alert", class: "mt-3 text-secondary", "{error}" }
             }
             if songs.as_ref().is_some_and(Vec::is_empty) {
-                p { class: "mt-6 text-secondary", "Import audio files to play them from this device." }
+                p { class: "mt-6 text-secondary", {tr("Import audio files to play them from this device.")} }
             }
             ul { class: "mt-3",
                 for folder in others {
@@ -91,8 +94,8 @@ pub fn LocalMusic() -> Element {
                         button {
                             r#type: "button",
                             class: TRASH,
-                            "aria-label": "Stop showing {folder.display()}",
-                            title: "Stop showing this folder",
+                            "aria-label": fill("Stop showing {display}", &[("display", &folder.display())]),
+                            title: tr("Stop showing this folder"),
                             onclick: {
                                 let (runtime, folder) = (runtime.clone(), folder);
                                 move |_| {
@@ -113,7 +116,7 @@ pub fn LocalMusic() -> Element {
                         button {
                             r#type: "button",
                             class: "grid size-11 flex-none place-items-center overflow-hidden rounded-lg bg-quinary",
-                            "aria-label": "Play {track.title}",
+                            "aria-label": fill("Play {title}", &[("title", &track.title)]),
                             onclick: {
                                 let (runtime, tracks) = (runtime.clone(), tracks.clone());
                                 move |_| runtime.play_list(tracks.clone(), place, source())
@@ -138,7 +141,7 @@ pub fn LocalMusic() -> Element {
                             button {
                                 r#type: "button",
                                 class: TRASH,
-                                "aria-label": "Remove {track.title}",
+                                "aria-label": fill("Remove {title}", &[("title", &track.title)]),
                                 onclick: {
                                     let path = paths[place].clone();
                                     move |_| remove(path.clone(), error, changes)
@@ -158,9 +161,9 @@ fn remove(path: PathBuf, mut error: Signal<String>, mut changes: Signal<i32>) {
     spawn(async move {
         let answer = rfd::AsyncMessageDialog::new()
             .set_title("Ciel")
-            .set_description(
+            .set_description(tr(
                 "Remove this imported copy from Ciel? Your original file will stay on your device.",
-            )
+            ))
             .set_buttons(rfd::MessageButtons::OkCancel)
             .show()
             .await;
@@ -169,7 +172,7 @@ fn remove(path: PathBuf, mut error: Signal<String>, mut changes: Signal<i32>) {
         }
         if let Err(problem) = std::fs::remove_file(&path) {
             eprintln!("local music: {problem}");
-            error.set("Could not remove the imported copy.".into());
+            error.set(tr("Could not remove the imported copy.").into());
         }
         changes += 1;
     });
@@ -177,7 +180,7 @@ fn remove(path: PathBuf, mut error: Signal<String>, mut changes: Signal<i32>) {
 
 fn source() -> Source {
     Source {
-        title: "Local Music".to_owned(),
+        title: tr("Local Music").to_owned(),
         kind: SourceKind::Other,
         id: None,
     }

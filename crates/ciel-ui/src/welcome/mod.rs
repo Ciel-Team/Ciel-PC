@@ -9,6 +9,7 @@ use dioxus::{
     prelude::*,
 };
 
+use crate::i18n::tr;
 use crate::{app_icon, icons::Icon, look::Looks, state::use_runtime, ui::ribbon};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -74,12 +75,12 @@ pub fn Welcome(ondone: EventHandler<()>) -> Element {
                         }
                         div { class: "ciel-welcome-kicker",
                             Icon { name: "Waveform", size: 15 }
-                            " YOUR MUSIC SPACE"
+                            {tr(" YOUR MUSIC SPACE")}
                         }
-                        h1 { id: "welcome-title", "Welcome to Ciel." }
-                        p { "Your music, in one place. Discover, play and make the experience your own." }
+                        h1 { id: "welcome-title", {tr("Welcome to Ciel.")} }
+                        p { {tr("Your music, in one place. Discover, play and make the experience your own.")} }
                         button { class: "ciel-enter", r#type: "button", onclick: move |_| next(()),
-                            "Enter Ciel "
+                            {tr("Enter Ciel ")}
                             Icon { name: "ArrowRight", size: 19 }
                         }
                     }
@@ -93,7 +94,7 @@ pub fn Welcome(ondone: EventHandler<()>) -> Element {
 #[component]
 fn Back(onback: EventHandler<()>) -> Element {
     rsx! {
-        button { r#type: "button", class: "ciel-artists-back", "aria-label": "Back",
+        button { r#type: "button", class: "ciel-artists-back", "aria-label": tr("Back"),
             onclick: move |_| onback.call(()),
             Icon { name: "ChevronLeft", size: 20 }
         }

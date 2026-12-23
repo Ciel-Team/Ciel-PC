@@ -12,6 +12,7 @@ use dioxus::prelude::*;
 use serde_json::Value;
 
 use super::kit::{FOOTER, Frame, GROUP, HEADING, LiquidSwitch, ROW, ROW_DETAIL, ROW_TEXT, Toggle};
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     state::use_runtime,
@@ -33,7 +34,12 @@ fn change(online: &Online, change: impl FnOnce(&mut Vec<Addon>)) -> Result<Vec<A
     let mut addons = online.addons();
     change(&mut addons);
     let saved = online.save_addons(&addons);
-    saved.map_err(|problem| format!("That couldn’t be saved: {problem:#}"))?;
+    saved.map_err(|problem| {
+        fill(
+            "That couldn’t be saved: {problem}",
+            &[("problem", &format!("{problem:#}"))],
+        )
+    })?;
     Ok(online.addons())
 }
 
@@ -55,9 +61,9 @@ pub fn Addons() -> Element {
     });
     let count = addons.read().len();
     rsx! {
-        Frame { title: "Addons",
+        Frame { title: tr("Addons"),
             Playing {}
-            h2 { class: HEADING, "Your Addons" }
+            h2 { class: HEADING, {tr("Your Addons")} }
             section { class: GROUP,
                 for (at, addon) in addons().into_iter().enumerate() {
                     Row { key: "{addon.id}", addon, at, last: at + 1 == count, apply }
@@ -70,13 +76,13 @@ pub fn Addons() -> Element {
                         Icon { name: "Plus", size: 16 }
                     }
                     span { class: ROW_TEXT,
-                        span { class: "text-key", "Add an Addon" }
-                        span { class: ROW_DETAIL, "Point Ciel at an addon server you host or were given a link to" }
+                        span { class: "text-key", {tr("Add an Addon")} }
+                        span { class: ROW_DETAIL, {tr("Point Ciel at an addon server you host or were given a link to")} }
                     }
                 }
             }
             p { class: FOOTER,
-                "A server you host or were linked to, asked in order before YouTube Music."
+                {tr("A server you host or were linked to, asked in order before YouTube Music.")}
             }
             if adding() {
                 Add {
@@ -105,36 +111,40 @@ fn Playing() -> Element {
     let now = choices();
     let in_party = on(&IN_PARTY);
     let waiting = match in_party {
-        true => "Off while you’re in a Listen Together party.",
+        true => tr("Off while you’re in a Listen Together party."),
         false => {
-            "Wait for addons before a song starts. Off, the fastest plays, then a better copy."
+            tr("Wait for addons before a song starts. Off, the fastest plays, then a better copy.")
         }
     };
     let lengths = (0..=10)
         .map(|seconds| {
-            let usual = if seconds == 5 { " (default)" } else { "" };
-            (seconds.to_string(), format!("{seconds} s{usual}"))
+            let said = if seconds == 5 {
+                "{seconds} s (default)"
+            } else {
+                "{seconds} s"
+            };
+            (seconds.to_string(), fill(said, &[("seconds", &seconds)]))
         })
         .collect::<Vec<_>>();
     rsx! {
         section { class: GROUP,
             Toggle {
-                label: "Play From Addons",
-                detail: "Play a song from an addon when it has it, in its best quality.",
+                label: tr("Play From Addons"),
+                detail: tr("Play a song from an addon when it has it, in its best quality."),
                 checked: now.play_from_addons,
                 onchange: move |on| keep.call(Choices { play_from_addons: on, ..now }),
             }
             Toggle {
-                label: "Direct Source Stream",
+                label: tr("Direct Source Stream"),
                 detail: waiting,
                 checked: now.direct_source_stream && !in_party,
                 disabled: in_party,
                 onchange: move |on| keep.call(Choices { direct_source_stream: on, ..now }),
             }
             div { class: PLAIN,
-                span { class: "min-w-0", "Track Length Tolerance" }
+                span { class: "min-w-0", {tr("Track Length Tolerance")} }
                 Select {
-                    label: "Track length tolerance",
+                    label: tr("Track length tolerance"),
                     value: format!("{:.0}", now.length_slack_sec),
                     options: lengths,
                     onchange: move |picked: String| {
@@ -146,7 +156,7 @@ fn Playing() -> Element {
             }
         }
         p { class: FOOTER,
-            "How far an addon’s copy may run from the song’s length and still count as the same recording. Larger accepts more matches; smaller is stricter. The default is 5 seconds. When a song plays from YouTube, the addons keep looking, and a lossless copy, or one clearly better than YouTube’s, takes over. Upgrade Quality and Revert to Original in the song’s menu do it by hand."
+            {tr("How far an addon’s copy may run from the song’s length and still count as the same recording. Larger accepts more matches; smaller is stricter. The default is 5 seconds. When a song plays from YouTube, the addons keep looking, and a lossless copy, or one clearly better than YouTube’s, takes over. Upgrade Quality and Revert to Original in the song’s menu do it by hand.")}
         }
     }
 }
@@ -170,13 +180,21 @@ fn Row(addon: Addon, at: usize, last: bool, apply: Callback<Edit>) -> Element {
     }));
     let checked = checked.read().clone().flatten();
     let (dot, tone, line) = match (&checked, enabled) {
-        (_, false) => ("bg-tertiary", "", "Off".to_owned()),
-        (None, true) => ("bg-tertiary", "", "Checking…".to_owned()),
+        (_, false) => ("bg-tertiary", "", tr("Off").to_owned()),
+        (None, true) => ("bg-tertiary", "", tr("Checking…").to_owned()),
         (Some(found), true) => match &found.health {
-            Health::Working(None) => ("bg-green", "", "Working".to_owned()),
-            Health::Working(Some(detail)) => ("bg-green", "", format!("Working · {detail}")),
+            Health::Working(None) => ("bg-green", "", tr("Working").to_owned()),
+            Health::Working(Some(detail)) => (
+                "bg-green",
+                "",
+                fill("Working · {detail}", &[("detail", &detail)]),
+            ),
             Health::Rejected(reason) => ("bg-red", "text-red", reason.clone()),
-            Health::Silent(reason) => ("bg-tertiary", "", format!("Not answering: {reason}")),
+            Health::Silent(reason) => (
+                "bg-tertiary",
+                "",
+                fill("Not answering: {reason}", &[("reason", &reason)]),
+            ),
         },
     };
     let verified = checked.as_ref().is_some_and(|found| found.verified);
@@ -193,14 +211,14 @@ fn Row(addon: Addon, at: usize, last: bool, apply: Callback<Edit>) -> Element {
                     span { class: "{ROW_DETAIL} truncate", "{addon.host()}" }
                     span { class: "{ROW_DETAIL} {tone}", "{line}" }
                     if verified {
-                        span { class: ROW_DETAIL, "Asks for Ciel verification" }
+                        span { class: ROW_DETAIL, {tr("Asks for Ciel verification")} }
                     }
                 }
             }
             div { class: "flex flex-none items-center gap-1.5",
                 if !qualities.is_empty() {
                     Select {
-                        label: "Quality for {name}",
+                        label: fill("Quality for {name}", &[("name", &name)]),
                         value: picked.unwrap_or_default(),
                         options: qualities,
                         onchange: move |value: String| {
@@ -218,22 +236,22 @@ fn Row(addon: Addon, at: usize, last: bool, apply: Callback<Edit>) -> Element {
                     }
                 }
                 button {
-                    r#type: "button", class: ICON_BUTTON, "aria-label": "Ask it earlier", disabled: at == 0,
+                    r#type: "button", class: ICON_BUTTON, "aria-label": tr("Ask it earlier"), disabled: at == 0,
                     onclick: move |_| apply.call(Box::new(move |all| all.swap(at, at - 1))),
                     Icon { name: "ChevronUp", size: 16 }
                 }
                 button {
-                    r#type: "button", class: ICON_BUTTON, "aria-label": "Ask it later", disabled: last,
+                    r#type: "button", class: ICON_BUTTON, "aria-label": tr("Ask it later"), disabled: last,
                     onclick: move |_| apply.call(Box::new(move |all| all.swap(at, at + 1))),
                     Icon { name: "ChevronDown", size: 16 }
                 }
                 button {
-                    r#type: "button", class: ICON_BUTTON, "aria-label": "Remove {name}",
+                    r#type: "button", class: ICON_BUTTON, "aria-label": fill("Remove {name}", &[("name", &name)]),
                     onclick: move |_| removing.set(true),
                     Icon { name: "Trash", size: 15 }
                 }
                 LiquidSwitch {
-                    label: "Use {name}",
+                    label: fill("Use {name}", &[("name", &name)]),
                     checked: addon.enabled,
                     onchange: move |on| apply.call(Box::new(move |all| {
                         if let Some(addon) = all.get_mut(at) {
@@ -244,9 +262,9 @@ fn Row(addon: Addon, at: usize, last: bool, apply: Callback<Edit>) -> Element {
             }
             if removing() {
                 ConfirmDialog {
-                    title: "Remove {name}?",
-                    description: "Ciel stops asking it for songs. You can add it again with its URL.",
-                    confirm: "Remove",
+                    title: fill("Remove {name}?", &[("name", &name)]),
+                    description: tr("Ciel stops asking it for songs. You can add it again with its URL."),
+                    confirm: tr("Remove"),
                     onconfirm: move |()| {
                         removing.set(false);
                         apply.call(Box::new(move |all| {
@@ -280,7 +298,7 @@ fn Add(onclose: EventHandler<()>) -> Element {
             checking.set(false);
             match added {
                 Ok(Ok(name)) => {
-                    toasts.say(format!("Added {name}"));
+                    toasts.say(fill("Added {name}", &[("name", &name)]));
                     onclose.call(());
                 }
                 Ok(Err(why)) => problem.set(Some(format!("{why:#}"))),
@@ -291,13 +309,13 @@ fn Add(onclose: EventHandler<()>) -> Element {
     let empty = typed.read().trim().is_empty();
     rsx! {
         Dialog {
-            title: "Add an Addon",
-            description: "Paste the addon’s address or its manifest.json link.",
+            title: tr("Add an Addon"),
+            description: tr("Paste the addon’s address or its manifest.json link."),
             onclose,
             actions: rsx! {
-                DialogButton { onclick: move |()| onclose.call(()), "Cancel" }
+                DialogButton { onclick: move |()| onclose.call(()), {tr("Cancel")} }
                 DialogButton { primary: true, disabled: empty || checking(), onclick: move |()| add.call(()),
-                    if checking() { "Checking…" } else { "Add" }
+                    if checking() { {tr("Checking…")} } else { {tr("Add")} }
                 }
             },
             div { class: "flex flex-col gap-1.5",
@@ -308,7 +326,7 @@ fn Add(onclose: EventHandler<()>) -> Element {
                     value: "{typed}",
                     spellcheck: "false",
                     autocomplete: "off",
-                    "aria-label": "Addon URL",
+                    "aria-label": tr("Addon URL"),
                     "aria-invalid": problem.read().is_some(),
                     onmounted: move |event| async move {
                         tokio::time::sleep(std::time::Duration::from_millis(50)).await;

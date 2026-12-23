@@ -16,6 +16,7 @@ use ciel_core::{
 use dioxus::prelude::*;
 
 use self::{cards::StoryPage, share::Share};
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     pages::Header,
@@ -35,9 +36,12 @@ const SHOWN: usize = 20;
 fn listening(ms: u64) -> String {
     let minutes = ms / 60_000;
     match minutes {
-        0..60 => format!("{minutes} min"),
-        60..1440 => format!("{} hr {} min", minutes / 60, minutes % 60),
-        _ => format!("{} min", thousands(minutes)),
+        0..60 => fill("{minutes} min", &[("minutes", &minutes)]),
+        60..1440 => fill(
+            "{hours} hr {minutes} min",
+            &[("hours", &(minutes / 60)), ("minutes", &(minutes % 60))],
+        ),
+        _ => fill("{minutes} min", &[("minutes", &thousands(minutes))]),
     }
 }
 
@@ -51,9 +55,9 @@ enum Kind {
 impl Kind {
     fn title(self) -> &'static str {
         match self {
-            Kind::Songs => "Top songs",
-            Kind::Artists => "Top artists",
-            Kind::Albums => "Top albums",
+            Kind::Songs => tr("Top songs"),
+            Kind::Artists => tr("Top artists"),
+            Kind::Albums => tr("Top albums"),
         }
     }
 }
@@ -101,10 +105,10 @@ pub fn Replay() -> Element {
     let summary = summary.read().clone();
     let clearing = use_runtime();
     rsx! {
-        Header { title: "Wrapped", back: true }
+        Header { title: tr("Wrapped"), back: true }
         div { class: "mx-(--body-gutter) mt-5 pb-12",
-            div { class: "mb-6 flex flex-wrap gap-2", "aria-label": "Wrapped period",
-                for (value, name) in PERIODS {
+            div { class: "mb-6 flex flex-wrap gap-2", "aria-label": tr("Wrapped period"),
+                for (value, name) in PERIODS.map(|(value, name)| (value, tr(name))) {
                     button { key: "{name}", "aria-pressed": "{period() == value}",
                         class: "rounded-pill px-4 py-2 type-callout-emphasized",
                         class: if period() == value { "bg-pill-bg text-pill" } else { "bg-quinary text-primary" },
@@ -115,20 +119,20 @@ pub fn Replay() -> Element {
             }
             if summary.total_ms == 0 {
                 div { class: "rounded-2xl bg-quinary p-6",
-                    h2 { class: "type-title-2-emphasized", "No listening activity yet" }
-                    p { class: "mt-2 text-secondary", "Play music on this device to build your Wrapped for this period." }
+                    h2 { class: "type-title-2-emphasized", {tr("No listening activity yet")} }
+                    p { class: "mt-2 text-secondary", {tr("Play music on this device to build your Wrapped for this period.")} }
                 }
             } else {
                 div { class: "my-5 flex flex-wrap gap-3",
                     button { r#type: "button", class: "inline-flex h-9 items-center gap-2 rounded-pill bg-pill-bg px-5 type-body-emphasized text-pill enabled:hover:opacity-90",
                         onclick: move |_| story.set(Some("intro")),
                         Icon { name: "PlayFill", size: 18 }
-                        " Play your Wrapped"
+                        {tr(" Play your Wrapped")}
                     }
                     button { r#type: "button", class: "inline-flex h-9 items-center gap-2 rounded-pill bg-quinary px-5 type-body-emphasized text-primary hover:bg-quaternary",
                         onclick: move |_| sharing.set(true),
                         Icon { name: "SquareAndArrowUp", size: 18 }
-                        " Share summary"
+                        {tr(" Share summary")}
                     }
                 }
                 for (kind, rows) in [
@@ -140,7 +144,7 @@ pub fn Replay() -> Element {
                         Ranks { key: "{kind.title()}", kind, rows, group }
                     }
                 }
-                button { class: "mt-8 text-red underline", onclick: move |_| confirming.set(true), "Clear local Wrapped history" }
+                button { class: "mt-8 text-red underline", onclick: move |_| confirming.set(true), {tr("Clear local Wrapped history")} }
             }
         }
         if let Some(start) = story() {
@@ -156,11 +160,11 @@ pub fn Replay() -> Element {
         }
         if confirming() {
             Dialog {
-                title: "Clear Wrapped history?",
-                description: "This removes listening statistics stored on this device.",
+                title: tr("Clear Wrapped history?"),
+                description: tr("This removes listening statistics stored on this device."),
                 onclose: move |()| confirming.set(false),
                 actions: rsx! {
-                    DialogButton { onclick: move |()| confirming.set(false), "Cancel" }
+                    DialogButton { onclick: move |()| confirming.set(false), {tr("Cancel")} }
                     DialogButton { primary: true,
                         onclick: move |()| {
                             if let Err(problem) = clearing.replay().clear() {
@@ -169,7 +173,7 @@ pub fn Replay() -> Element {
                             cleared += 1;
                             confirming.set(false);
                         },
-                        "Clear"
+                        {tr("Clear")}
                     }
                 },
             }
@@ -224,7 +228,7 @@ fn Group(title: String, songs: Vec<Row>, group: Signal<Option<(Kind, Row)>>) -> 
             description: "",
             onclose: move |()| group.set(None),
             actions: rsx! {
-                DialogButton { onclick: move |()| group.set(None), "Close" }
+                DialogButton { onclick: move |()| group.set(None), {tr("Close")} }
             },
             div { class: "flex flex-col",
                 for (place, row) in songs.iter().cloned().enumerate() {

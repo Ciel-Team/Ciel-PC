@@ -12,6 +12,7 @@ use dioxus::desktop::{
 };
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     app_icon::{self, AppIcon},
     state::{Heard, use_runtime},
@@ -83,29 +84,33 @@ fn menu(shown: &Shown) -> Menu {
     }
     add(&item(
         "toggle",
-        if shown.playing { "Pause" } else { "Play" },
+        if shown.playing {
+            tr("Pause")
+        } else {
+            tr("Play")
+        },
         has,
     ));
-    add(&item("previous", "Previous", has));
-    add(&item("next", "Next", shown.has_next));
+    add(&item("previous", tr("Previous"), has));
+    add(&item("next", tr("Next"), shown.has_next));
     add(&PredefinedMenuItem::separator());
-    add(&check("shuffle", "Shuffle", shown.shuffle));
-    let repeat = Submenu::new("Repeat", true);
+    add(&check("shuffle", tr("Shuffle"), shown.shuffle));
+    let repeat = Submenu::new(tr("Repeat"), true);
     for (id, text, mode) in [
-        ("repeat-off", "Off", Repeat::Off),
-        ("repeat-all", "Repeat All", Repeat::All),
-        ("repeat-one", "Repeat One", Repeat::One),
+        ("repeat-off", tr("Off"), Repeat::Off),
+        ("repeat-all", tr("Repeat All"), Repeat::All),
+        ("repeat-one", tr("Repeat One"), Repeat::One),
     ] {
         if let Err(problem) = repeat.append(&check(id, text, shown.repeat == mode)) {
             eprintln!("tray: {problem}");
         }
     }
     add(&repeat);
-    add(&check("mute", "Mute", shown.muted));
+    add(&check("mute", tr("Mute"), shown.muted));
     add(&PredefinedMenuItem::separator());
-    add(&item("open", "Open Ciel", true));
+    add(&item("open", tr("Open Ciel"), true));
     add(&PredefinedMenuItem::separator());
-    add(&item("quit", "Quit Ciel", true));
+    add(&item("quit", tr("Quit Ciel"), true));
     menu
 }
 

@@ -5,6 +5,7 @@ use ciel_runtime::radio::{self, Mixes, Station};
 use dioxus::prelude::*;
 
 use super::{NOTE, StationGrid, use_station};
+use crate::i18n::tr;
 use crate::{
     load::{Load, use_page},
     ui::{
@@ -17,7 +18,7 @@ use crate::{
 fn mix(item: &Item) -> Station {
     let mut station = Station::mix(item);
     if station.artist.is_empty() {
-        station.artist = "Ciel mix".into();
+        station.artist = tr("Ciel mix").into();
     }
     station
 }
@@ -29,7 +30,7 @@ pub(super) fn Yours() -> Element {
     });
     match mixes {
         Load::Waiting => rsx! {
-            div { class: "grid grid-cols-3 gap-3 px-(--body-gutter) pt-9 lg:grid-cols-6", "aria-label": "Loading stations", role: "status",
+            div { class: "grid grid-cols-3 gap-3 px-(--body-gutter) pt-9 lg:grid-cols-6", "aria-label": tr("Loading stations"), role: "status",
                 for place in 0..6 {
                     div { key: "{place}", class: "aspect-square animate-pulse rounded-[12px] bg-quaternary motion-reduce:animate-none" }
                 }
@@ -37,8 +38,8 @@ pub(super) fn Yours() -> Element {
         },
         Load::Failed(_) => rsx! {
             p { class: "mt-4 {NOTE}",
-                "Your mixes couldn’t load. "
-                button { class: "text-key", onclick: move |_| again.call(()), "Retry" }
+                {tr("Your mixes couldn’t load. ")}
+                button { class: "text-key", onclick: move |_| again.call(()), {tr("Retry")} }
             }
         },
         Load::Ready(mixes) => {
@@ -49,8 +50,8 @@ pub(super) fn Yours() -> Element {
             } = Mixes::clone(&mixes);
             let stations: Vec<Station> = stations.iter().map(mix).collect();
             rsx! {
-                StationGrid { title: "Stations", stations }
-                MixShelf { title: "Made for you", items: yours }
+                StationGrid { title: tr("Stations"), stations }
+                MixShelf { title: tr("Made for you"), items: yours }
                 for (title, items) in moods {
                     MixShelf { key: "{title}", title: title, items, compact: true }
                 }
@@ -96,7 +97,7 @@ fn MixCard(station: Station, compact: bool) -> Element {
                 onclick: move |_| start.call(asked.clone()),
                 Art { src: station.artwork.clone(), width: 180, class: "w-full" }
                 span { class: "mt-2 block truncate type-callout-emphasized",
-                    if loading() { "Starting…" } else { "{station.title}" }
+                    if loading() { {tr("Starting…")} } else { "{station.title}" }
                 }
                 span { class: "block truncate type-callout text-secondary", "{station.artist}" }
             }
@@ -116,7 +117,7 @@ fn MixCard(station: Station, compact: bool) -> Element {
             Art { src: station.artwork.clone(), width: 240, radius: "0", class: "w-full" }
             span { class: "block px-3 py-2.5",
                 span { class: "block truncate type-title-3-emphasized",
-                    if loading() { "Starting…" } else { "{station.title}" }
+                    if loading() { {tr("Starting…")} } else { "{station.title}" }
                 }
                 span { class: "line-clamp-2 min-h-[2.5em] type-callout opacity-75", "{station.artist}" }
             }

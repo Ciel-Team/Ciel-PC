@@ -9,6 +9,7 @@ use ciel_core::{
 };
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     actions,
     icons::Icon,
@@ -112,13 +113,13 @@ pub fn ShelfArrows() -> Element {
     rsx! {
         button {
             class: "{ARROW} left-1.5 focus-visible:opacity-100",
-            "aria-label": "Previous Page",
+            "aria-label": tr("Previous Page"),
             "data-page": "-1",
             Icon { name: "ChevronLeft", size: 20 }
         }
         button {
             class: "{ARROW} right-1.5 focus-visible:opacity-100",
-            "aria-label": "Next Page",
+            "aria-label": tr("Next Page"),
             "data-page": "1",
             Icon { name: "ChevronRight", size: 20 }
         }

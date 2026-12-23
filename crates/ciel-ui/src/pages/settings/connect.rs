@@ -10,6 +10,7 @@ use super::{
     },
     link::{Device as LinkedPhone, LinkActions, LinkedDevices, ShowCode},
 };
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     state::use_runtime,
@@ -51,11 +52,11 @@ pub fn Connect() -> Element {
         "Laptopcomputer"
     };
     rsx! {
-        Frame { title: "Connect to Phone",
+        Frame { title: tr("Connect to Phone"),
             section { class: GROUP,
                 Toggle {
-                    label: "Find Phones on This Network",
-                    detail: "Play on your Android phone over Wi-Fi, hotspot or USB. Paired phones only.",
+                    label: tr("Find Phones on This Network"),
+                    detail: tr("Play on your Android phone over Wi-Fi, hotspot or USB. Paired phones only."),
                     icon: "Wifi",
                     checked: view.enabled,
                     onchange: move |on| switching.connect().set_enabled(on),
@@ -65,11 +66,11 @@ pub fn Connect() -> Element {
                         Icon { name: glyph, size: 18 }
                     }
                     span { class: ROW_TEXT,
-                        span { "Name" }
-                        span { class: ROW_DETAIL, "What phones call this computer." }
+                        span { {tr("Name")} }
+                        span { class: ROW_DETAIL, {tr("What phones call this computer.")} }
                     }
                     input {
-                        class: INPUT, "aria-label": "Name", maxlength: "60", value: "{shown}",
+                        class: INPUT, "aria-label": tr("Name"), maxlength: "60", value: "{shown}",
                         onkeydown: move |event| {
                             crate::keys::stay(event.clone());
                             if event.key() == Key::Named(NamedKey::Enter) {
@@ -83,11 +84,11 @@ pub fn Connect() -> Element {
                 div { class: CONTROL_ROW,
                     span { class: ROW_ICON }
                     span { class: ROW_TEXT,
-                        span { "Show As" }
-                        span { class: ROW_DETAIL, "The icon phones show for it." }
+                        span { {tr("Show As")} }
+                        span { class: ROW_DETAIL, {tr("The icon phones show for it.")} }
                     }
                     span { class: "flex gap-1.5",
-                        for (form, label) in [("laptop", "Laptop"), ("desktop", "Desktop")] {
+                        for (form, label) in [("laptop", tr("Laptop")), ("desktop", tr("Desktop"))] {
                             button {
                                 key: "{form}",
                                 r#type: "button",
@@ -103,14 +104,14 @@ pub fn Connect() -> Element {
                 }
             }
 
-            h2 { class: HEADING, "Your Phones" }
+            h2 { class: HEADING, {tr("Your Phones")} }
             section { class: GROUP,
                 if paired.is_empty() && others.is_empty() {
                     div { class: CONTROL_ROW,
                         span { class: ROW_ICON, Icon { name: "Iphone", size: 18 } }
                         span { class: ROW_TEXT,
-                            span { "No phones paired yet" }
-                            span { class: ROW_DETAIL, "Show a code and scan it with your phone, or pair one found on this network." }
+                            span { {tr("No phones paired yet")} }
+                            span { class: ROW_DETAIL, {tr("Show a code and scan it with your phone, or pair one found on this network.")} }
                         }
                     }
                 }
@@ -128,7 +129,7 @@ pub fn Connect() -> Element {
             }
 
             if !found.is_empty() {
-                h2 { class: HEADING, "Phones on This Network" }
+                h2 { class: HEADING, {tr("Phones on This Network")} }
                 section { class: GROUP,
                     for device in found {
                         div { key: "{device.id}", class: CONTROL_ROW,
@@ -138,12 +139,12 @@ pub fn Connect() -> Element {
                                 match &code {
                                     Some(pairing) if pairing.id == device.id => rsx! {
                                         span { class: ROW_DETAIL,
-                                            "Code "
+                                            {tr("Code ")}
                                             b { class: "font-mono text-primary", "{pairing.code}" }
-                                            " — accept it on the phone"
+                                            {tr(" — accept it on the phone")}
                                         }
                                     },
-                                    _ => rsx! { span { class: ROW_DETAIL, "Ciel for Android" } },
+                                    _ => rsx! { span { class: ROW_DETAIL, {tr("Ciel for Android")} } },
                                 }
                             }
                             button {
@@ -154,7 +155,7 @@ pub fn Connect() -> Element {
                                     move |_| runtime.connect().pair(&id)
                                 },
                                 Icon { name: "Link", size: 14 }
-                                "Pair"
+                                {tr("Pair")}
                             }
                         }
                     }
@@ -162,7 +163,7 @@ pub fn Connect() -> Element {
             }
             LinkedDevices {}
             p { class: FOOTER,
-                "A paired phone reconnects by itself, even after a restart or new address."
+                {tr("A paired phone reconnects by itself, even after a restart or new address.")}
             }
         }
     }
@@ -191,20 +192,20 @@ fn Phone(device: Device, linked: bool) -> Element {
                         r#type: "button",
                         class: SECONDARY_BUTTON,
                         onclick: move |_| forget.connect().forget(&id),
-                        "Forget"
+                        {tr("Forget")}
                     }
                 }
             }
             if !device.addons.is_empty() {
                 div { class: "px-4 pb-3",
-                    div { class: "mb-1 type-footnote text-secondary", "Addons on {device.name}" }
+                    div { class: "mb-1 type-footnote text-secondary", {fill("Addons on {name}", &[("name", &device.name)])} }
                     for addon in device.addons.clone() {
                         div { key: "{addon.url}", class: "flex items-center gap-2 py-1",
                             span { class: "min-w-0 flex-1 truncate type-callout text-primary", "{addon.name}" }
                             if addon.phone_only {
-                                span { class: "type-footnote text-tertiary", "Phone only" }
+                                span { class: "type-footnote text-tertiary", {tr("Phone only")} }
                             } else if addon.added {
-                                span { class: "type-footnote text-secondary", "Added" }
+                                span { class: "type-footnote text-secondary", {tr("Added")} }
                             } else {
                                 button {
                                     r#type: "button",
@@ -216,7 +217,7 @@ fn Phone(device: Device, linked: bool) -> Element {
                                             spawn(async move {
                                                 let added = tokio::task::spawn_blocking(move || online.add_addon(&url));
                                                 match added.await {
-                                                    Ok(Ok(name)) => toasts.say(format!("Added {name}")),
+                                                    Ok(Ok(name)) => toasts.say(fill("Added {name}", &[("name", &name)])),
                                                     Ok(Err(problem)) => toasts.say(format!("{problem:#}")),
                                                     Err(problem) => eprintln!("add-on: {problem}"),
                                                 }

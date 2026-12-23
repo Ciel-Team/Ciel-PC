@@ -6,6 +6,7 @@ use ciel_core::lyrics::{Source, State};
 use dioxus::prelude::*;
 
 use super::karaoke::KaraokeControl;
+use crate::i18n::tr;
 use crate::{
     icons::Icon,
     pages::settings::lyric_sources::LyricSources,
@@ -57,7 +58,7 @@ pub fn Picker(
     singable: bool,
 ) -> Element {
     let mut open = use_signal(|| false);
-    let label = current.map_or("Lyrics", |source| source.about().0);
+    let label = current.map_or(tr("Lyrics"), |source| source.about().0);
     let mut editing = use_signal(|| false);
     let mut settings = move || {
         open.set(false);
@@ -94,22 +95,22 @@ pub fn Picker(
                 }
                 button {
                     class: "grid size-7 place-items-center rounded-pill text-secondary transition-colors hover:bg-quinary hover:text-primary",
-                    "aria-label": "Lyric settings",
+                    "aria-label": tr("Lyric settings"),
                     onclick: move |_| settings(),
                     Icon { name: "SliderHorizontal3", size: 16 }
                 }
                 if open() {
-                    Popover { place: "below-start", label: "Lyrics provider", onclose: move |()| open.set(false),
+                    Popover { place: "below-start", label: tr("Lyrics provider"), onclose: move |()| open.set(false),
                         MenuItem {
                             checked: picked().is_none(),
                             onselect: move |()| {
                                 open.set(false);
                                 picked.set(None);
                             },
-                            "Best available"
+                            {tr("Best available")}
                         }
                         MenuSeparator {}
-                        MenuHeader { "Providers" }
+                        MenuHeader { {tr("Providers")} }
                         for source in sources {
                             MenuItem {
                                 key: "{source.about().0}",
@@ -123,7 +124,7 @@ pub fn Picker(
                             }
                         }
                         MenuSeparator {}
-                        MenuItem { onselect: move |()| settings(), "Lyric Settings…" }
+                        MenuItem { onselect: move |()| settings(), {tr("Lyric Settings…")} }
                     }
                 }
             }

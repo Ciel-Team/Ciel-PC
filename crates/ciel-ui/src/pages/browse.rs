@@ -9,6 +9,7 @@ use ciel_core::{
 };
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     actions,
     load::{Load, use_page},
@@ -42,11 +43,11 @@ pub fn Moods() -> Element {
     let shown = moods::suggested(heard);
     let activity = ACTIVITY();
     rsx! {
-        Header { title: "Moods" }
+        Header { title: tr("Moods") }
         div { class: "mx-(--body-gutter) mb-4 flex items-center gap-3",
-            span { class: "type-body text-secondary", "Current activity" }
+            span { class: "type-body text-secondary", {tr("Current activity")} }
             Select {
-                label: "Current activity",
+                label: tr("Current activity"),
                 value: activity,
                 options: ACTIVITIES.iter().map(|a| ((*a).to_owned(), (*a).to_owned())).collect::<Vec<_>>(),
                 onchange: move |to| *ACTIVITY.write() = to,
@@ -134,7 +135,7 @@ pub fn Parts(
     rsx! {
         Header { title, back: true }
         if nothing {
-            Empty { title: "Nothing here yet", detail: "" }
+            Empty { title: tr("Nothing here yet"), detail: "" }
         }
         if !grid.is_empty() {
             ul { class: GRID, "data-wide": wide.then_some("true"),
@@ -163,7 +164,7 @@ pub fn Parts(
                     class: "rounded-pill bg-quinary px-4 py-1.5 type-callout-emphasized",
                     disabled: busy(),
                     onclick: move |_| load.call(token.clone()),
-                    if busy() { "Loading…" } else { "More" }
+                    if busy() { {tr("Loading…")} } else { {tr("More")} }
                 }
             }
         }

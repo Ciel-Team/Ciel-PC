@@ -26,6 +26,7 @@ use crate::{
     },
 };
 
+use crate::i18n::{fill, tr};
 use crate::icons::Icon;
 use field::{SearchField, kind_label};
 
@@ -64,8 +65,8 @@ pub fn Search() -> Element {
             SearchField { ask, suggests: at == Scope::Music }
         }
         div { class: "mx-(--body-gutter) mt-1 flex",
-            div { class: "inline-flex gap-0.5 rounded-[9px] bg-segmented p-0.5", role: "group", "aria-label": "Search in",
-                for (one, label) in [(Scope::Music, "YouTube Music"), (Scope::YouTube, "YouTube"), (Scope::Addons, "Addons")] {
+            div { class: "inline-flex gap-0.5 rounded-[9px] bg-segmented p-0.5", role: "group", "aria-label": tr("Search in"),
+                for (one, label) in [(Scope::Music, tr("YouTube Music")), (Scope::YouTube, tr("YouTube")), (Scope::Addons, tr("Addons"))] {
                     if one != Scope::Addons || has_addons {
                         button {
                             key: "{label}",
@@ -81,9 +82,9 @@ pub fn Search() -> Element {
         if query.is_empty() {
             match at {
                 Scope::Music => rsx! { Landing {} },
-                Scope::YouTube => rsx! { Empty { title: "Search YouTube", detail: "Find a track to play." } },
+                Scope::YouTube => rsx! { Empty { title: tr("Search YouTube"), detail: tr("Find a track to play.") } },
                 Scope::Addons => rsx! {
-                    Empty { title: "Search Your Addons", detail: "Songs straight from your addons, in the quality they offer." }
+                    Empty { title: tr("Search Your Addons"), detail: tr("Songs straight from your addons, in the quality they offer.") }
                 },
             }
         } else {
@@ -111,7 +112,7 @@ fn Flat(query: String, scope: Scope) -> Element {
         Load::Waiting => rsx! { Loading {} },
         Load::Failed(why) => rsx! { Failed { why: why.to_string(), again } },
         Load::Ready(tracks) if tracks.is_empty() => rsx! {
-            Empty { title: "No Results", detail: "Try another search for “{query}”." }
+            Empty { title: tr("No Results"), detail: fill("Try another search for “{query}”.", &[("query", &query)]) }
         },
         Load::Ready(tracks) => rsx! {
             div { class: "mt-3",
@@ -148,11 +149,11 @@ fn Results(query: String) -> Element {
             let top = found.top.clone();
             rsx! {
                 if top.is_empty() && shelves.is_empty() {
-                    Empty { title: "No Results", detail: "Try a new search for something other than “{query}”." }
+                    Empty { title: tr("No Results"), detail: fill("Try a new search for something other than “{query}”.", &[("query", &query)]) }
                 }
                 if !top.is_empty() {
-                    section { "aria-label": "Top Results",
-                        h2 { class: "mx-(--body-gutter) mt-3 type-title-2-emphasized", "Top Results" }
+                    section { "aria-label": tr("Top Results"),
+                        h2 { class: "mx-(--body-gutter) mt-3 type-title-2-emphasized", {tr("Top Results")} }
                         div { class: "mx-(--body-gutter) mt-3 mb-8 grid grid-cols-3 gap-5 max-lg:grid-cols-2 max-[607px]:grid-cols-[minmax(0,1fr)] max-[607px]:gap-1",
                             for item in top {
                                 TopResult { key: "{item.id}", item }
@@ -209,7 +210,7 @@ fn TopResult(item: Item) -> Element {
             if let Some(track) = track {
                 button {
                     class: TOP_MENU,
-                    "aria-label": "More options for {item.title}",
+                    "aria-label": fill("More options for {title}", &[("title", &item.title)]),
                     "aria-haspopup": "menu",
                     onclick: move |event| menu.show(track.clone(), &event),
                     Icon { name: "Ellipsis", size: 16 }
@@ -231,11 +232,11 @@ fn shelves(found: &SearchResults) -> Vec<Shelf> {
         })
     };
     [
-        row("Artists", Layout::Circle, &found.artists),
-        row("Albums", Layout::Square, &found.albums),
-        row("Songs", Layout::Tracks, &found.songs),
-        row("Playlists", Layout::Square, &found.playlists),
-        row("Videos", Layout::Video, &found.videos),
+        row(tr("Artists"), Layout::Circle, &found.artists),
+        row(tr("Albums"), Layout::Square, &found.albums),
+        row(tr("Songs"), Layout::Tracks, &found.songs),
+        row(tr("Playlists"), Layout::Square, &found.playlists),
+        row(tr("Videos"), Layout::Video, &found.videos),
     ]
     .into_iter()
     .flatten()

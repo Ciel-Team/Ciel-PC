@@ -12,6 +12,7 @@ use dioxus::prelude::*;
 use super::kit::{
     GROUP, HEADING, INPUT, PRIMARY_BUTTON, ROW, ROW_DETAIL, ROW_TEXT, SECONDARY_BUTTON,
 };
+use crate::i18n::{fill, tr};
 use crate::state::use_runtime;
 
 /// What an account's row keeps between clicks.
@@ -44,7 +45,7 @@ impl Doing {
             let problem = match done {
                 Ok(Ok(())) => String::new(),
                 Ok(Err(problem)) => format!("{problem:#}"),
-                Err(_) => "That stopped unexpectedly.".into(),
+                Err(_) => tr("That stopped unexpectedly.").into(),
             };
             self.problem.set(problem);
             self.busy.set(false);
@@ -56,7 +57,7 @@ impl Doing {
 #[component]
 pub fn Scrobbling() -> Element {
     rsx! {
-        h2 { class: HEADING, "Scrobbling" }
+        h2 { class: HEADING, {tr("Scrobbling")} }
         section { class: GROUP,
             ListenBrainz {}
             LastFm {}
@@ -75,7 +76,7 @@ fn Row(account: Account, name: &'static str, doing: Doing, children: Element) ->
     let problem = (doing.problem)();
     let detail = match &user {
         _ if !problem.is_empty() => Some(problem),
-        Some(user) => Some(format!("Connected as {user}")),
+        Some(user) => Some(fill("Connected as {user}", &[("user", &user)])),
         None => None,
     };
     rsx! {
@@ -91,7 +92,7 @@ fn Row(account: Account, name: &'static str, doing: Doing, children: Element) ->
                         runtime.scrobbler().forget(account);
                         changed += 1;
                     },
-                    "Disconnect"
+                    {tr("Disconnect")}
                 }
             } else {
                 div { class: "flex flex-wrap items-center justify-end gap-2", {children} }
@@ -125,14 +126,14 @@ fn ListenBrainz() -> Element {
     let mut token = use_signal(String::new);
     rsx! {
         Row { account: Account::ListenBrainz, name: "ListenBrainz", doing,
-            Field { label: "User token", value: token, secret: true }
+            Field { label: tr("User token"), value: token, secret: true }
             button { class: PRIMARY_BUTTON, disabled: (doing.busy)() || token().trim().is_empty(),
                 onclick: move |_| {
                     let given = token();
                     token.set(String::new());
                     doing.run(runtime.clone(), move |s| s.connect_listenbrainz(&given));
                 },
-                "Connect"
+                {tr("Connect")}
             }
         }
     }
@@ -151,13 +152,13 @@ fn LastFm() -> Element {
             if approving() {
                 button { class: PRIMARY_BUTTON, disabled: (doing.busy)(),
                     onclick: move |_| doing.run(finishing.clone(), Scrobbler::lastfm_finish),
-                    "I’ve approved it"
+                    {tr("I’ve approved it")}
                 }
-                button { class: SECONDARY_BUTTON, onclick: move |_| approving.set(false), "Start again" }
+                button { class: SECONDARY_BUTTON, onclick: move |_| approving.set(false), {tr("Start again")} }
             } else {
                 if !Scrobbler::lastfm_built_in() {
-                    Field { label: "API key", value: key, secret: true }
-                    Field { label: "Shared secret", value: secret, secret: true }
+                    Field { label: tr("API key"), value: key, secret: true }
+                    Field { label: tr("Shared secret"), value: secret, secret: true }
                 }
                 button { class: PRIMARY_BUTTON, disabled: (doing.busy)(),
                     onclick: move |_| {
@@ -165,7 +166,7 @@ fn LastFm() -> Element {
                         approving.set(true);
                         doing.run(runtime.clone(), move |s| s.lastfm_begin(&key, &secret));
                     },
-                    "Connect"
+                    {tr("Connect")}
                 }
             }
         }
@@ -181,16 +182,16 @@ fn Resonance() -> Element {
     let mut key = use_signal(String::new);
     rsx! {
         Row { account: Account::Resonance, name: "Resonance", doing,
-            Field { label: "Server", value: server }
-            Field { label: "Username", value: user }
-            Field { label: "Key", value: key, secret: true }
+            Field { label: tr("Server"), value: server }
+            Field { label: tr("Username"), value: user }
+            Field { label: tr("Key"), value: key, secret: true }
             button { class: PRIMARY_BUTTON, disabled: (doing.busy)(),
                 onclick: move |_| {
                     let (server, user, given) = (server(), user(), key());
                     key.set(String::new());
                     doing.run(runtime.clone(), move |s| s.connect_resonance(&server, &user, &given));
                 },
-                "Connect"
+                {tr("Connect")}
             }
         }
     }

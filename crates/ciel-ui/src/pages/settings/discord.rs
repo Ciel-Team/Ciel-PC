@@ -7,6 +7,7 @@ use ciel_runtime::discord::{Options, Profile};
 use dioxus::prelude::*;
 
 use super::kit::{FOOTER, Frame, GROUP, Toggle};
+use crate::i18n::tr;
 use crate::state::use_runtime;
 
 #[component]
@@ -24,10 +25,10 @@ pub fn Discord() -> Element {
     });
     let (on, options) = kept();
     rsx! {
-        Frame { title: "Discord",
+        Frame { title: tr("Discord"),
             section { class: GROUP,
                 Toggle {
-                    label: "Show what you’re playing",
+                    label: tr("Show what you’re playing"),
                     checked: on,
                     onchange: move |on| {
                         let options = kept().1;
@@ -36,14 +37,14 @@ pub fn Discord() -> Element {
                 }
                 if on {
                     Toggle {
-                        label: "Lead with the song",
-                        detail: "Member lists show the song title instead of the artist.",
+                        label: tr("Lead with the song"),
+                        detail: tr("Member lists show the song title instead of the artist."),
                         checked: options.use_details,
                         onchange: move |use_details| save.call((kept().0, Options { use_details })),
                     }
                 }
             }
-            p { class: FOOTER, "Needs Discord open here." }
+            p { class: FOOTER, {tr("Needs Discord open here.")} }
         }
     }
 }

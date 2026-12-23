@@ -6,6 +6,7 @@ use ciel_core::model::{Completion, Item, Kind, Suggestions};
 use dioxus::prelude::*;
 
 use super::field::{Choice, kind_label};
+use crate::i18n::fill;
 use crate::{
     icons::Icon,
     ui::{art::Art, menu::use_menu},
@@ -108,7 +109,7 @@ fn Found(
                 button {
                     r#type: "button",
                     class: "ciel-search-suggestion-menu grid size-7 place-items-center rounded-full text-secondary opacity-0 transition-opacity duration-100 ease-in-out group-hover/option:opacity-100 group-data-active/option:text-white focus-visible:opacity-100 hover:bg-quinary group-data-active/option:hover:bg-white/20",
-                    "aria-label": "More options for {track.title}",
+                    "aria-label": fill("More options for {title}", &[("title", &track.title)]),
                     "aria-haspopup": "menu",
                     onclick: move |event| menu.show(track.clone(), &event),
                     Icon { name: "Ellipsis", size: 16 }

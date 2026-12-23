@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 use serde_json::{Value, json};
 
+use crate::i18n::tr;
 use crate::{icons::Icon, state::use_runtime, ui::header::PageHeader};
 
 mod switch;
@@ -125,7 +126,7 @@ pub fn Pills(
                     class: "rounded-pill px-3 py-1 type-callout-emphasized transition-[background-color,color,box-shadow] duration-150",
                     class: if value == *key { "bg-page text-primary shadow-[0_1px_4px_rgb(0_0_0/0.22)]" } else { "text-secondary hover:text-primary" },
                     onclick: move |_| onchange.call(key),
-                    "{name}"
+                    {tr(name)}
                 }
             }
         }

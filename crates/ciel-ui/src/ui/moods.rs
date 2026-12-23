@@ -14,6 +14,7 @@ use ciel_core::{
 use ciel_runtime::Runtime;
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     actions,
     look::Looks,
@@ -28,7 +29,7 @@ use crate::{
 };
 
 /// What the person says they are doing, from the Moods page.
-pub static ACTIVITY: GlobalSignal<String> = Signal::global(|| "Automatic".to_owned());
+pub static ACTIVITY: GlobalSignal<String> = Signal::global(|| tr("Automatic").to_owned());
 
 /// Only the last card asked for plays.
 static ASKED: AtomicU64 = AtomicU64::new(0);
@@ -141,7 +142,7 @@ pub async fn play(runtime: Arc<Runtime>, toasts: Toasts, mood: &'static Mood) {
             let from = actions::source(mood.title, SourceKind::Radio, Some(mood.id));
             runtime.play_list(tracks, 0, from);
         }
-        _ => toasts.say(format!("Couldn’t load {}", mood.title)),
+        _ => toasts.say(fill("Couldn’t load {name}", &[("name", &mood.title)])),
     }
 }
 
@@ -164,7 +165,7 @@ pub fn MoodTile(id: &'static str) -> Element {
             r#type: "button",
             class: "live-mood-tile",
             "data-motion": motion,
-            "aria-label": "Play {mood.title} mood",
+            "aria-label": fill("Play {title} mood", &[("title", &mood.title)]),
             "aria-busy": "{loading}",
             onclick: move |_| {
                 let runtime = runtime.clone();
@@ -183,7 +184,7 @@ pub fn MoodTile(id: &'static str) -> Element {
             }
             span { class: "live-mood-title",
                 if loading() {
-                    "Starting…"
+                    {tr("Starting…")}
                 } else {
                     "{mood.title}"
                 }
@@ -197,8 +198,8 @@ pub fn MoodShelf() -> Element {
     let heard = use_context::<Heard>();
     let shown = suggested(heard);
     rsx! {
-        section { class: SECTION, "aria-label": "Moods",
-            ShelfTitle { title: "Moods", to: Route::Moods }
+        section { class: SECTION, "aria-label": tr("Moods"),
+            ShelfTitle { title: tr("Moods"), to: Route::Moods }
             Scroller { kind: "square", class: "live-mood-scroll",
                 for mood in shown {
                     li { key: "{mood.id}",

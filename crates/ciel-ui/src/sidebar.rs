@@ -2,6 +2,7 @@
 
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     account::AccountButton,
     icons::Icon,
@@ -28,9 +29,9 @@ pub fn Sidebar(collapsed: bool, oncollapse: EventHandler<bool>) -> Element {
     let nav = use_nav();
     let here = nav.here();
     let toggle = if collapsed {
-        "Expand sidebar"
+        tr("Expand sidebar")
     } else {
-        "Collapse sidebar"
+        tr("Collapse sidebar")
     };
     rsx! {
         nav {
@@ -39,7 +40,7 @@ pub fn Sidebar(collapsed: bool, oncollapse: EventHandler<bool>) -> Element {
             class: NAV,
             "data-open": "false",
             "data-collapsed": "{collapsed}",
-            "aria-label": "Main",
+            "aria-label": tr("Main"),
             if MAC {
                 // macOS draws its own window buttons over this strip.
                 div { class: "relative z-1 h-10 flex-none", "aria-hidden": "true" }
@@ -47,7 +48,7 @@ pub fn Sidebar(collapsed: bool, oncollapse: EventHandler<bool>) -> Element {
             div { class: "sidebar-heading relative z-1 flex items-center justify-between px-4.5 {heading_height()}",
                 a {
                     class: "sidebar-brand inline-flex items-center gap-2 rounded-[6px] cursor-pointer",
-                    "aria-label": "Ciel, Home",
+                    "aria-label": tr("Ciel, Home"),
                     tabindex: "0",
                     onclick: move |_| nav.go(Route::Home),
                     img {
@@ -65,7 +66,7 @@ pub fn Sidebar(collapsed: bool, oncollapse: EventHandler<bool>) -> Element {
             }
             div { class: LIST,
                 ul { class: "flex flex-col",
-                    for (to, label, symbol) in Route::SIDEBAR {
+                    for (to, label, symbol) in Route::SIDEBAR.map(|(to, label, symbol)| (to, tr(label), symbol)) {
                         li { key: "{label}",
                             a {
                                 class: ITEM,
@@ -131,17 +132,17 @@ fn SoftwareUpdate() -> Element {
         return rsx! {};
     }
     let label = match offer.stage {
-        Stage::Ready(_) => "Install Update",
-        Stage::Downloading(..) => "Downloading…",
-        _ => "Software Update",
+        Stage::Ready(_) => tr("Install Update"),
+        Stage::Downloading(..) => tr("Downloading…"),
+        _ => tr("Software Update"),
     };
     let version = offer.update.version;
     rsx! {
         button {
             r#type: "button",
             class: "{ITEM} w-full text-left",
-            "aria-label": "Software Update",
-            title: "Software Update",
+            "aria-label": tr("Software Update"),
+            title: tr("Software Update"),
             onclick: move |_| {
                 let mut kept = updates.0;
                 if let Some(offer) = kept.write().as_mut() {
@@ -154,7 +155,7 @@ fn SoftwareUpdate() -> Element {
             span { class: LABEL, "{label}" }
             span {
                 class: "sidebar-badge ml-auto shrink-0 rounded-[10px] bg-key-bg px-[7px] py-0.5 type-subhead-emphasized text-white",
-                title: "Ciel {version} is available",
+                title: fill("Ciel {version} is available", &[("version", &version)]),
                 "{version}"
             }
         }

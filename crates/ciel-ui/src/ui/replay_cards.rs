@@ -6,6 +6,7 @@ use dioxus::prelude::*;
 
 use serde_json::Value;
 
+use crate::i18n::tr;
 use crate::{
     look::Looks,
     pages::{party::NICKNAME, replay::Story},
@@ -32,7 +33,7 @@ fn highlights(summary: &Summary, period: Period) -> Vec<Highlight> {
     }
     let mut cards = vec![Highlight {
         page: "minutes",
-        label: "Minutes of music",
+        label: tr("Minutes of music"),
         value: thousands(summary.total_ms / 60_000),
         detail: format!("{} · {}", plays(summary.plays), period.label(Local::now())),
     }];
@@ -40,7 +41,7 @@ fn highlights(summary: &Summary, period: Period) -> Vec<Highlight> {
     if let Some(song) = summary.songs.first() {
         cards.push(Highlight {
             page: "songs",
-            label: "Top song",
+            label: tr("Top song"),
             value: song.title.clone(),
             detail: format!("{} · {}", subtitle(&song.subtitle), plays(song.plays)),
         });
@@ -48,7 +49,7 @@ fn highlights(summary: &Summary, period: Period) -> Vec<Highlight> {
     if let Some(artist) = summary.artists.first() {
         cards.push(Highlight {
             page: "artists",
-            label: "Top artist",
+            label: tr("Top artist"),
             value: artist.title.clone(),
             detail: format!("{} · {}", listening(artist.ms), plays(artist.plays)),
         });
@@ -56,7 +57,7 @@ fn highlights(summary: &Summary, period: Period) -> Vec<Highlight> {
     if let Some(album) = summary.albums.first() {
         cards.push(Highlight {
             page: "albums",
-            label: "Top album",
+            label: tr("Top album"),
             value: album.title.clone(),
             detail: format!("{} · {}", subtitle(&album.subtitle), listening(album.ms)),
         });
@@ -77,7 +78,7 @@ pub fn ReplayCards(period: Period) -> Element {
         .map(str::to_owned);
     let holder = holder
         .filter(|name| !name.trim().is_empty())
-        .unwrap_or_else(|| "Ciel Listener".to_owned());
+        .unwrap_or_else(|| tr("Ciel Listener").to_owned());
     let Looks(looks) = use_context();
     let summary = runtime.replay().summary(period);
     let cards = highlights(&summary, period);
@@ -89,7 +90,7 @@ pub fn ReplayCards(period: Period) -> Element {
     let accent = looks.read().accent.clone();
     let tint = ribbon::tint(&accent);
     rsx! {
-        div { class: "replay-card-row flex snap-x snap-mandatory gap-3 overflow-x-auto py-3", "aria-label": "Wrapped highlights",
+        div { class: "replay-card-row flex snap-x snap-mandatory gap-3 overflow-x-auto py-3", "aria-label": tr("Wrapped highlights"),
             for card in cards {
                 button {
                     key: "{card.label}",
@@ -99,7 +100,7 @@ pub fn ReplayCards(period: Period) -> Element {
                     div { "aria-hidden": "true", class: "pointer-events-none overflow-hidden bg-[#02040a] absolute inset-0", "data-ribbon": "{tint}" }
                     span { "aria-hidden": "true", class: "absolute inset-0 bg-[linear-gradient(rgba(0,0,0,.18),rgba(0,0,0,.30)_55%,rgba(0,0,0,.55))]" }
                     span { class: "relative flex items-start justify-between gap-2",
-                        span { class: "text-[11px] font-bold uppercase leading-[13px] tracking-[1.4px] text-white/75", "How you listened" }
+                        span { class: "text-[11px] font-bold uppercase leading-[13px] tracking-[1.4px] text-white/75", {tr("How you listened")} }
                         span { "aria-hidden": "true", class: "replay-card-logo h-[22px] w-[34px] flex-none" }
                     }
                     span { class: "flex-1" }
@@ -115,7 +116,7 @@ pub fn ReplayCards(period: Period) -> Element {
                         }
                         if let Some(since) = since.clone() {
                             span { class: "flex-none text-right",
-                                span { class: "block text-[7px] font-medium uppercase leading-2 tracking-[.8px] text-white/55", "Listening since" }
+                                span { class: "block text-[7px] font-medium uppercase leading-2 tracking-[.8px] text-white/55", {tr("Listening since")} }
                                 span { class: "replay-emboss block font-mono text-[12px] font-semibold tracking-[1.6px]", "{since}" }
                             }
                         }

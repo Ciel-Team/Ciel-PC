@@ -14,6 +14,7 @@ use ciel_core::{
 use ciel_runtime::{Runtime, files, files::Saved};
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     nav::Route,
     state::{Heard, SavedChanged, use_runtime},
@@ -69,7 +70,7 @@ pub struct View {
 
 pub fn source() -> Source {
     Source {
-        title: "Downloads".to_owned(),
+        title: tr("Downloads").to_owned(),
         kind: SourceKind::Other,
         id: None,
     }
@@ -102,17 +103,26 @@ fn duration(seconds: f64) -> String {
     let seconds = seconds.max(0.0).round() as u64;
     let minutes = (seconds + 30) / 60;
     match (seconds, minutes / 60, minutes % 60) {
-        (0, ..) => "0 min".to_owned(),
-        (1..60, ..) => format!("{seconds} sec"),
-        (_, 0, _) => format!("{minutes} min"),
-        (_, hours, 0) => format!("{hours} hr"),
-        (_, hours, rest) => format!("{hours} hr {rest} min"),
+        (0, ..) => tr("0 min").to_owned(),
+        (1..60, ..) => fill("{seconds} sec", &[("seconds", &seconds)]),
+        (_, 0, _) => fill("{minutes} min", &[("minutes", &minutes)]),
+        (_, hours, 0) => fill("{hours} hr", &[("hours", &hours)]),
+        (_, hours, rest) => fill(
+            "{hours} hr {rest} min",
+            &[("hours", &hours), ("rest", &rest)],
+        ),
     }
 }
 
 fn count(n: usize, what: &str) -> String {
-    let s = if n == 1 { "" } else { "s" };
-    format!("{n} {what}{s}")
+    let (one, many) = match what {
+        "song" => ("1 song", "{count} songs"),
+        _ => ("1 album", "{count} albums"),
+    };
+    match n {
+        1 => tr(one).to_owned(),
+        _ => fill(many, &[("count", &n)]),
+    }
 }
 
 /// Songs matching the search, in the chosen order.
@@ -160,7 +170,7 @@ pub fn remove(
         let gone = tokio::task::spawn_blocking(move || files::delete(&downloads, &paths)).await;
         toasts.say(match gone {
             Ok(Ok(())) => done,
-            _ => "Couldn’t remove the download".to_owned(),
+            _ => tr("Couldn’t remove the download").to_owned(),
         });
         *changed.write() += 1;
     });
@@ -215,9 +225,9 @@ pub fn Downloads() -> Element {
         .collect::<Vec<_>>()
         .join(" · ");
     let counts = [
-        (Tab::Songs, "Songs", listed.len()),
-        (Tab::Artists, "Artists", artists.len()),
-        (Tab::Albums, "Albums", albums.len()),
+        (Tab::Songs, tr("Songs"), listed.len()),
+        (Tab::Artists, tr("Artists"), artists.len()),
+        (Tab::Albums, tr("Albums"), albums.len()),
     ];
     rsx! {
         div { class: "pb-24",
@@ -233,7 +243,7 @@ pub fn Downloads() -> Element {
                 div {
                     class: "inline-flex items-center gap-0.5 rounded-pill bg-quinary p-[3px] shadow-[inset_0_0_0_0.75px_var(--systemQuaternary)]",
                     role: "tablist",
-                    "aria-label": "Downloads views",
+                    "aria-label": tr("Downloads views"),
                     for (tab, label, number) in counts {
                         {
                             let active = (view.tab)() == tab;
@@ -266,7 +276,7 @@ pub fn Downloads() -> Element {
                 hero::Nothing { view }
             } else if listed.is_empty() {
                 div { class: "mx-(--body-gutter) py-14 text-center type-body text-secondary",
-                    "No downloaded music matching “{words}”"
+                    {fill("No downloaded music matching “{words}”", &[("words", &words)])}
                 }
             } else if (view.tab)() == Tab::Songs {
                 if (view.grid)() {
@@ -280,13 +290,13 @@ pub fn Downloads() -> Element {
                 groups::Groups { groups: artists, round: true, grid: (view.grid)() }
             }
             if !all.is_empty() {
-                footer { class: FOOTER, p { "Stored locally in Music/Ciel" } }
+                footer { class: FOOTER, p { {tr("Stored locally in Music/Ciel")} } }
             }
             if (view.clearing)() {
                 ConfirmDialog {
-                    title: "Remove all downloaded songs?",
-                    description: "This deletes {count(all.len(), \"saved audio file\")} along with downloaded lyrics and animated art sidecars from Music/Ciel.",
-                    confirm: "Remove All",
+                    title: tr("Remove all downloaded songs?"),
+                    description: fill(if all.len() == 1 { "This deletes 1 saved audio file along with downloaded lyrics and animated art sidecars from Music/Ciel." } else { "This deletes {count} saved audio files along with downloaded lyrics and animated art sidecars from Music/Ciel." }, &[("count", &all.len())]),
+                    confirm: tr("Remove All"),
                     oncancel: {
                         let mut clearing = view.clearing;
                         move |()| clearing.set(false)
@@ -295,7 +305,7 @@ pub fn Downloads() -> Element {
                         let mut clearing = view.clearing;
                         clearing.set(false);
                         let paths = all.iter().map(|s| s.path.clone()).collect();
-                        let done = "Removed all downloads".to_owned();
+                        let done = tr("Removed all downloads").to_owned();
                         remove(runtime.clone(), paths, done, toasts, changed);
                     },
                 }

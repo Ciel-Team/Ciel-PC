@@ -6,6 +6,7 @@ use ciel_runtime::player::{Device, outputs, read_exclusive, read_exclusive_devic
 use dioxus::prelude::*;
 
 use super::super::kit::{CONTROL_ROW, FOOTER, GROUP, HEADING, LiquidSwitch, ROW_DETAIL, ROW_ICON};
+use crate::i18n::tr;
 use crate::{
     icons::Icon,
     state::use_runtime,
@@ -17,14 +18,14 @@ const DEFAULT: &str = "__auto__";
 
 /// The list entries: default, each device and its type, and the chosen one if it is gone.
 fn options(devices: &[Device], chosen: Option<&str>) -> Vec<(String, String)> {
-    let mut all = vec![(DEFAULT.to_owned(), "Windows default output".to_owned())];
+    let mut all = vec![(DEFAULT.to_owned(), tr("Windows default output").to_owned())];
     for device in devices {
         let tags = [
             device
                 .external
-                .then_some(if device.usb { "USB" } else { "External" }),
+                .then_some(if device.usb { "USB" } else { tr("External") }),
             device.bluetooth.then_some("Bluetooth"),
-            device.default.then_some("Default"),
+            device.default.then_some(tr("Default")),
         ];
         let tags: Vec<&str> = tags.into_iter().flatten().collect();
         let label = match tags.is_empty() {
@@ -38,7 +39,7 @@ fn options(devices: &[Device], chosen: Option<&str>) -> Vec<(String, String)> {
     {
         all.push((
             chosen.to_owned(),
-            "Disconnected / unsupported device".to_owned(),
+            tr("Disconnected / unsupported device").to_owned(),
         ));
     }
     all
@@ -95,27 +96,27 @@ pub fn Exclusive() -> Element {
         .as_ref()
         .is_some_and(|chosen| !list.iter().any(|device| device.id == *chosen));
     let summary = match () {
-        () if !on() => "Off — standard system audio mixer".to_owned(),
+        () if !on() => tr("Off — standard system audio mixer").to_owned(),
         () if !status.read().is_empty() => status(),
-        () if list.is_empty() => "No Windows audio outputs found".to_owned(),
-        () if gone => "Selected output is disconnected".to_owned(),
-        () => "Standby — attempts exclusive output on supported tracks".to_owned(),
+        () if list.is_empty() => tr("No Windows audio outputs found").to_owned(),
+        () if gone => tr("Selected output is disconnected").to_owned(),
+        () => tr("Standby — attempts exclusive output on supported tracks").to_owned(),
     };
     let choices = options(&list, chosen.read().as_deref());
     let value = chosen().unwrap_or_else(|| DEFAULT.to_owned());
     let set = runtime.clone();
     rsx! {
         div { class: "mt-5",
-            h2 { class: HEADING, "Exclusive audio output" }
+            h2 { class: HEADING, {tr("Exclusive audio output")} }
             section { class: GROUP,
                 label { class: CONTROL_ROW,
                     span { class: ROW_ICON, "aria-hidden": "true", LosslessWave {} }
                     span { class: "flex-1",
-                        span { class: "block", "WASAPI Exclusive" }
-                        span { class: ROW_DETAIL, "Open the selected Windows output in exclusive mode at Ciel’s 48 kHz." }
+                        span { class: "block", {tr("WASAPI Exclusive")} }
+                        span { class: ROW_DETAIL, {tr("Open the selected Windows output in exclusive mode at Ciel’s 48 kHz.")} }
                     }
                     LiquidSwitch {
-                        label: "WASAPI Exclusive",
+                        label: tr("WASAPI Exclusive"),
                         checked: on(),
                         onchange: move |to| {
                             runtime.player().set_exclusive(to);
@@ -125,9 +126,9 @@ pub fn Exclusive() -> Element {
                 }
                 label { class: CONTROL_ROW,
                     span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "SpeakerWave2", size: 18 } }
-                    span { class: "flex-1", "Output DAC / Speaker" }
+                    span { class: "flex-1", {tr("Output DAC / Speaker")} }
                     Select {
-                        label: "Output DAC / Speaker",
+                        label: tr("Output DAC / Speaker"),
                         value,
                         options: choices,
                         onchange: move |next: String| {
@@ -140,13 +141,13 @@ pub fn Exclusive() -> Element {
                 div { class: CONTROL_ROW,
                     span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "ArrowClockwise", size: 18 } }
                     span { class: "flex-1",
-                        span { class: "block", "Status" }
+                        span { class: "block", {tr("Status")} }
                         span { class: "mt-0.5 block type-caption-1 font-normal text-secondary", "{summary}" }
                     }
                 }
             }
             p { class: FOOTER,
-                "Takes over the device: no volume or effects. Falls back if a format won’t work."
+                {tr("Takes over the device: no volume or effects. Falls back if a format won’t work.")}
             }
         }
     }

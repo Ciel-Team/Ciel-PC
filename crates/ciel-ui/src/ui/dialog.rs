@@ -1,5 +1,6 @@
 //! The popup dialog, and the confirm dialog.
 
+use crate::i18n::tr;
 use dioxus::prelude::*;
 
 const CARD: &str = "ciel-dialog flex max-h-[calc(100dvh-32px)] w-[min(420px,calc(100vw-32px))] animate-zoom flex-col gap-4 overflow-y-auto overscroll-contain rounded-[20px] bg-page p-6 shadow-glass [&>*]:shrink-0";
@@ -97,7 +98,7 @@ pub fn ConfirmDialog(
             description,
             onclose: oncancel,
             actions: rsx! {
-                DialogButton { onclick: move |()| oncancel.call(()), "Cancel" }
+                DialogButton { onclick: move |()| oncancel.call(()), {tr("Cancel")} }
                 DialogButton { primary: true, focused: true, onclick: move |()| onconfirm.call(()), "{confirm}" }
             },
             if let Some(mut remember) = remember {
@@ -108,7 +109,7 @@ pub fn ConfirmDialog(
                         checked: remember(),
                         onchange: move |event| remember.set(event.checked()),
                     }
-                    "Don’t show this again"
+                    {tr("Don’t show this again")}
                 }
             }
         }

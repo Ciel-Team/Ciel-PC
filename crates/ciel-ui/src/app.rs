@@ -6,6 +6,7 @@ use ciel_core::lyrics::{Finder, Settings};
 use dioxus::prelude::*;
 use serde_json::Value;
 
+use crate::i18n::{fill, tr};
 #[cfg(windows)]
 use crate::player::{TASKBAR, Taskbar, TaskbarOn};
 use crate::{
@@ -196,8 +197,11 @@ fn use_shared() -> Shared {
     use_hook(|| {
         if let Some(carried) = runtime.carried() {
             toasts.say(match (carried.sessions, carried.songs) {
-                (0, 0) => "Brought your settings over from Ciel 2".to_owned(),
-                (plays, songs) => format!("Brought over from Ciel 2: {plays} plays, {songs} songs"),
+                (0, 0) => tr("Brought your settings over from Ciel 2").to_owned(),
+                (plays, songs) => fill(
+                    "Brought over from Ciel 2: {plays} plays, {songs} songs",
+                    &[("plays", &plays), ("songs", &songs)],
+                ),
             });
         }
     });

@@ -26,12 +26,13 @@ mod tone;
 
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     fresh::ResetRow,
     icons::Icon,
     nav::{Route, use_nav},
     state::use_runtime,
-    ui::devices::Phones,
+    ui::{devices::Phones, search_bar::ScrollSearchBar},
 };
 use kit::{FIRST_HEADING, Frame, GROUP, HEADING, LinkRow};
 
@@ -49,11 +50,13 @@ pub enum Which {
     AudioLab,
 }
 
-const DESKTOP_DETAIL: &str = if cfg!(target_os = "macos") {
-    "Menu bar"
-} else {
-    "System tray"
-};
+fn desktop_detail() -> &'static str {
+    if cfg!(target_os = "macos") {
+        tr("Menu bar")
+    } else {
+        tr("System tray")
+    }
+}
 
 /// A row's icon on the list, the same size as an integration's.
 fn lead(name: &'static str) -> Option<Element> {
@@ -70,8 +73,11 @@ pub fn Settings() -> Element {
     let addons = use_hook(|| runtime.online().addons());
 
     let q = query().trim().to_lowercase();
-    let matches = |title: &str| q.is_empty() || title.to_lowercase().contains(&q);
-    let any_of = |titles: &[&str]| titles.iter().any(|title| matches(title));
+    // Either the English name or the one shown finds a section.
+    let matches = |title: &'static str| {
+        q.is_empty() || title.to_lowercase().contains(&q) || tr(title).to_lowercase().contains(&q)
+    };
+    let any_of = |titles: &[&'static str]| titles.iter().any(|title| matches(title));
     let account = any_of(&["Accounts", "Account & Integrations"]);
     let together = matches("Listen Together");
     let connect = matches("Connect to Phone");
@@ -96,8 +102,8 @@ pub fn Settings() -> Element {
 
     let on = addons.iter().filter(|addon| addon.enabled).count();
     let sources_value = match on {
-        _ if addons.is_empty() => "None".to_owned(),
-        on => format!("{on} on"),
+        _ if addons.is_empty() => tr("None").to_owned(),
+        on => fill("{on} on", &[("on", &on)]),
     };
     let view = phones();
     let connected: Vec<&str> = view
@@ -107,19 +113,21 @@ pub fn Settings() -> Element {
         .map(|device| device.name.as_str())
         .collect();
     let connect_value = match () {
-        () if !view.enabled => "Off".to_owned(),
-        () if !connected.is_empty() => format!("Connected to {}", connected.join(", ")),
-        () => "Play on your phone over Wi-Fi, hotspot or USB".to_owned(),
+        () if !view.enabled => tr("Off").to_owned(),
+        () if !connected.is_empty() => {
+            fill("Connected to {names}", &[("names", &connected.join(", "))])
+        }
+        () => tr("Play on your phone over Wi-Fi, hotspot or USB").to_owned(),
     };
     let party_value = party.map_or_else(
-        || "Listen in sync with friends".to_owned(),
-        |code| format!("In party {code}"),
+        || tr("Listen in sync with friends").to_owned(),
+        |code| fill("In party {code}", &[("code", &code)]),
     );
     let open = move |which| nav.go(Route::Setting(which));
 
     rsx! {
-        Frame { title: "Settings", back: false,
-            div { class: "relative mb-3",
+        Frame { title: tr("Settings"), back: false,
+            ScrollSearchBar { in_page: true,
                 form {
                     class: "relative flex items-center",
                     role: "search",
@@ -129,8 +137,8 @@ pub fn Settings() -> Element {
                         class: "h-11 w-full rounded-pill border border-search-border bg-page pr-11 pl-9 type-body text-primary placeholder:text-tertiary [&::-webkit-search-cancel-button]:hidden",
                         r#type: "search",
                         value: "{query}",
-                        placeholder: "Search settings",
-                        "aria-label": "Search settings",
+                        placeholder: tr("Search settings"),
+                        "aria-label": tr("Search settings"),
                         autocomplete: "off",
                         spellcheck: "false",
                         onkeydown: crate::keys::stay,
@@ -140,7 +148,7 @@ pub fn Settings() -> Element {
                         button {
                             r#type: "button",
                             class: "absolute right-1 grid size-9 place-items-center rounded-full text-secondary hover:text-primary",
-                            "aria-label": "Clear",
+                            "aria-label": tr("Clear"),
                             onclick: move |_| query.set(String::new()),
                             Icon { name: "Xmark", size: 12 }
                         }
@@ -148,65 +156,65 @@ pub fn Settings() -> Element {
                 }
             }
             if accounts {
-                h2 { class: FIRST_HEADING, "Accounts" }
+                h2 { class: FIRST_HEADING, {tr("Accounts")} }
                 section { class: "{GROUP} mb-4",
                     if account {
-                        LinkRow { lead: lead("Person"), title: "Account & Integrations",
-                            value: "YouTube Music, Spotify, Discord and more",
+                        LinkRow { lead: lead("Person"), title: tr("Account & Integrations"),
+                            value: tr("YouTube Music, Spotify, Discord and more"),
                             onclick: move |()| open(Which::Account) }
                     }
                     if together {
-                        LinkRow { lead: lead("Person2"), title: "Listen Together", value: party_value,
+                        LinkRow { lead: lead("Person2"), title: tr("Listen Together"), value: party_value,
                             onclick: move |()| nav.go(Route::Party) }
                     }
                     if connect {
-                        LinkRow { lead: lead("Laptopcomputer"), title: "Connect to Phone", value: connect_value,
+                        LinkRow { lead: lead("Laptopcomputer"), title: tr("Connect to Phone"), value: connect_value,
                             onclick: move |()| open(Which::Connect) }
                     }
                 }
             }
             if general {
-                h2 { class: if accounts { HEADING } else { FIRST_HEADING }, "General" }
+                h2 { class: if accounts { HEADING } else { FIRST_HEADING }, {tr("General")} }
                 section { class: "{GROUP} mb-4",
                     if sources {
-                        LinkRow { lead: lead("Puzzlepiece"), title: "Addons", value: sources_value,
+                        LinkRow { lead: lead("Puzzlepiece"), title: tr("Addons"), value: sources_value,
                             onclick: move |()| open(Which::Addons) }
                     }
                     if downloads {
-                        LinkRow { lead: lead("ArrowDownCircle"), title: "Downloads", value: "Offline playback",
+                        LinkRow { lead: lead("ArrowDownCircle"), title: tr("Downloads"), value: tr("Offline playback"),
                             onclick: move |()| open(Which::Downloads) }
                     }
                     if playback {
-                        LinkRow { lead: lead("PlayCircleFill"), title: "Playback", value: "Autoplay, crossfade, Automix",
+                        LinkRow { lead: lead("PlayCircleFill"), title: tr("Playback"), value: tr("Autoplay, crossfade, Automix"),
                             onclick: move |()| open(Which::Playback) }
                     }
                     if audio {
-                        LinkRow { lead: lead("Waveform"), title: "Audio Lab", value: "Spatial, 8D, reverb, equalizer",
+                        LinkRow { lead: lead("Waveform"), title: tr("Audio Lab"), value: tr("Spatial, 8D, reverb, equalizer"),
                             onclick: move |()| open(Which::AudioLab) }
                     }
                     if content {
-                        LinkRow { lead: lead("Video"), title: "Content Preference", value: "Music-only playback",
+                        LinkRow { lead: lead("Video"), title: tr("Content Preference"), value: tr("Music-only playback"),
                             onclick: move |()| open(Which::Content) }
                     }
                     if appearance {
-                        LinkRow { lead: lead("Paintpalette"), title: "Appearance", value: "Theme and artwork",
+                        LinkRow { lead: lead("Paintpalette"), title: tr("Appearance"), value: tr("Theme and artwork"),
                             onclick: move |()| open(Which::Appearance) }
                     }
                     if desktop {
-                        LinkRow { lead: lead("Desktopcomputer"), title: "Desktop", value: DESKTOP_DETAIL,
+                        LinkRow { lead: lead("Desktopcomputer"), title: tr("Desktop"), value: desktop_detail(),
                             onclick: move |()| open(Which::Desktop) }
                     }
                 }
             }
             if replay {
-                h2 { class: HEADING, "Your Data" }
+                h2 { class: HEADING, {tr("Your Data")} }
                 section { class: "{GROUP} mb-4",
-                    LinkRow { lead: lead("Waveform"), title: "Wrapped", value: "Your listening history and statistics",
+                    LinkRow { lead: lead("Waveform"), title: tr("Wrapped"), value: tr("Your listening history and statistics"),
                         onclick: move |()| nav.go(Route::Replay) }
                 }
             }
             if misc {
-                h2 { class: HEADING, "Miscellaneous" }
+                h2 { class: HEADING, {tr("Miscellaneous")} }
                 section { class: "{GROUP} mb-4",
                     if rollback {
                         desktop::Rollback {}
@@ -217,7 +225,7 @@ pub fn Settings() -> Element {
                 }
             }
             if !q.is_empty() && !accounts && !general && !replay && !misc {
-                p { class: "py-10 text-center type-body text-secondary", "No settings match “{query().trim()}”" }
+                p { class: "py-10 text-center type-body text-secondary", {fill("No settings match “{trim}”", &[("trim", &query().trim())])} }
             }
             if q.is_empty() {
                 credit::Credit {}

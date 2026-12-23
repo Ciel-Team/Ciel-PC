@@ -6,6 +6,7 @@ use ciel_runtime::player::tracklog;
 use dioxus::{core::spawn_forever, prelude::*};
 
 use super::Page;
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     player::{MiniMode, MixOpen},
@@ -61,7 +62,7 @@ pub fn Top(track: Track, onclose: EventHandler<()>) -> Element {
                 onclose.call(());
                 mini.open();
             },
-            "Open mini player"
+            {tr("Open mini player")}
         }
         if version || copy {
             MenuSeparator {}
@@ -85,7 +86,9 @@ fn Copy(track: Track, on_addon: bool, video: bool, onclose: EventHandler<()>) ->
     if on_addon {
         // The stream's words end with where it is from.
         let from = stream.rsplit(" · ").next().filter(|from| !from.is_empty());
-        let from = from.map_or_else(String::new, |from| format!("Playing from {from}"));
+        let from = from.map_or_else(String::new, |from| {
+            fill("Playing from {from}", &[("from", &from)])
+        });
         return rsx! {
             MenuItem {
                 symbol: "Sparkles",
@@ -93,23 +96,23 @@ fn Copy(track: Track, on_addon: bool, video: bool, onclose: EventHandler<()>) ->
                 onselect: move |()| {
                     onclose.call(());
                     runtime.player().revert(runtime.online(), &track.video_id);
-                    toasts.say("Back to YouTube’s original");
+                    toasts.say(tr("Back to YouTube’s original"));
                 },
-                "Revert to Original"
+                {tr("Revert to Original")}
             }
         };
     }
     let why = match (video, stream.is_empty()) {
-        (true, _) => "Music videos play from YouTube",
-        (false, true) => "Waiting for the stream…",
+        (true, _) => tr("Music videos play from YouTube"),
+        (false, true) => tr("Waiting for the stream…"),
         (false, false) => "",
     };
     let upgrading = runtime.online().upgrading(&track.video_id);
     let nothing = runtime.online().nothing_better(&track.video_id);
     let label = match () {
-        () if upgrading => "Upgrading Quality…",
-        () if nothing => "No Better Copy Found",
-        () => "Upgrade Quality",
+        () if upgrading => tr("Upgrading Quality…"),
+        () if nothing => tr("No Better Copy Found"),
+        () => tr("Upgrade Quality"),
     };
     rsx! {
         MenuItem {
@@ -118,7 +121,7 @@ fn Copy(track: Track, on_addon: bool, video: bool, onclose: EventHandler<()>) ->
             disabled: upgrading || nothing || !why.is_empty(),
             onselect: move |()| {
                 onclose.call(());
-                toasts.say("Looking for a better copy…");
+                toasts.say(tr("Looking for a better copy…"));
                 let (runtime, track, stream) = (runtime.clone(), track.clone(), stream.clone());
                 let seconds = f64::from(heard.now.peek().duration);
                 spawn_forever(async move {
@@ -127,8 +130,8 @@ fn Copy(track: Track, on_addon: bool, video: bool, onclose: EventHandler<()>) ->
                         player.upgrade(runtime.online(), &track, Some(&stream), seconds)
                     });
                     toasts.say(match upgraded.await {
-                        Ok(true) => "Upgraded to the addon’s copy",
-                        _ => "No better copy found",
+                        Ok(true) => tr("Upgraded to the addon’s copy"),
+                        _ => tr("No better copy found"),
                     });
                 });
             },
@@ -144,12 +147,12 @@ fn Version(track: Track, found: Option<Found>, onclose: EventHandler<()>) -> Ele
     let video = video_of(&track, found.as_ref());
     let other = found.as_ref().and_then(|(_, other)| other.clone());
     let label = match (found.is_some() && other.is_none(), video) {
-        (true, true) => "No Audio Version",
-        (true, false) => "No Video Version",
-        (false, true) => "Convert to Audio",
-        (false, false) => "Convert to Video",
+        (true, true) => tr("No Audio Version"),
+        (true, false) => tr("No Video Version"),
+        (false, true) => tr("Convert to Audio"),
+        (false, false) => tr("Convert to Video"),
     };
-    let symbol = if video { "MusicNote" } else { "Video" };
+    let symbol = if video { "MusicNote" } else { tr("Video") };
     rsx! {
         MenuItem {
             symbol,
@@ -181,8 +184,8 @@ pub(super) fn Settings(
         heard.now.read().sleep_left,
         heard.now.read().sleep_after_song,
     ) {
-        (Some(_), _) => "On",
-        (None, true) => "After this song",
+        (Some(_), _) => tr("On"),
+        (None, true) => tr("After this song"),
         (None, false) => "",
     };
     let automix = heard.now.read().automix;
@@ -194,14 +197,14 @@ pub(super) fn Settings(
             description: offset,
             trailing: chevron(),
             onselect: move |()| onpage.call(Page::Offset),
-            "Lyrics offset"
+            {tr("Lyrics offset")}
         }
         MenuItem {
             symbol: "MoonZzz",
             description: timer,
             trailing: chevron(),
             onselect: move |()| onpage.call(Page::Sleep),
-            "Sleep timer"
+            {tr("Sleep timer")}
         }
         if automix {
             MenuItem {
@@ -210,7 +213,7 @@ pub(super) fn Settings(
                     onclose.call(());
                     mix.set(true);
                 },
-                "Automix overview"
+                {tr("Automix overview")}
             }
         }
         MenuItem {
@@ -219,10 +222,10 @@ pub(super) fn Settings(
                 onclose.call(());
                 let (lines, text) = log(&track, &heard);
                 crate::actions::copy_text(&text);
-                let s = if lines == 1 { "" } else { "s" };
-                toasts.say(format!("Copied {lines} log line{s}"));
+                let said = if lines == 1 { "Copied 1 log line" } else { "Copied {lines} log lines" };
+                toasts.say(fill(said, &[("lines", &lines)]));
             },
-            "Copy log"
+            {tr("Copy log")}
         }
     }
 }
@@ -267,12 +270,12 @@ pub fn Report(track: Track, onclose: EventHandler<()>) -> Element {
                     runtime.next();
                 }
                 let said = match reported {
-                    true => "AI report removed",
-                    false => "Artist hidden from recommendations",
+                    true => tr("AI report removed"),
+                    false => tr("Artist hidden from recommendations"),
                 };
-                toasts.offer(said, "Undo", toggle);
+                toasts.offer(said, tr("Undo"), toggle);
             },
-            if reported { "Not AI after all" } else { "Report as AI" }
+            if reported { {tr("Not AI after all")} } else { {tr("Report as AI")} }
         }
     }
 }
