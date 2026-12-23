@@ -14,6 +14,7 @@ use dioxus::prelude::*;
 
 pub use playlist::SpotifyPlaylist;
 
+use crate::i18n::tr;
 use crate::{
     pages::{Header, browse::GRID, library::Row},
     sign_in,
@@ -112,18 +113,18 @@ pub fn SpotifyHome() -> Element {
     } = use_session();
     if name().is_none() {
         return rsx! {
-            Header { title: "Spotify" }
+            Header { title: tr("Spotify") }
             div { class: STATE,
-                p { class: "type-title-2-emphasized", "Sign in to Spotify" }
+                p { class: "type-title-2-emphasized", {tr("Sign in to Spotify")} }
                 p { class: "type-body-tall text-secondary",
-                    "Ciel uses the Spotify account you sign in to here."
+                    {tr("Ciel uses the Spotify account you sign in to here.")}
                 }
-                button { class: BUTTON, disabled: waiting(), onclick: move |_| sign_in.call(()), "Sign In" }
+                button { class: BUTTON, disabled: waiting(), onclick: move |_| sign_in.call(()), {tr("Sign In")} }
             }
         };
     }
     rsx! {
-        Header { title: "Spotify" }
+        Header { title: tr("Spotify") }
         Playlists { name }
     }
 }
@@ -170,21 +171,21 @@ fn Playlists(name: Signal<Option<String>>) -> Element {
         },
         Some(Ok(playlists)) => rsx! {
             if playlists.is_empty() {
-                Empty { title: "No playlists yet", detail: "" }
+                Empty { title: tr("No playlists yet"), detail: "" }
             } else {
                 div { class: "mx-(--body-gutter) mb-4",
                     if can_import {
                         div { class: "ciel-library-sections",
                             Row {
-                                title: "Bring in a Spotify playlist",
-                                detail: "Choose from your account and copy them to YouTube Music",
+                                title: tr("Bring in a Spotify playlist"),
+                                detail: tr("Choose from your account and copy them to YouTube Music"),
                                 icon: "TextBadgePlus",
                                 onclick: move |()| importing.set(true),
                             }
                         }
                     } else {
                         p { class: "type-callout text-secondary",
-                            "Sign in to YouTube Music to import these."
+                            {tr("Sign in to YouTube Music to import these.")}
                         }
                     }
                 }

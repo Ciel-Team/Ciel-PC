@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 use serde_json::{Value, json};
 
+use crate::i18n::tr;
 use crate::{state::use_runtime, ui::dialog::ConfirmDialog};
 
 /// Set once "Don't show this again" is ticked.
@@ -37,9 +38,9 @@ pub fn use_turn_on_automix() -> TurnOn {
     let dialog = rsx! {
         if asking() {
             ConfirmDialog {
-                title: "Automix Uses More Memory",
-                description: WARNING,
-                confirm: "Turn On Automix",
+                title: tr("Automix Uses More Memory"),
+                description: tr(WARNING),
+                confirm: tr("Turn On Automix"),
                 remember,
                 onconfirm: move |()| {
                     if *remember.peek() {

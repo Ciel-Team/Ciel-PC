@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{cards, cards::StoryPage, listening, poster::DRAW, story::use_artist_art};
+use crate::i18n::{fill, tr};
 use crate::{
     actions::copy_image,
     pages::party::NICKNAME,
@@ -55,31 +56,34 @@ fn words(s: &Summary, period: Period, page: Option<StoryPage>, holder: &str, sin
     let minutes = s.total_ms / 60_000;
     let since = match since {
         "" => String::new(),
-        since => format!(" · Listening since {since}"),
+        since => format!(
+            " · {}",
+            fill("Listening since {since}", &[("since", &since)])
+        ),
     };
     json!({
         "page": page,
-        "title": format!("Replay · {label}"),
+        "title": fill("Replay · {label}", &[("label", &label)]),
         "holder": format!("{holder}{since}"),
         "lead": lead,
         "hue": page.map_or(0.0, cards::hue),
         "minutes": thousands(minutes),
-        "counts": format!("{} plays · {} songs · {} artists", s.plays, s.songs.len(), s.artists.len()),
+        "counts": fill("{plays} plays · {songs} songs · {artists} artists", &[("plays", &s.plays), ("songs", &s.songs.len()), ("artists", &s.artists.len())]),
         "headline": page.map(|page| cards::headline(s, page, &label, period == Period::Week)),
         "songs": rows(&s.songs, 5),
         "artists": rows(&s.artists, 5),
         "albums": rows(&s.albums, 3),
         "shape": [
-            ["Songs", s.songs.len().to_string()],
-            ["Artists", s.artists.len().to_string()],
-            ["Albums", s.albums.len().to_string()],
-            ["Peak hour", peak],
-            ["Busiest day", day],
+            [tr("Songs"), s.songs.len().to_string()],
+            [tr("Artists"), s.artists.len().to_string()],
+            [tr("Albums"), s.albums.len().to_string()],
+            [tr("Peak hour"), peak],
+            [tr("Busiest day"), day],
         ],
         "facts": if page == Some("habits") {
-            json!([["Different albums", s.albums.len().to_string()], ["Busiest day", day], ["Your listening hours", peak]])
+            json!([[tr("Different albums"), s.albums.len().to_string()], [tr("Busiest day"), day], [tr("Your listening hours"), peak]])
         } else {
-            json!([["Minutes", minutes.to_string()], ["Top song", top(&s.songs)], ["Top artist", top(&s.artists)], ["Top album", top(&s.albums)]])
+            json!([[tr("Minutes"), minutes.to_string()], [tr("Top song"), top(&s.songs)], [tr("Top artist"), top(&s.artists)], [tr("Top album"), top(&s.albums)]])
         },
     })
 }
@@ -122,7 +126,7 @@ pub fn Share(
         let name = store.settings.get(NICKNAME).and_then(Value::as_str);
         match name.map(str::trim) {
             Some(name) if !name.is_empty() => name.to_owned(),
-            _ => "Ciel Listener".to_owned(),
+            _ => tr("Ciel Listener").to_owned(),
         }
     });
     let since = use_hook(|| {
@@ -151,48 +155,48 @@ pub fn Share(
     let (saving, sharing) = (ready.clone(), ready.clone());
     rsx! {
         Dialog {
-            title: "Share Replay",
-            description: if page.is_some() { "Share this moment from your Replay." } else { "Share a picture of your listening highlights." },
+            title: tr("Share Replay"),
+            description: if page.is_some() { tr("Share this moment from your Replay.") } else { tr("Share a picture of your listening highlights.") },
             onclose,
             actions: rsx! {
-                DialogButton { onclick: onclose, "Close" }
+                DialogButton { onclick: onclose, {tr("Close")} }
                 DialogButton { disabled: ready.is_none(),
                     onclick: move |()| {
                         let Some(poster) = saving.clone() else { return };
                         spawn(async move {
                             if let Err(problem) = save(poster).await {
                                 eprintln!("replay: {problem:#}");
-                                toasts.say("Couldn’t save the image");
+                                toasts.say(tr("Couldn’t save the image"));
                             }
                         });
                     },
-                    "Save image"
+                    {tr("Save image")}
                 }
                 DialogButton { primary: true, disabled: ready.is_none(),
                     onclick: move |()| {
                         let Some(poster) = &sharing else { return };
                         match copy(poster) {
-                            Ok(()) => toasts.say("Replay image copied"),
+                            Ok(()) => toasts.say(tr("Replay image copied")),
                             Err(problem) => {
                                 eprintln!("replay: {problem:#}");
-                                toasts.say("Couldn’t share the image");
+                                toasts.say(tr("Couldn’t share the image"));
                             }
                         }
                     },
-                    "Share"
+                    {tr("Share")}
                 }
             },
             div { class: "grid min-h-[180px] place-items-center",
                 match poster() {
                     Some(Ok(poster)) => rsx! {
-                        img { src: "{poster.url}", alt: "Replay image preview",
+                        img { src: "{poster.url}", alt: tr("Replay image preview"),
                             class: "max-h-[min(42dvh,320px)] rounded-[16px] shadow-glass",
                             class: if poster.wide { "aspect-[16/9] w-full" } else { "aspect-[9/16]" },
                         }
                     },
                     drawn => rsx! {
                         p { role: "status", class: "text-secondary",
-                            if drawn.is_some() { "Couldn’t create the image." } else { "Preparing image…" }
+                            if drawn.is_some() { {tr("Couldn’t create the image.")} } else { {tr("Preparing image…")} }
                         }
                     },
                 }

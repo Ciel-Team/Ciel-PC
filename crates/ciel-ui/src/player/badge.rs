@@ -5,6 +5,7 @@ use ciel_runtime::player::read_exclusive;
 use dioxus::prelude::*;
 
 use super::pipeline::{PipelineOpen, Quality, facts, quality};
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     state::{Heard, use_runtime},
@@ -45,8 +46,8 @@ pub fn QualityBadge(
     let exclusive = wave && read_exclusive(&runtime.online().store());
     let label = match called {
         _ if bit_perfect => "Bit-Perfect",
-        _ if exclusive => "Upgrading To Bit-Perfect",
-        _ if wave => "Upgrading quality",
+        _ if exclusive => tr("Upgrading To Bit-Perfect"),
+        _ if wave => tr("Upgrading quality"),
         Some(quality) => quality.label(),
         None => "",
     };
@@ -90,9 +91,12 @@ pub fn QualityBadge(
         true => {
             let device = output.strip_prefix("Active: ").unwrap_or_default();
             let device = device.rsplit_once(" · ").map_or("", |(device, _)| device);
-            format!("Bit-Perfect · WASAPI Exclusive ({device}) — Audio Pipeline")
+            fill(
+                "Bit-Perfect · WASAPI Exclusive ({device}) — Audio Pipeline",
+                &[("device", &device)],
+            )
         }
-        false => format!("{label} — Audio Pipeline"),
+        false => fill("{label} — Audio Pipeline", &[("label", &label)]),
     };
     let shape = match compact {
         true => {

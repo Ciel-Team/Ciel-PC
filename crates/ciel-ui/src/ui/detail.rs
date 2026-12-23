@@ -10,6 +10,7 @@ use ciel_core::{
 use ciel_runtime::own_library;
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     icons::Icon,
     state::{Heard, use_runtime},
@@ -103,7 +104,7 @@ pub fn DetailHeader(
                 }
             }
             div { class: "mt-3.5 flex flex-wrap items-center gap-3.5 self-end [grid-area:actions] max-md:mt-5 max-md:justify-center",
-                button { class: CIRCLE, "aria-label": "Shuffle", disabled: !can_play,
+                button { class: CIRCLE, "aria-label": tr("Shuffle"), disabled: !can_play,
                     onclick: move |_| {
                         let (runtime, tracks, from) = &shuffling;
                         runtime.shuffle_list(tracks.clone(), from.clone());
@@ -116,7 +117,7 @@ pub fn DetailHeader(
                         runtime.play_list(tracks.clone(), 0, from.clone());
                     },
                     Icon { name: "PlayFill", size: 18 }
-                    span { "Play" }
+                    span { {tr("Play")} }
                 }
                 Keep { page: page, kind }
                 {extra}
@@ -150,9 +151,9 @@ fn Keep(page: ReadSignal<Arc<ListPage>>, kind: SourceKind) -> Element {
         return rsx! {};
     };
     let label = if saved {
-        "Remove from Library"
+        tr("Remove from Library")
     } else {
-        "Add to Library"
+        tr("Add to Library")
     };
     let glyph = if saved { "Checkmark" } else { "Plus" };
     let toggle = move |_| {
@@ -186,7 +187,7 @@ fn Keep(page: ReadSignal<Arc<ListPage>>, kind: SourceKind) -> Element {
             });
             match done.await {
                 Ok(Ok(())) => kept.set(Some(!saved)),
-                _ => toasts.say("Couldn’t update your library"),
+                _ => toasts.say(tr("Couldn’t update your library")),
             }
             busy.set(false);
         });
@@ -196,7 +197,7 @@ fn Keep(page: ReadSignal<Arc<ListPage>>, kind: SourceKind) -> Element {
             class: CIRCLE,
             "aria-label": label,
             "aria-pressed": "{saved}",
-            title: if saved { "In your library" } else { "Add to Library" },
+            title: if saved { tr("In your library") } else { tr("Add to Library") },
             disabled: busy(),
             onclick: toggle,
             Icon { name: glyph, size: 18 }

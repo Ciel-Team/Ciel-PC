@@ -2,6 +2,7 @@
 
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::ui::shelf::{SECTION, Scroller};
 
 pub const STATE: &str =
@@ -14,7 +15,7 @@ pub const BLOCK: &str = "relative shrink-0 overflow-hidden rounded-[4px] bg-skel
 #[component]
 pub fn Loading() -> Element {
     rsx! {
-        div { role: "status", "aria-label": "Loading", "aria-busy": "true",
+        div { role: "status", "aria-label": tr("Loading"), "aria-busy": "true",
             for row in 0..2 {
                 section { key: "{row}", class: SECTION, "aria-hidden": "true",
                     div { class: "mx-(--body-gutter) mb-3.5 flex h-[22px] items-center",
@@ -39,9 +40,9 @@ pub fn Loading() -> Element {
 pub fn Failed(why: String, again: Callback<()>) -> Element {
     rsx! {
         div { class: STATE, role: "alert",
-            p { class: "type-title-2-emphasized", "Couldn’t load this page" }
+            p { class: "type-title-2-emphasized", {tr("Couldn’t load this page")} }
             p { class: "type-body-tall text-secondary", "{why}" }
-            button { class: BUTTON, onclick: move |_| again.call(()), "Try Again" }
+            button { class: BUTTON, onclick: move |_| again.call(()), {tr("Try Again")} }
         }
     }
 }

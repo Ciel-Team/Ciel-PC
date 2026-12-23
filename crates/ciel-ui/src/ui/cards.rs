@@ -9,6 +9,7 @@ use ciel_core::{
 use ciel_runtime::Runtime;
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     actions,
     icons::Icon,
@@ -51,7 +52,7 @@ pub fn PlayingIndicator(playing: bool, #[props(default)] class: &'static str) ->
         span {
             class: "inline-grid size-6 place-items-center rounded-[6px] bg-[rgb(0_0_0/0.52)] text-white {class}",
             role: "img",
-            "aria-label": "Now playing",
+            "aria-label": tr("Now playing"),
             span {
                 class: "ciel-bars inline-flex h-[14px] w-[13px] items-end gap-[2px]",
                 "data-playing": playing.then_some("true"),
@@ -119,7 +120,7 @@ fn LockupArtwork(item: Item, width: u32, aspect: f64) -> Element {
             } else {
                 button {
                     class: OVERLAY,
-                    "aria-label": "Play {item.title}",
+                    "aria-label": fill("Play {title}", &[("title", &item.title)]),
                     onclick: move |_| start(&open.0, nav, &open.2, &open.1),
                 }
             }
@@ -127,7 +128,7 @@ fn LockupArtwork(item: Item, width: u32, aspect: f64) -> Element {
                 if plays {
                     button {
                         class: PLATTER,
-                        "aria-label": "Play {item.title}",
+                        "aria-label": fill("Play {title}", &[("title", &item.title)]),
                         onclick: move |event: MouseEvent| {
                             event.stop_propagation();
                             start(&platter.0, nav, &platter.2, &platter.1);
@@ -139,7 +140,7 @@ fn LockupArtwork(item: Item, width: u32, aspect: f64) -> Element {
             if let Some(track) = track.filter(|_| plays) {
                 button {
                     class: CARD_MORE,
-                    "aria-label": "More options for {track.title}",
+                    "aria-label": fill("More options for {title}", &[("title", &track.title)]),
                     onclick: move |event: MouseEvent| {
                         event.stop_propagation();
                         menu.show(track.clone(), &event);
@@ -265,7 +266,7 @@ fn TrackCard(track: Track, onplay: Callback<()>) -> Element {
         ..Item::default()
     };
     let (asked, more) = (track.clone(), track.clone());
-    let label = if playing { "Pause" } else { "Play" };
+    let label = if playing { tr("Pause") } else { tr("Play") };
     let symbol = if playing { "PauseFill" } else { "PlayFill" };
     rsx! {
         div {
@@ -310,7 +311,7 @@ fn TrackCard(track: Track, onplay: Callback<()>) -> Element {
             }
             button {
                 class: ROW_MORE,
-                "aria-label": "More options for {track.title}",
+                "aria-label": fill("More options for {title}", &[("title", &track.title)]),
                 onclick: move |event: MouseEvent| {
                     event.stop_propagation();
                     menu.show(more.clone(), &event);

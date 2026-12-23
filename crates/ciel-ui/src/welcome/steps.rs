@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 
 use super::Back;
+use crate::i18n::tr;
 use crate::{
     account::{Epoch, use_account_changed, use_sign_in},
     look::{Look, Looks},
@@ -34,13 +35,13 @@ pub fn Connect(onback: EventHandler<()>, onnext: EventHandler<()>) -> Element {
     rsx! {
         section { class: "ciel-welcome-content ciel-artists", "aria-labelledby": "connect-title",
             Back { onback }
-            h1 { id: "connect-title", "Link your YouTube account" }
-            p { "Bring over your library, playlists and mixes, and listen along with friends." }
+            h1 { id: "connect-title", {tr("Link your YouTube account")} }
+            p { {tr("Bring over your library, playlists and mixes, and listen along with friends.")} }
             button { class: "ciel-enter", r#type: "button", disabled: waiting(),
                 onclick: move |_| sign_in.call(()),
-                "Sign in with Google"
+                {tr("Sign in with Google")}
             }
-            button { class: "ciel-later", r#type: "button", onclick: move |_| onnext.call(()), "Not now" }
+            button { class: "ciel-later", r#type: "button", onclick: move |_| onnext.call(()), {tr("Not now")} }
         }
     }
 }
@@ -62,11 +63,11 @@ pub fn Taste(onback: EventHandler<()>, onnext: EventHandler<()>) -> Element {
     rsx! {
         section { class: "ciel-welcome-content ciel-artists", "aria-labelledby": "taste-title",
             Back { onback }
-            h1 { id: "taste-title", "Make Ciel yours" }
+            h1 { id: "taste-title", {tr("Make Ciel yours")} }
             div { class: "ciel-taste-body",
-                h2 { class: "type-title-3-emphasized text-primary", "Appearance" }
-                div { role: "radiogroup", "aria-label": "Appearance", class: "mt-3 flex flex-wrap gap-1.5",
-                    for (value, label) in THEMES {
+                h2 { class: "type-title-3-emphasized text-primary", {tr("Appearance")} }
+                div { role: "radiogroup", "aria-label": tr("Appearance"), class: "mt-3 flex flex-wrap gap-1.5",
+                    for (value, label) in THEMES.map(|(value, label)| (value, tr(label))) {
                         button { key: "{value}", r#type: "button", role: "radio",
                             "aria-checked": "{look.theme == value}",
                             class: pill(look.theme == value),
@@ -81,8 +82,8 @@ pub fn Taste(onback: EventHandler<()>, onnext: EventHandler<()>) -> Element {
                 AccentPicker { look: look, onchange: keep }
                 section { class: GROUP,
                     Toggle {
-                        label: "Crossfade",
-                        detail: "Fades each song into the next",
+                        label: tr("Crossfade"),
+                        detail: tr("Fades each song into the next"),
                         icon: "Waveform",
                         checked: fading,
                         onchange: move |on| {
@@ -91,14 +92,14 @@ pub fn Taste(onback: EventHandler<()>, onnext: EventHandler<()>) -> Element {
                     }
                     Stored {
                         name: "hideAiMusic",
-                        label: "Hide AI music",
-                        detail: "Keep AI-made songs out of your feed",
+                        label: tr("Hide AI music"),
+                        detail: tr("Keep AI-made songs out of your feed"),
                         icon: "Sparkles",
                     }
                 }
             }
-            div { class: "ciel-taste-footer", "Change these any time in Settings." }
-            button { class: "ciel-enter", r#type: "button", onclick: move |_| onnext.call(()), "Next" }
+            div { class: "ciel-taste-footer", {tr("Change these any time in Settings.")} }
+            button { class: "ciel-enter", r#type: "button", onclick: move |_| onnext.call(()), {tr("Next")} }
         }
     }
 }

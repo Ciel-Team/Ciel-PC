@@ -54,7 +54,7 @@ fn me(runtime: &Runtime) -> Result<Identity, PartyError> {
         channels.find(|channel| channel.id == chosen)
     });
     let (mut name, picture) = channel.map_or_else(
-        || ("Ciel listener".to_owned(), None),
+        || (tr("Ciel listener").to_owned(), None),
         |c| (c.name, c.picture),
     );
     let nickname = kept(runtime, NICKNAME);
@@ -68,6 +68,7 @@ fn me(runtime: &Runtime) -> Result<Identity, PartyError> {
 type Invitation = Option<(String, Option<String>)>;
 
 use self::inside::{Avatar, InParty};
+use crate::i18n::tr;
 
 #[component]
 pub fn Party() -> Element {
@@ -101,7 +102,7 @@ pub fn Party() -> Element {
     });
     let now = state();
     rsx! {
-        Frame { title: "Listen Together",
+        Frame { title: tr("Listen Together"),
             if let Some(code) = now.code.clone() {
                 InParty { code, state: now.clone() }
             } else if let Some((code, server)) = invitation() {
@@ -120,7 +121,7 @@ pub fn Party() -> Element {
 fn SignInFirst() -> Element {
     rsx! {
         p { class: "{FOOTER} mb-4",
-            "Sign in on music.youtube.com so the party shows your name and picture."
+            {tr("Sign in on music.youtube.com so the party shows your name and picture.")}
         }
     }
 }
@@ -179,7 +180,7 @@ fn StartOrJoin(onjoin: EventHandler<String>) -> Element {
     let [naming, hosting] = [(); 2].map(|()| runtime.clone());
     rsx! {
         p { class: LEDE,
-            "Listen together on up to five devices. Anyone can play, pause and skip."
+            {tr("Listen together on up to five devices. Anyone can play, pause and skip.")}
         }
         if !signed {
             SignInFirst {}
@@ -187,15 +188,15 @@ fn StartOrJoin(onjoin: EventHandler<String>) -> Element {
         section { class: GROUP,
             div { class: ROW,
                 span { class: ROW_TEXT,
-                    span { "Start a Party" }
-                    span { class: ROW_DETAIL, "Whatever you’re playing comes with you." }
+                    span { {tr("Start a Party")} }
+                    span { class: ROW_DETAIL, {tr("Whatever you’re playing comes with you.")} }
                 }
                 button {
                     r#type: "button",
                     class: PRIMARY_BUTTON,
                     disabled: !signed || busy(),
                     onclick: move |_| enter.call(None),
-                    if busy() { "Starting…" } else { "Start" }
+                    if busy() { {tr("Starting…")} } else { {tr("Start")} }
                 }
             }
             form {
@@ -207,14 +208,14 @@ fn StartOrJoin(onjoin: EventHandler<String>) -> Element {
                         onjoin.call(typed);
                     }
                 },
-                span { "Join with a Code" }
+                span { {tr("Join with a Code")} }
                 span { class: "flex gap-2",
                     input {
                         class: "w-[110px] flex-none rounded-[8px] border-0 bg-quaternary px-2.5 py-[5px] text-center type-body tracking-[0.12em] text-primary uppercase",
                         value: "{code}",
                         maxlength: "7",
                         placeholder: "ABC123",
-                        "aria-label": "Party code",
+                        "aria-label": tr("Party code"),
                         onkeydown: crate::keys::stay,
                         oninput: move |event| code.set(event.value().to_uppercase()),
                     }
@@ -222,18 +223,18 @@ fn StartOrJoin(onjoin: EventHandler<String>) -> Element {
                         r#type: "submit",
                         class: PRIMARY_BUTTON,
                         disabled: cleaned.is_none(),
-                        "Join"
+                        {tr("Join")}
                     }
                 }
             }
         }
-        h2 { class: HEADING, "You" }
+        h2 { class: HEADING, {tr("You")} }
         section { class: GROUP,
             label { class: CONTROL_ROW,
-                span { "Name in parties" }
+                span { {tr("Name in parties")} }
                 input {
                     class: INPUT,
-                    placeholder: "Your YouTube name",
+                    placeholder: tr("Your YouTube name"),
                     value: "{nickname}",
                     maxlength: "80",
                     onkeydown: crate::keys::stay,
@@ -244,10 +245,10 @@ fn StartOrJoin(onjoin: EventHandler<String>) -> Element {
                 }
             }
             label { class: CONTROL_ROW,
-                span { "Party server" }
+                span { {tr("Party server")} }
                 input {
                     class: INPUT,
-                    placeholder: "Ciel’s server",
+                    placeholder: tr("Ciel’s server"),
                     value: "{server}",
                     onkeydown: crate::keys::stay,
                     oninput: move |event| {
@@ -258,7 +259,7 @@ fn StartOrJoin(onjoin: EventHandler<String>) -> Element {
             }
         }
         p { class: FOOTER,
-            "Leave the server empty to use "
+            {tr("Leave the server empty to use ")}
             a {
                 class: "underline",
                 tabindex: "0",
@@ -269,7 +270,7 @@ fn StartOrJoin(onjoin: EventHandler<String>) -> Element {
                 },
                 "{SERVER}"
             }
-            ". Anyone joining your party uses the server it’s on."
+            {tr(". Anyone joining your party uses the server it’s on.")}
         }
     }
 }
@@ -306,7 +307,7 @@ fn InviteCard(code: String, server: Option<String>) -> Element {
         div { class: CARD,
             p { class: CODE, "{code}" }
             if found.is_none() {
-                p { class: FOOTER, "Looking up the party…" }
+                p { class: FOOTER, {tr("Looking up the party…")} }
             }
             if let Some(problem) = problem {
                 p { class: PROBLEM, "{problem}" }
@@ -314,7 +315,7 @@ fn InviteCard(code: String, server: Option<String>) -> Element {
             if let Some(data) = data {
                 p { class: LEDE,
                     if data.host_name.is_empty() {
-                        "A Listen Together party"
+                        {tr("A Listen Together party")}
                     } else {
                         "{data.host_name}’s party"
                     }
@@ -337,11 +338,11 @@ fn InviteCard(code: String, server: Option<String>) -> Element {
                 disabled: !signed || busy() || full || failed,
                 onclick: move |_| enter.call(Some(join.clone())),
                 if full {
-                    "This party is full"
+                    {tr("This party is full")}
                 } else if busy() {
-                    "Joining…"
+                    {tr("Joining…")}
                 } else {
-                    "Tap to Join"
+                    {tr("Tap to Join")}
                 }
             }
         }

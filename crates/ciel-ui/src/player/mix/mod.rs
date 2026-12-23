@@ -16,6 +16,7 @@ use self::{
     deck::{BOX_END, BOX_START, DeckHeader, Decks, Header, Wave},
     wave::Stretch,
 };
+use crate::i18n::{fill, tr};
 use crate::{
     state::{Heard, use_runtime},
     ui::toast::use_toasts,
@@ -55,11 +56,11 @@ struct View {
 fn length(beats: u32, seconds: f64) -> String {
     let bars = (f64::from(beats) / 4.0).round().max(1.0);
     if beats == 0 {
-        format!("{} sec", seconds.round().max(1.0))
+        fill("{seconds} sec", &[("seconds", &seconds.round().max(1.0))])
     } else if bars == 1.0 {
-        "1 Bar".into()
+        tr("1 Bar").into()
     } else {
-        format!("{bars} Bars")
+        fill("{bars} Bars", &[("bars", &bars)])
     }
 }
 
@@ -174,7 +175,7 @@ fn Popup() -> Element {
                         }
                     }
                     None if off || opened.elapsed() > PATIENCE => {
-                        toasts.say("No Automix transition coming up");
+                        toasts.say(tr("No Automix transition coming up"));
                         open.set(false);
                         break;
                     }
@@ -202,7 +203,7 @@ fn Popup() -> Element {
             div { class: "absolute inset-0 animate-fade bg-black/60 backdrop-blur-[10px]", "aria-hidden": "true",
                 onpointerdown: move |_| open.set(false),
             }
-            div { class: CARD, role: "dialog", "aria-modal": "true", "aria-label": "Automix overview", tabindex: "-1",
+            div { class: CARD, role: "dialog", "aria-modal": "true", "aria-label": tr("Automix overview"), tabindex: "-1",
                 onmounted: move |event| async move {
                     tokio::time::sleep(Duration::from_millis(50)).await;
                     let _ = event.set_focus(true).await;

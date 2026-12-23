@@ -3,6 +3,7 @@
 use ciel_core::player::Repeat;
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     icons::Icon,
     player::{
@@ -62,12 +63,12 @@ pub(super) fn Scrubber() -> Element {
                     button {
                         r#type: "button",
                         class: "pointer-events-auto absolute left-1/2 -translate-x-1/2 cursor-pointer text-secondary focus-visible:outline-none",
-                        "aria-label": "Open Automix overview",
+                        "aria-label": tr("Open Automix overview"),
                         onclick: move |event| {
                             event.stop_propagation();
                             mix.set(true);
                         },
-                        "Mixing"
+                        {tr("Mixing")}
                     }
                 }
                 span { "-{minutes_seconds(now.duration.saturating_sub(at))}" }
@@ -92,11 +93,11 @@ pub(super) fn Transport() -> Element {
     let [shuffling, going_back, playing, going_on, repeating] = [(); 5].map(|()| runtime.clone());
     rsx! {
         div { class: "flex h-13 w-full items-center justify-between",
-            button { class: "{BUTTON} {TOGGLE}", "aria-label": "Shuffle", "aria-pressed": "{now.shuffle}",
+            button { class: "{BUTTON} {TOGGLE}", "aria-label": tr("Shuffle"), "aria-pressed": "{now.shuffle}",
                 onclick: move |_| shuffling.toggle_shuffle(),
                 Icon { name: "Shuffle", size: 30 }
             }
-            button { class: "{BUTTON} {SKIP}", disabled: none, "aria-label": "Previous",
+            button { class: "{BUTTON} {SKIP}", disabled: none, "aria-label": tr("Previous"),
                 onclick: move |_| going_back.back(),
                 Icon { name: "BackwardEndFill", size: 40 }
             }
@@ -104,7 +105,7 @@ pub(super) fn Transport() -> Element {
                 onclick: move |_| playing.player().play_pause(),
                 PlayGlyph { size: 48, loader: 30 }
             }
-            button { class: "{BUTTON} {SKIP}", disabled: none || !has_next, "aria-label": "Next",
+            button { class: "{BUTTON} {SKIP}", disabled: none || !has_next, "aria-label": tr("Next"),
                 onclick: move |_| going_on.next(),
                 Icon { name: "ForwardEndFill", size: 40 }
             }

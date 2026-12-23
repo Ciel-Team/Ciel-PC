@@ -19,6 +19,7 @@ use crate::{
     },
 };
 
+use crate::i18n::{fill, tr};
 use karaoke::KaraokeNote;
 use lines::Lines;
 use picker::{Asked, Picker};
@@ -78,7 +79,7 @@ pub fn Lyrics(
                 KaraokeNote {}
             }
             if playing.is_none() {
-                Note { full, title: "No lyrics available", detail: "Play a song to see its lyrics here." }
+                Note { full, title: tr("No lyrics available"), detail: tr("Play a song to see its lyrics here.") }
             } else if looking {
                 div { class: "flex flex-1 flex-col items-center justify-center",
                     PillLoader { size: 24 }
@@ -97,14 +98,14 @@ pub fn Lyrics(
             } else if let Some(source) = picked() {
                 Note {
                     full,
-                    title: "Not on {source.about().0}",
-                    detail: "This provider hasn’t got this song. Pick another, or Best available, in the list above.",
+                    title: fill("Not on {0}", &[("0", &source.about().0)]),
+                    detail: tr("This provider hasn’t got this song. Pick another, or Best available, in the list above."),
                 }
             } else {
                 Note {
                     full,
-                    title: "No lyrics available",
-                    detail: "None of the lyric providers has this song. Try another in the list above.",
+                    title: tr("No lyrics available"),
+                    detail: tr("None of the lyric providers has this song. Try another in the list above."),
                 }
             }
         }
@@ -117,13 +118,13 @@ fn Footer(pronounce: Signal<bool>, translate: Signal<bool>) -> Element {
     rsx! {
         div { class: FOOTER,
             button {
-                class: TOGGLE, title: "Pronounce", "aria-label": "Pronounce",
+                class: TOGGLE, title: tr("Pronounce"), "aria-label": tr("Pronounce"),
                 "aria-pressed": "{pronounce}",
                 onclick: move |_| pronounce.toggle(),
                 Icon { name: "QuoteBubble", size: 17 }
             }
             button {
-                class: TOGGLE, title: "Translate", "aria-label": "Translate",
+                class: TOGGLE, title: tr("Translate"), "aria-label": tr("Translate"),
                 "aria-pressed": "{translate}",
                 onclick: move |_| translate.toggle(),
                 Icon { name: "Character", size: 17 }

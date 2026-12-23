@@ -7,6 +7,7 @@ use ciel_core::{model::Track, player::Repeat};
 use ciel_runtime::{own_library, player::local};
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     keys::VolumeReveal,
@@ -67,7 +68,7 @@ pub(super) fn Actions() -> Element {
                 }
                 button {
                     class: FADING,
-                    "aria-label": "More options for {track.title}",
+                    "aria-label": fill("More options for {title}", &[("title", &track.title)]),
                     "aria-haspopup": "menu",
                     onclick: move |event| menu.show_above(track.clone(), &event),
                     Icon { name: "Ellipsis", size: 18 }
@@ -75,14 +76,14 @@ pub(super) fn Actions() -> Element {
             }
             button {
                 class: FADING,
-                "aria-label": "Lyrics",
+                "aria-label": tr("Lyrics"),
                 "aria-pressed": "{open == Some(Side::Lyrics)}",
                 onclick: move |_| panels.toggle(Side::Lyrics),
                 Icon { name: bubble, size: 18 }
             }
             button {
                 class: FADING,
-                "aria-label": "Up Next",
+                "aria-label": tr("Up Next"),
                 "aria-pressed": "{open == Some(Side::UpNext)}",
                 onclick: move |_| panels.toggle(Side::UpNext),
                 Icon { name: "ListBullet", size: 18 }
@@ -151,14 +152,14 @@ pub(super) fn Volume(
                     max: 1.0,
                     step: 0.01,
                     value: level,
-                    label: "Volume",
+                    label: tr("Volume"),
                     class: "w-full",
                     onchange: move |to| setting.player().set_volume(to),
                 }
             }
             button {
                 class,
-                "aria-label": if now.muted { "Unmute" } else { "Mute" },
+                "aria-label": if now.muted { tr("Unmute") } else { tr("Mute") },
                 "aria-pressed": "{now.muted}",
                 onmouseenter: move |_| open.set(true),
                 onfocus: move |_| open.set(true),
@@ -192,8 +193,8 @@ pub(super) fn Favorite(track: Track, #[props(default = FAVORITE)] class: &'stati
     });
     let liked = fetched() == Some(Some(true));
     let (symbol, label) = match liked {
-        true => ("StarFill", "Unfavorite"),
-        false => ("Star", "Favorite"),
+        true => ("StarFill", tr("Unfavorite")),
+        false => ("Star", tr("Favorite")),
     };
     rsx! {
         button {
@@ -233,9 +234,9 @@ pub(super) fn turns(heard: &Heard) -> Turns {
     let none = now.track.is_none();
     let (entries, at) = &*heard.queue.read();
     let (repeat, repeat_symbol) = match now.repeat {
-        Repeat::Off => ("Repeat", "Repeat"),
-        Repeat::All => ("Repeat all", "Repeat"),
-        Repeat::One => ("Repeat one", "Repeat1"),
+        Repeat::Off => (tr("Repeat"), "Repeat"),
+        Repeat::All => (tr("Repeat all"), "Repeat"),
+        Repeat::One => (tr("Repeat one"), "Repeat1"),
     };
     Turns {
         none,
@@ -243,9 +244,9 @@ pub(super) fn turns(heard: &Heard) -> Turns {
         repeat,
         repeat_symbol,
         play: match (now.loading || now.switching, now.playing) {
-            (true, _) => "Loading",
-            (_, true) => "Pause",
-            _ => "Play",
+            (true, _) => tr("Loading"),
+            (_, true) => tr("Pause"),
+            _ => tr("Play"),
         },
     }
 }
@@ -281,7 +282,7 @@ pub(super) fn SeekInput(mut dragging: Signal<Option<u32>>, at: u32, duration: u3
             r#type: "range",
             class: "absolute inset-0 size-full cursor-pointer opacity-0",
             onkeydown: crate::keys::stay,
-            "aria-label": "Seek",
+            "aria-label": tr("Seek"),
             "aria-valuetext": "{minutes_seconds(at)} of {minutes_seconds(duration)}",
             min: "0",
             max: "{duration}",

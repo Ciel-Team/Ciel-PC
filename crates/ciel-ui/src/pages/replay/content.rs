@@ -8,6 +8,7 @@ use ciel_core::{
 use dioxus::prelude::*;
 
 use super::{cards, cards::StoryPage, listening};
+use crate::i18n::tr;
 
 /// Left and top in percent, size in pixels, rotation in degrees.
 const SQUARES: [(u32, u32, u32, i32); 3] = [(26, 34, 168, -3), (5, 10, 88, -9), (62, 4, 72, 7)];
@@ -64,7 +65,7 @@ pub fn Content(summary: Summary, period: Period, page: StoryPage) -> Element {
                     }
                 }
                 div { class: "flex-1" }
-                p { class: "text-white/55", "Tap Share to make a picture." }
+                p { class: "text-white/55", {tr("Tap Share to make a picture.")} }
             }
         }
     }

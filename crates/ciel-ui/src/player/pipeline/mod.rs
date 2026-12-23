@@ -8,6 +8,7 @@ use dioxus::prelude::*;
 pub use model::{Quality, facts, quality};
 
 use self::model::{Accent, Heard as Path, Row, exclusive, stages, subtitle};
+use crate::i18n::tr;
 use crate::{
     icons::Icon,
     state::{Heard, use_runtime},
@@ -35,10 +36,10 @@ fn heard(speakers: Option<String>) -> Path {
     let now = use_context::<Heard>().now.read().clone();
     let lab = ciel_runtime::player::read_lab(&runtime.online().store());
     let effects = [
-        (lab.equalizer, "Equalizer"),
-        (lab.spatial, "Spatial"),
+        (lab.equalizer, tr("Equalizer")),
+        (lab.spatial, tr("Spatial")),
         (lab.eight_d, "8D"),
-        (lab.reverb, "Reverb"),
+        (lab.reverb, tr("Reverb")),
     ];
     Path {
         stream: facts(&now.stream),
@@ -99,9 +100,9 @@ fn Popup() -> Element {
                 "aria-hidden": "true",
                 onpointerdown: move |_| open.set(false),
             }
-            div { class: CARD, role: "dialog", "aria-modal": "true", "aria-label": "Audio Pipeline",
+            div { class: CARD, role: "dialog", "aria-modal": "true", "aria-label": tr("Audio Pipeline"),
                 div { class: "px-5 pt-4 pb-3 text-center",
-                    h2 { class: "text-[17px] leading-[22px] font-bold tracking-[-0.01em] text-white", "Audio Pipeline" }
+                    h2 { class: "text-[17px] leading-[22px] font-bold tracking-[-0.01em] text-white", {tr("Audio Pipeline")} }
                     p { class: "mt-1 truncate text-[13px] leading-[18px] text-white/75", "{line}" }
                 }
                 div { class: "relative", "data-pipeline-wrap": "true",
@@ -121,13 +122,13 @@ fn Popup() -> Element {
                                                 span { class: "text-[11px] font-semibold tracking-[0.06em] uppercase",
                                                     style: "color: rgba(255, 255, 255, 0.65)",
                                                     "data-pipeline-title": "true",
-                                                    "{stage.title}"
+                                                    {tr(stage.title)}
                                                 }
                                             }
                                             div { class: "mt-1.5 flex flex-col gap-0.5",
                                                 for (row, tone) in stage.rows.into_iter().map(toned) {
                                                     div { key: "{row.label}", class: "flex items-baseline justify-between gap-3 py-[2px] text-[12px] leading-[17px]",
-                                                        span { class: "shrink-0 text-white/58", "{row.label}" }
+                                                        span { class: "shrink-0 text-white/58", {tr(row.label)} }
                                                         span { class: "min-w-0 text-right font-medium tabular-nums [overflow-wrap:anywhere] {tone}", "{row.value}" }
                                                     }
                                                 }
@@ -157,7 +158,7 @@ fn Popup() -> Element {
                         let _ = event.set_focus(true).await;
                     },
                     onclick: move |_| open.set(false),
-                    "Done"
+                    {tr("Done")}
                 }
             }
         }

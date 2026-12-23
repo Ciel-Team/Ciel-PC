@@ -5,6 +5,7 @@ use dioxus::prelude::*;
 use serde_json::json;
 
 use super::kit::{PRIMARY_BUTTON, ROW_ICON, SECONDARY_BUTTON, Toggle};
+use crate::i18n::tr;
 use crate::{icons::Icon, state::use_runtime};
 
 const FIELD: &str = "min-w-0 flex-1 rounded-[10px] border-0 bg-quaternary px-3 py-[7px] type-body text-primary shadow-[inset_0_1px_2px_rgb(0_0_0/0.12)] outline-none placeholder:text-tertiary focus-visible:ring-2 focus-visible:ring-key/60 max-sm:basis-full";
@@ -27,8 +28,8 @@ pub fn ArtistSignatures() -> Element {
     let now = kept();
     rsx! {
         Toggle {
-            label: "Artist Signatures",
-            detail: "Shows a handwritten signature when Apple Music has no title logo.",
+            label: tr("Artist Signatures"),
+            detail: tr("Shows a handwritten signature when Apple Music has no title logo."),
             icon: "Pencil",
             checked: now.enabled,
             onchange: {
@@ -41,7 +42,7 @@ pub fn ArtistSignatures() -> Element {
                 Address { kept, keep, draft, busy, status }
                 TryArtist { draft, artist, busy, status }
                 p { class: "pl-8 type-callout text-secondary",
-                    "Uses Ciel addon sign-in. Apple Music logos come first; some artists have none."
+                    {tr("Uses Ciel addon sign-in. Apple Music logos come first; some artists have none.")}
                 }
                 if let Some((said, ok)) = status() {
                     p {
@@ -71,7 +72,7 @@ fn Address(
         move |save: bool| {
             let base = signature::tidy(&draft.peek());
             if !signature::valid(&base) {
-                let why = "Enter a valid http:// or https:// URL.";
+                let why = tr("Enter a valid http:// or https:// URL.");
                 return status.set(Some((why.to_owned(), false)));
             }
             busy.set(true);
@@ -85,9 +86,9 @@ fn Address(
                 let ok = ok.await.unwrap_or_default();
                 busy.set(false);
                 let said = if ok {
-                    "Connected"
+                    tr("Connected")
                 } else {
-                    "Could not reach the API at that URL"
+                    tr("Could not reach the API at that URL")
                 };
                 status.set(Some((said.to_owned(), ok)));
                 if ok && save {
@@ -109,7 +110,7 @@ fn Address(
                 r#type: "url",
                 value: "{draft}",
                 placeholder: "https://signatures.example.com",
-                "aria-label": "Signature API URL",
+                "aria-label": tr("Signature API URL"),
                 class: FIELD,
                 oninput: move |event| {
                     draft.set(event.value());
@@ -127,14 +128,14 @@ fn Address(
                     class: SECONDARY_BUTTON,
                     disabled: busy() || blank,
                     onclick: move |_| check.call(false),
-                    if busy() { "Testing…" } else { "Test" }
+                    if busy() { {tr("Testing…")} } else { {tr("Test")} }
                 }
                 button {
                     r#type: "button",
                     class: PRIMARY_BUTTON,
                     disabled: busy() || blank,
                     onclick: move |_| check.call(true),
-                    "Save"
+                    {tr("Save")}
                 }
                 if now.api_url != DEFAULT {
                     button {
@@ -148,7 +149,7 @@ fn Address(
                                 status.set(None);
                             }
                         },
-                        "Restore default"
+                        {tr("Restore default")}
                     }
                 }
             }
@@ -181,13 +182,13 @@ fn TryArtist(
                 });
                 busy.set(false);
                 status.set(Some(match found.await {
-                    Ok(Ok(Some(_))) => ("Signature found for this artist.".to_owned(), true),
+                    Ok(Ok(Some(_))) => (tr("Signature found for this artist.").to_owned(), true),
                     Ok(Ok(None)) => (
-                        "The API returned no usable signature for this artist.".to_owned(),
+                        tr("The API returned no usable signature for this artist.").to_owned(),
                         false,
                     ),
                     Ok(Err(why)) => (format!("{why:#}"), false),
-                    Err(_) => ("Signature lookup failed.".to_owned(), false),
+                    Err(_) => (tr("Signature lookup failed.").to_owned(), false),
                 }));
             });
         }
@@ -198,8 +199,8 @@ fn TryArtist(
             input {
                 r#type: "text",
                 value: "{artist}",
-                placeholder: "Artist name to test",
-                "aria-label": "Artist name to test",
+                placeholder: tr("Artist name to test"),
+                "aria-label": tr("Artist name to test"),
                 class: FIELD,
                 oninput: move |event| artist.set(event.value()),
             }
@@ -208,7 +209,7 @@ fn TryArtist(
                 class: SECONDARY_BUTTON,
                 disabled: busy() || blank || artist.read().trim().is_empty(),
                 onclick: move |_| look_up.call(()),
-                "Test artist"
+                {tr("Test artist")}
             }
         }
     }

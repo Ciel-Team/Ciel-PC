@@ -3,6 +3,7 @@
 use dioxus::{desktop::window, prelude::*};
 
 use super::{super::buttons::minutes_seconds, Main, MiniMode, keep, place};
+use crate::i18n::tr;
 use crate::{icons::Icon, panel::Side, state::use_runtime};
 
 /// Title and artist, with two buttons back to Ciel.
@@ -15,18 +16,18 @@ pub(super) fn Header(title: String, artist: String) -> Element {
     rsx! {
         header { class: "mini-header",
             div { class: "mini-track",
-                div { class: "mini-title", title: "{title}", if title.is_empty() { "Nothing playing" } else { "{title}" } }
+                div { class: "mini-title", title: "{title}", if title.is_empty() { {tr("Nothing playing")} } else { "{title}" } }
                 div { class: "mini-artist", title: "{artist}", if artist.is_empty() { "Ciel" } else { "{artist}" } }
             }
             div { class: "mini-window-actions", onmousedown: keep,
-                button { title: "Open Ciel", "aria-label": "Open Ciel",
+                button { title: tr("Open Ciel"), "aria-label": tr("Open Ciel"),
                     onclick: move |_| {
                         mode.at.set(place(&window()));
                         mode.close(&to_open);
                     },
                     Icon { name: "ArrowUpLeftAndArrowDownRight", size: 13 }
                 }
-                button { title: "Close mini player", "aria-label": "Close mini player",
+                button { title: tr("Close mini player"), "aria-label": tr("Close mini player"),
                     onclick: move |_| {
                         mode.at.set(place(&window()));
                         mode.close(&to_close);
@@ -58,7 +59,7 @@ pub(super) fn Progress(position: u32, duration: u32) -> Element {
     };
     rsx! {
         div { class: "mini-progress", onmousedown: keep,
-            input { "aria-label": "Playback position", r#type: "range", min: "0",
+            input { "aria-label": tr("Playback position"), r#type: "range", min: "0",
                 max: "{length.max(1.0)}", step: "0.1", value: "{position}", disabled: length <= 0.0,
                 style: "--fill: {progress}%",
                 oninput: move |event| dragging.set(event.value().parse().ok()),
@@ -84,13 +85,13 @@ pub(super) fn Transport(playing: bool, none: bool) -> Element {
     let [back, pausing, on] = [(); 3].map(|()| runtime.clone());
     rsx! {
         div { class: "mini-transport", onmousedown: keep,
-            button { "aria-label": "Previous track", title: "Previous", disabled: none,
+            button { "aria-label": tr("Previous track"), title: tr("Previous"), disabled: none,
                 onclick: move |_| back.back(),
                 Icon { name: "BackwardEndFill", size: 24 }
             }
             button { class: "mini-play", disabled: none,
-                "aria-label": if playing { "Pause" } else { "Play" },
-                title: if playing { "Pause" } else { "Play" },
+                "aria-label": if playing { tr("Pause") } else { tr("Play") },
+                title: if playing { tr("Pause") } else { tr("Play") },
                 onclick: move |_| pausing.player().play_pause(),
                 if playing {
                     Icon { name: "PauseFill", size: 28 }
@@ -98,7 +99,7 @@ pub(super) fn Transport(playing: bool, none: bool) -> Element {
                     Icon { name: "PlayFill", size: 28 }
                 }
             }
-            button { "aria-label": "Next track", title: "Next", disabled: none,
+            button { "aria-label": tr("Next track"), title: tr("Next"), disabled: none,
                 onclick: move |_| on.next(),
                 Icon { name: "ForwardEndFill", size: 24 }
             }
@@ -125,12 +126,12 @@ pub(super) fn Levels(
     let [muting, setting] = [(); 2].map(|()| runtime.clone());
     rsx! {
         div { class: "mini-volume", onmousedown: keep,
-            button { "aria-label": if volume > 0.0 { "Mute" } else { "Unmute" },
-                title: if volume > 0.0 { "Mute" } else { "Unmute" },
+            button { "aria-label": if volume > 0.0 { tr("Mute") } else { tr("Unmute") },
+                title: if volume > 0.0 { tr("Mute") } else { tr("Unmute") },
                 onclick: move |_| muting.player().mute(),
                 Icon { name: speaker, size: 18 }
             }
-            input { "aria-label": "Volume", r#type: "range", min: "0", max: "1", step: "0.01",
+            input { "aria-label": tr("Volume"), r#type: "range", min: "0", max: "1", step: "0.01",
                 value: "{volume}", style: "--fill: {volume * 100.0}%",
                 oninput: move |event| {
                     if let Ok(to) = event.value().parse() {
@@ -138,11 +139,11 @@ pub(super) fn Levels(
                     }
                 },
             }
-            button { "aria-label": "Queue", title: "Queue", "aria-pressed": "{up_next}",
+            button { "aria-label": tr("Queue"), title: tr("Queue"), "aria-pressed": "{up_next}",
                 onclick: move |_| onpanel.call(Side::UpNext),
                 Icon { name: "ListBullet", size: 18 }
             }
-            button { "aria-label": "Lyrics", title: "Lyrics", "aria-pressed": "{lyrics}",
+            button { "aria-label": tr("Lyrics"), title: tr("Lyrics"), "aria-pressed": "{lyrics}",
                 onclick: move |_| onpanel.call(Side::Lyrics),
                 if lyrics {
                     Icon { name: "QuoteBubbleFill", size: 18 }

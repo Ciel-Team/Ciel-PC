@@ -7,6 +7,7 @@ use anyhow::{Context, Result};
 use ciel_core::{identity::Identity, store::Library};
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     app_icon,
     icons::Icon,
@@ -91,22 +92,22 @@ pub fn ResetRow() -> Element {
     rsx! {
         LinkRow {
             lead: rsx! { Icon { name: "Trash", size: 20 } },
-            title: "Reset Ciel",
-            value: "Start over like a new install",
+            title: tr("Reset Ciel"),
+            value: tr("Start over like a new install"),
             onclick: move |()| asking.set(true),
         }
         if asking() {
             Dialog {
-                title: "Reset Ciel?",
+                title: tr("Reset Ciel?"),
                 description: if problem().is_empty() {
-                    "Erases settings, taste, Replay, history, sign-ins and paired devices, then starts again like a new install.\nSongs you saved stay. To keep the rest, back it up first in Settings › Desktop.".to_owned()
+                    tr("Erases settings, taste, Replay, history, sign-ins and paired devices, then starts again like a new install.\nSongs you saved stay. To keep the rest, back it up first in Settings › Desktop.").to_owned()
                 } else {
                     problem()
                 },
                 onclose: move |()| asking.set(false),
                 actions: rsx! {
-                    DialogButton { focused: true, onclick: move |()| asking.set(false), "Cancel" }
-                    DialogButton { primary: true, onclick: move |()| reset.call(()), "Reset" }
+                    DialogButton { focused: true, onclick: move |()| asking.set(false), {tr("Cancel")} }
+                    DialogButton { primary: true, onclick: move |()| reset.call(()), {tr("Reset")} }
                 },
             }
         }

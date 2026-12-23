@@ -8,6 +8,7 @@ use super::{
     kit::{FIRST_HEADING, FOOTER, Frame, GROUP, HEADING, SECONDARY_BUTTON, Toggle},
     tone::ToneBar,
 };
+use crate::i18n::{fill, tr};
 use crate::{icons::Icon, state::use_runtime, ui::controls::LevelSlider};
 
 /// A slider's name, range, step, how it reads the settings, writes them and shows them.
@@ -42,17 +43,22 @@ macro_rules! spec {
 const PART: (f64, f64, f64) = (0.0, 1.0, 0.01);
 
 fn spatial_sliders(mode: Spatial) -> Vec<Spec> {
-    let mut all = vec![spec!("Amount", spatial_amount, PART, percent)];
+    let mut all = vec![spec!(tr("Amount"), spatial_amount, PART, percent)];
     match mode {
         Spatial::Widen => {}
         Spatial::Crossfeed => all.extend([
-            spec!("Cutoff", crossfeed_cutoff, (300.0, 2000.0, 10.0), whole_hz),
-            spec!("Feed", crossfeed_feed, (1.0, 15.0, 0.1), |n| format!(
+            spec!(
+                tr("Cutoff"),
+                crossfeed_cutoff,
+                (300.0, 2000.0, 10.0),
+                whole_hz
+            ),
+            spec!(tr("Feed"), crossfeed_feed, (1.0, 15.0, 0.1), |n| format!(
                 "{n:.1} dB"
             )),
         ]),
         Spatial::Speakers => all.push(spec!(
-            "Speaker angle",
+            tr("Speaker angle"),
             speaker_angle,
             (5.0, 90.0, 1.0),
             |n| { format!("{}°", n.round()) }
@@ -63,28 +69,36 @@ fn spatial_sliders(mode: Spatial) -> Vec<Spec> {
 
 fn orbit_sliders() -> Vec<Spec> {
     vec![
-        spec!("Spin speed", eight_d_speed, (0.05, 0.5, 0.01), |n| format!(
-            "{n:.2} Hz"
-        )),
-        spec!("How far it moves", eight_d_depth, PART, percent),
+        spec!(
+            tr("Spin speed"),
+            eight_d_speed,
+            (0.05, 0.5, 0.01),
+            |n| format!("{n:.2} Hz")
+        ),
+        spec!(tr("How far it moves"), eight_d_depth, PART, percent),
     ]
 }
 
 fn room_sliders() -> Vec<Spec> {
     vec![
-        spec!("Mix", reverb_mix, PART, percent),
-        spec!("Room size", reverb_room_size, PART, percent),
-        spec!("Damping", reverb_damping, PART, percent),
-        spec!("Wet level", reverb_wet, PART, percent),
-        spec!("Dry level", reverb_dry, PART, percent),
-        spec!("Stereo width", reverb_width, PART, percent),
+        spec!(tr("Mix"), reverb_mix, PART, percent),
+        spec!(tr("Room size"), reverb_room_size, PART, percent),
+        spec!(tr("Damping"), reverb_damping, PART, percent),
+        spec!(tr("Wet level"), reverb_wet, PART, percent),
+        spec!(tr("Dry level"), reverb_dry, PART, percent),
+        spec!(tr("Stereo width"), reverb_width, PART, percent),
         spec!(
-            "Pre-delay",
+            tr("Pre-delay"),
             reverb_pre_delay,
             (0.0, 150.0, 1.0),
             |n| format!("{} ms", n.round())
         ),
-        spec!("Low cut", reverb_low_cut, (10.0, 2000.0, 10.0), whole_hz),
+        spec!(
+            tr("Low cut"),
+            reverb_low_cut,
+            (10.0, 2000.0, 10.0),
+            whole_hz
+        ),
     ]
 }
 
@@ -125,7 +139,7 @@ fn Pills(
                     "aria-pressed": "{selected == Some(option)}",
                     class: if selected == Some(option) { "rounded-pill px-3 py-1.5 type-callout-emphasized disabled:opacity-50 bg-key-bg text-white" } else { "rounded-pill px-3 py-1.5 type-callout-emphasized disabled:opacity-50 bg-quaternary text-primary" },
                     onclick: move |_| onselect.call(at),
-                    "{option}"
+                    {tr(option)}
                 }
             }
         }
@@ -170,17 +184,21 @@ pub fn Lab() -> Element {
     });
     let room = room.map(|(name, _)| *name);
     let dynamic = now.equalizer_mode == Equalizer::Dynamic;
-    let kind = if dynamic { "Dynamic" } else { "Manual" };
-    let width = if now.tone_focused { "Focused" } else { "Broad" };
+    let kind = if dynamic { tr("Dynamic") } else { tr("Manual") };
+    let width = if now.tone_focused {
+        tr("Focused")
+    } else {
+        tr("Broad")
+    };
     rsx! {
-        Frame { title: "Audio Lab",
+        Frame { title: tr("Audio Lab"),
             if disabled {
-                p { class: FOOTER, "Audio effects are bypassed during exclusive playback." }
+                p { class: FOOTER, {tr("Audio effects are bypassed during exclusive playback.")} }
             }
-            h2 { class: FIRST_HEADING, "Spatial" }
+            h2 { class: FIRST_HEADING, {tr("Spatial")} }
             section { class: "{GROUP} mb-4",
                 Toggle {
-                    label: "Wide stage", detail: "Stereo spatial processing.", icon: "Waveform",
+                    label: tr("Wide stage"), detail: tr("Stereo spatial processing."), icon: "Waveform",
                     checked: now.spatial, disabled,
                     onchange: move |on| change.call(Box::new(move |s: &mut Settings| s.spatial = on)),
                 }
@@ -191,14 +209,14 @@ pub fn Lab() -> Element {
                             s.spatial_mode = [Spatial::Widen, Spatial::Crossfeed, Spatial::Speakers][at];
                         })),
                     }
-                    p { class: "px-4 pt-3 type-callout text-secondary", "{note} Stereo processing." }
+                    p { class: "px-4 pt-3 type-callout text-secondary", {fill("{note} Stereo processing.", &[("note", &tr(note))])} }
                     {sliders(spatial_sliders(now.spatial_mode), &now, disabled, change)}
                 }
             }
-            h2 { class: HEADING, "8D orbit" }
+            h2 { class: HEADING, {tr("8D orbit")} }
             section { class: "{GROUP} mb-4",
                 Toggle {
-                    label: "8D movement", detail: "Moves the stereo image from side to side.", icon: "WaterWaves",
+                    label: tr("8D movement"), detail: tr("Moves the stereo image from side to side."), icon: "WaterWaves",
                     checked: now.eight_d, disabled,
                     onchange: move |on| change.call(Box::new(move |s: &mut Settings| s.eight_d = on)),
                 }
@@ -206,10 +224,10 @@ pub fn Lab() -> Element {
                     {sliders(orbit_sliders(), &now, disabled, change)}
                 }
             }
-            h2 { class: HEADING, "Room reverb" }
+            h2 { class: HEADING, {tr("Room reverb")} }
             section { class: "{GROUP} mb-4",
                 Toggle {
-                    label: "Room echo", detail: "Adjust the room response.", icon: "Waveform",
+                    label: tr("Room echo"), detail: tr("Adjust the room response."), icon: "Waveform",
                     checked: now.reverb, disabled,
                     onchange: move |on| change.call(Box::new(move |s: &mut Settings| s.reverb = on)),
                 }
@@ -225,10 +243,10 @@ pub fn Lab() -> Element {
                     {sliders(room_sliders(), &now, disabled, change)}
                 }
             }
-            h2 { class: HEADING, "Equalizer" }
+            h2 { class: HEADING, {tr("Equalizer")} }
             section { class: "{GROUP} mb-4",
                 Toggle {
-                    label: "Equalizer", detail: "Adjust tone dynamically or edit individual bands.", icon: "SliderHorizontal3",
+                    label: tr("Equalizer"), detail: tr("Adjust tone dynamically or edit individual bands."), icon: "SliderHorizontal3",
                     checked: now.equalizer, disabled,
                     onchange: move |on| change.call(Box::new(move |s: &mut Settings| s.equalizer = on)),
                 }
@@ -241,35 +259,35 @@ pub fn Lab() -> Element {
                     }
                     if dynamic {
                         ToneBar { lab, disabled, change }
-                        p { class: "px-4 pb-3 type-callout text-secondary", "Drag either end to tilt the sound. Bend the middle to adjust midrange." }
+                        p { class: "px-4 pb-3 type-callout text-secondary", {tr("Drag either end to tilt the sound. Bend the middle to adjust midrange.")} }
                         Pills {
                             options: vec!["Broad", "Focused"], selected: width, disabled,
                             onselect: move |at: usize| change.call(Box::new(move |s: &mut Settings| s.tone_focused = at == 1)),
                         }
                         p { class: "px-4 py-3 type-callout text-secondary",
-                            if now.tone_focused { "Focused changes a narrower range." } else { "Broad changes a wider range." }
+                            if now.tone_focused { {tr("Focused changes a narrower range.")} } else { {tr("Broad changes a wider range.")} }
                         }
                         button {
                             r#type: "button",
                             disabled,
                             class: "mx-4 mb-3 rounded-pill bg-quaternary px-3 py-1.5 type-callout text-secondary disabled:opacity-50",
                             onclick: move |_| change.call(Box::new(|s: &mut Settings| (s.tone_x, s.tone_y) = (0.0, 0.0))),
-                            "Reset tone"
+                            {tr("Reset tone")}
                         }
                     } else {
                         EqCurve { lab, disabled, change }
                     }
                     div { class: "border-t border-primary/10 px-4 py-3",
                         label { class: "flex items-center gap-3 type-callout text-secondary",
-                            span { "Left" }
+                            span { {tr("Left")} }
                             LevelSlider {
                                 min: -1.0, max: 1.0, step: 0.01, value: f64::from(now.balance),
-                                disabled, centered: true, label: "Stereo balance", class: "flex-1",
+                                disabled, centered: true, label: tr("Stereo balance"), class: "flex-1",
                                 onchange: move |n: f64| change.call(Box::new(move |s: &mut Settings| {
                                     s.balance = if n.abs() < 0.04 { 0.0 } else { n as f32 };
                                 })),
                             }
-                            span { "Right" }
+                            span { {tr("Right")} }
                             span { class: "w-10 text-right tabular-nums", {format!("{:.2}", now.balance)} }
                         }
                     }
@@ -284,7 +302,7 @@ pub fn Lab() -> Element {
                 })),
                 span { class: "inline-flex items-center gap-2",
                     Icon { name: "ArrowCounterclockwise", size: 15 }
-                    "Reset audio effects"
+                    {tr("Reset audio effects")}
                 }
             }
         }

@@ -6,6 +6,7 @@ use ciel_core::model::{Item, Kind, Suggestions};
 use dioxus::prelude::*;
 
 use super::suggestions::List;
+use crate::i18n::tr;
 use crate::{
     actions,
     icons::Icon,
@@ -19,13 +20,13 @@ const INPUT: &str = "ciel-glass-search h-[38px] w-full rounded-pill border borde
 /// The text for a result's type.
 pub fn kind_label(kind: Kind) -> &'static str {
     match kind {
-        Kind::Song => "Song",
-        Kind::Video => "Video",
-        Kind::Album => "Album",
-        Kind::Playlist => "Playlist",
-        Kind::Artist => "Artist",
-        Kind::Episode => "Episode",
-        Kind::Podcast => "Podcast",
+        Kind::Song => tr("Song"),
+        Kind::Video => tr("Video"),
+        Kind::Album => tr("Album"),
+        Kind::Playlist => tr("Playlist"),
+        Kind::Artist => tr("Artist"),
+        Kind::Episode => tr("Episode"),
+        Kind::Podcast => tr("Podcast"),
         _ => "",
     }
 }
@@ -128,8 +129,8 @@ pub fn SearchField(
                     class: INPUT,
                     r#type: "search",
                     value: "{typed}",
-                    placeholder: "Artists, Songs, Lyrics, and More",
-                    "aria-label": "Search",
+                    placeholder: tr("Artists, Songs, Lyrics, and More"),
+                    "aria-label": tr("Search"),
                     role: "combobox",
                     "aria-expanded": "{shown}",
                     autocomplete: "off",
@@ -172,7 +173,7 @@ pub fn SearchField(
                     button {
                         r#type: "button",
                         class: "absolute right-[9px] grid size-4 place-items-center rounded-full bg-tertiary text-page",
-                        "aria-label": "Clear",
+                        "aria-label": tr("Clear"),
                         onclick: move |_| {
                             typed.set(String::new());
                             if let Some(input) = field.peek().clone() {

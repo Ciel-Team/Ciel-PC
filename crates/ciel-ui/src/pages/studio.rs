@@ -11,6 +11,7 @@ use ciel_core::{
 use ciel_runtime::text_model;
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     actions,
     icons::Icon,
@@ -42,7 +43,7 @@ pub fn Studio() -> Element {
             return;
         }
         busy.set(true);
-        said.set("Getting ready…".to_owned());
+        said.set(tr("Getting ready…").to_owned());
         let locked: Vec<Draft> = draft.peek().iter().filter(|d| d.locked).cloned().collect();
         let left = left_out.peek().clone();
         let runtime = online.clone();
@@ -61,9 +62,13 @@ pub fn Studio() -> Element {
                     &locked,
                     &left,
                     &move |p: studio::Progress| {
-                        let _ = progress.send(format!(
-                            "Searched {} of {} · {} songs found",
-                            p.searched, p.searches, p.found
+                        let _ = progress.send(fill(
+                            "Searched {searched} of {searches} · {found} songs found",
+                            &[
+                                ("searched", &p.searched),
+                                ("searches", &p.searches),
+                                ("found", &p.found),
+                            ],
                         ));
                     },
                 ))
@@ -74,10 +79,12 @@ pub fn Studio() -> Element {
             match made.await {
                 Ok(Ok(songs)) => {
                     said.set(match songs.len() {
-                        0 => "Nothing turned up. Try other words, a genre or an artist.".to_owned(),
-                        n if n < count => {
-                            format!("{} fewer than asked: the searches ran out.", count - n)
-                        }
+                        0 => tr("Nothing turned up. Try other words, a genre or an artist.")
+                            .to_owned(),
+                        n if n < count => fill(
+                            "{count} fewer than asked: the searches ran out.",
+                            &[("count", &(count - n))],
+                        ),
                         _ => String::new(),
                     });
                     draft.set(songs);
@@ -100,7 +107,7 @@ pub fn Studio() -> Element {
         brief
             .peek()
             .as_ref()
-            .map_or_else(|| "Studio".to_owned(), |b| b.title.clone())
+            .map_or_else(|| tr("Studio").to_owned(), |b| b.title.clone())
     };
     let songs = move || {
         draft
@@ -140,16 +147,16 @@ pub fn Studio() -> Element {
     });
     let notes = brief().map(|b| b.notes.join(" ")).unwrap_or_default();
     rsx! {
-        PageHeader { title: "Playlist Studio", back: true }
+        PageHeader { title: tr("Playlist Studio"), back: true }
         div { class: "mx-(--body-gutter) mt-4 mb-[120px] flex max-w-[720px] flex-col gap-3",
             p { class: "type-callout text-secondary",
-                "Describe a playlist. Ciel drafts it from your sources for you to edit."
+                {tr("Describe a playlist. Ciel drafts it from your sources for you to edit.")}
             }
             div { class: "flex gap-2",
                 input {
                     class: FIELD,
-                    "aria-label": "Describe a playlist",
-                    placeholder: "40 songs for a rainy night drive, mellow R&B into UK garage",
+                    "aria-label": tr("Describe a playlist"),
+                    placeholder: tr("40 songs for a rainy night drive, mellow R&B into UK garage"),
                     value: "{prompt}",
                     oninput: move |event| prompt.set(event.value()),
                     onkeydown: move |event| {
@@ -163,7 +170,7 @@ pub fn Studio() -> Element {
                     class: PRIMARY_BUTTON,
                     disabled: busy() || prompt().trim().is_empty(),
                     onclick: move |_| read.call(()),
-                    "Make Playlist"
+                    {tr("Make Playlist")}
                 }
             }
             if !notes.is_empty() {
@@ -174,31 +181,31 @@ pub fn Studio() -> Element {
             }
             if !draft().is_empty() {
                 div { class: "flex flex-wrap items-center gap-2",
-                    span { class: "flex-1 type-title-3-emphasized", "Songs: {draft().len()}" }
+                    span { class: "flex-1 type-title-3-emphasized", {fill("Songs: {len}", &[("len", &draft().len())])} }
                     button {
                         r#type: "button",
                         class: SECONDARY_BUTTON,
                         onclick: move |_| play.call(0),
-                        "Play"
+                        {tr("Play")}
                     }
                     button {
                         r#type: "button",
                         class: SECONDARY_BUTTON,
                         disabled: busy(),
                         onclick: move |_| make.call(()),
-                        "Make Again"
+                        {tr("Make Again")}
                     }
                     button {
                         r#type: "button",
                         class: SECONDARY_BUTTON,
                         disabled: busy() || !signed_in,
                         onclick: move |_| save.call(()),
-                        "Save"
+                        {tr("Save")}
                     }
                 }
                 if !signed_in {
                     p { class: "type-callout text-secondary",
-                        "Sign in to YouTube Music to save it."
+                        {tr("Sign in to YouTube Music to save it.")}
                     }
                 }
                 ul { class: "flex flex-col",
@@ -224,12 +231,12 @@ pub fn Studio() -> Element {
                                         d.locked = !d.locked;
                                     }
                                 },
-                                if one.locked { "Kept" } else { "Keep" }
+                                if one.locked { {tr("Kept")} } else { {tr("Keep")} }
                             }
                             button {
                                 r#type: "button",
                                 class: "cursor-pointer p-2 text-secondary",
-                                "aria-label": "Remove {one.track.title}",
+                                "aria-label": fill("Remove {title}", &[("title", &one.track.title)]),
                                 onclick: move |_| {
                                     let gone = draft.write().remove(at);
                                     left_out.write().insert(gone.track.video_id);

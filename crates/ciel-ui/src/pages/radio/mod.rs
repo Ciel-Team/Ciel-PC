@@ -27,6 +27,7 @@ use crate::{
 };
 
 use self::yours::Yours;
+use crate::i18n::{fill, tr};
 
 const NOTE: &str = "mx-(--body-gutter) text-secondary";
 
@@ -49,7 +50,7 @@ fn use_station() -> (Signal<bool>, Callback<Station>) {
         spawn(async move {
             let done = tokio::task::spawn_blocking(move || runtime.start_station(station)).await;
             if !matches!(done, Ok(Ok(()))) {
-                toasts.say("Couldn’t start this station");
+                toasts.say(tr("Couldn’t start this station"));
             }
             loading.set(false);
             *changed.write() += 1;
@@ -70,7 +71,7 @@ pub fn Radio() -> Element {
         false => chosen.clone(),
     };
     rsx! {
-        Header { title: "Radio" }
+        Header { title: tr("Radio") }
         Find { typed, charts: !chosen.is_empty() }
         AddonRadio { typed }
         Recent { countries: chosen.clone() }
@@ -108,8 +109,8 @@ fn AddonRadio(typed: Signal<String>) -> Element {
 fn Find(typed: Signal<String>, charts: bool) -> Element {
     let mut typed = typed;
     let placeholder = match charts {
-        true => "Find a song in selected charts",
-        false => "Find a song to start a station",
+        true => tr("Find a song in selected charts"),
+        false => tr("Find a song to start a station"),
     };
     rsx! {
         ScrollSearchBar { variant: "radio",
@@ -121,7 +122,7 @@ fn Find(typed: Signal<String>, charts: bool) -> Element {
                 input {
                     r#type: "search",
                     value: "{typed}",
-                    "aria-label": "Find a song for radio",
+                    "aria-label": tr("Find a song for radio"),
                     placeholder,
                     class: "h-[38px] w-full min-w-0 border border-transparent pr-9 pl-9 type-body text-primary placeholder:text-secondary",
                     oninput: move |event| typed.set(event.value()),
@@ -135,7 +136,7 @@ fn Find(typed: Signal<String>, charts: bool) -> Element {
                 if !typed().is_empty() {
                     button {
                         r#type: "button",
-                        "aria-label": "Clear radio search",
+                        "aria-label": tr("Clear radio search"),
                         class: "ciel-radio-search-clear absolute right-2 grid size-6 place-items-center rounded-full text-secondary hover:text-primary",
                         onclick: move |_| typed.set(String::new()),
                         Icon { name: "Xmark", size: 13 }
@@ -186,14 +187,14 @@ fn Results(typed: Signal<String>, countries: ReadSignal<Vec<String>>) -> Element
         return rsx! {};
     }
     let found = found.read().clone().flatten();
-    let title = format!("Results for “{}”", typed().trim());
+    let title = fill("Results for “{words}”", &[("words", &typed().trim())]);
     rsx! {
         section { class: SECTION,
             ShelfTitle { title, to: None }
             match found {
-                None => rsx! { p { class: NOTE, "Searching…" } },
-                Some((_, None)) => rsx! { p { class: NOTE, "Search failed." } },
-                Some((_, Some(stations))) if stations.is_empty() => rsx! { p { class: NOTE, "No songs found." } },
+                None => rsx! { p { class: NOTE, {tr("Searching…")} } },
+                Some((_, None)) => rsx! { p { class: NOTE, {tr("Search failed.")} } },
+                Some((_, Some(stations))) if stations.is_empty() => rsx! { p { class: NOTE, {tr("No songs found.")} } },
                 Some((_, Some(stations))) => rsx! {
                     Scroller { kind: "square",
                         for station in stations {
@@ -211,7 +212,7 @@ fn Results(typed: Signal<String>, countries: ReadSignal<Vec<String>>) -> Element
 #[component]
 fn StationCard(station: Station, #[props(default)] recent: bool) -> Element {
     let (loading, start) = use_station();
-    let label = format!("Start radio for {}", station.title);
+    let label = fill("Start radio for {name}", &[("name", &station.title)]);
     let artwork = picture(station.artwork.as_deref(), None);
     let asked = station.clone();
     if recent {
@@ -234,7 +235,7 @@ fn StationCard(station: Station, #[props(default)] recent: bool) -> Element {
                 Icon { name: "PlayFill", size: 22, class: "absolute right-2.5 top-2.5" }
                 span { class: "absolute inset-x-3 bottom-3 flex flex-col text-left",
                     span { class: "line-clamp-2 type-callout-emphasized",
-                        if loading() { "Starting…" } else { "Radio for {artist}" }
+                        if loading() { {tr("Starting…")} } else { {fill("Radio for {artist}", &[("artist", &artist)])} }
                     }
                     span { class: "truncate type-caption text-white/75", "{station.title}" }
                 }
@@ -256,7 +257,7 @@ fn StationCard(station: Station, #[props(default)] recent: bool) -> Element {
                 img { src: "{*style::LOGO}", alt: "", draggable: "false", class: "w-[42%]" }
             }
             span { class: "absolute inset-x-2 bottom-2 truncate text-center type-callout-emphasized",
-                if loading() { "Starting…" } else { "{station.title}" }
+                if loading() { {tr("Starting…")} } else { "{station.title}" }
             }
         }
     }
@@ -331,8 +332,8 @@ fn Recent(countries: ReadSignal<Vec<String>>) -> Element {
         .filter(|seed| !shown.iter().any(|station| station.id == seed.id))
         .collect();
     rsx! {
-        StationGrid { title: "Recent stations", stations: shown, recent: true }
-        StationGrid { title: "From your listening history", stations: fresh, recent: true }
+        StationGrid { title: tr("Recent stations"), stations: shown, recent: true }
+        StationGrid { title: tr("From your listening history"), stations: fresh, recent: true }
     }
 }
 
@@ -346,13 +347,13 @@ fn Chart(country: String) -> Element {
     let name = choices::countries()
         .find(|(code, _)| *code == country)
         .map_or(country.as_str(), |(_, name)| name);
-    let title = format!("Stations · {name}");
+    let title = fill("Stations · {name}", &[("name", &name)]);
     match charts {
         Load::Waiting => rsx! {},
         Load::Failed(_) => rsx! {
             p { class: "mt-4 {NOTE}",
-                "{name} stations unavailable. "
-                button { class: "text-key", onclick: move |_| again.call(()), "Retry" }
+                {fill("{name} stations unavailable. ", &[("name", &name)])}
+                button { class: "text-key", onclick: move |_| again.call(()), {tr("Retry")} }
             }
         },
         Load::Ready(charts) => {

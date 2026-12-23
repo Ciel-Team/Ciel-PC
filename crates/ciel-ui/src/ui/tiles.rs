@@ -13,6 +13,7 @@ use ciel_runtime::online::Online;
 use dioxus::prelude::*;
 use tokio::sync::Semaphore;
 
+use crate::i18n::tr;
 use crate::{
     nav::{Route, use_nav},
     state::use_runtime,
@@ -68,7 +69,7 @@ pub fn CategoryTiles(groups: Vec<CategoryGroup>) -> Element {
         for group in groups {
             section { key: "{group.title}", class: "pt-3", "aria-label": "{group.title}",
                 h2 { class: "mx-(--body-gutter) type-title-2-emphasized",
-                    if group.title.is_empty() { "Browse Categories" } else { "{group.title}" }
+                    if group.title.is_empty() { {tr("Browse Categories")} } else { "{group.title}" }
                 }
                 ul { class: "mx-(--body-gutter) mt-3 mb-8 grid grid-cols-4 gap-5 max-lg:grid-cols-3 max-[607px]:grid-cols-2 max-[607px]:gap-2.5",
                     for category in group.categories {

@@ -15,6 +15,7 @@ use ciel_core::updates::{self, Asset, RELEASES_PAGE, Update};
 use ciel_platform::open;
 use dioxus::{core::spawn_forever, desktop::window, prelude::*};
 
+use crate::i18n::{fill, tr};
 use crate::{
     state::use_runtime,
     tray,
@@ -134,7 +135,7 @@ impl Updates {
             self.stage(match result {
                 Ok(Ok(file)) => Stage::Ready(file),
                 Ok(Err(problem)) => Stage::Failed(format!("{problem:#}")),
-                Err(_) => Stage::Failed("The download stopped unexpectedly.".into()),
+                Err(_) => Stage::Failed(tr("The download stopped unexpectedly.").into()),
             });
         });
     }
@@ -200,20 +201,20 @@ pub fn UpdateDialog() -> Element {
     } = offer.update;
     let older = updates::is_newer(CURRENT, &version);
     let title = match older {
-        true => format!("Go back to Ciel {version}?"),
-        false => format!("Ciel {version} is available"),
+        true => fill("Go back to Ciel {version}?", &[("version", &version)]),
+        false => fill("Ciel {version} is available", &[("version", &version)]),
     };
     let notes = notes.map(|n| plain(&n)).filter(|n| !n.is_empty());
     let downloading = matches!(offer.stage, Stage::Downloading(..));
     rsx! {
         Dialog {
             title,
-            description: "You have {CURRENT}.",
+            description: fill("You have {CURRENT}.", &[("CURRENT", &CURRENT)]),
             onclose: move |()| updates.hide(),
             actions: rsx! {
                 // Version 2's releases are elsewhere, so there is no page to open for one.
                 if !older {
-                    DialogButton { onclick: move |()| { let _ = open::link(RELEASES_PAGE); }, "Release page" }
+                    DialogButton { onclick: move |()| { let _ = open::link(RELEASES_PAGE); }, {tr("Release page")} }
                 }
                 DialogButton {
                     focused: true,
@@ -224,14 +225,14 @@ pub fn UpdateDialog() -> Element {
                         updates.stage(Stage::Offered);
                         updates.hide();
                     },
-                    if downloading { "Cancel" } else { "Later" }
+                    if downloading { {tr("Cancel")} } else { {tr("Later")} }
                 }
                 match (offer.stage.clone(), asset) {
                     (Stage::Offered | Stage::Failed(_), Some(asset)) => rsx! {
                         DialogButton {
                             primary: true,
                             onclick: move |()| updates.download(asset.clone(), folder.clone()),
-                            "Download"
+                            {tr("Download")}
                         }
                     },
                     (Stage::Ready(file), _) => rsx! {
@@ -244,10 +245,10 @@ pub fn UpdateDialog() -> Element {
                                     window().close();
                                 }
                                 Err(problem) => updates.stage(Stage::Failed(
-                                    format!("The installer didn’t start: {problem}"),
+                                    fill("The installer didn’t start: {problem}", &[("problem", &problem)]),
                                 )),
                             },
-                            "Install Now"
+                            {tr("Install Now")}
                         }
                     },
                     _ => rsx! {},
@@ -258,7 +259,7 @@ pub fn UpdateDialog() -> Element {
             }
             match &offer.stage {
                 Stage::Downloading(part, _) => rsx! {
-                    progress { class: "w-full", max: "1", value: part.map(|p| p.to_string()), "aria-label": "Downloading" }
+                    progress { class: "w-full", max: "1", value: part.map(|p| p.to_string()), "aria-label": tr("Downloading") }
                 },
                 Stage::Failed(why) => rsx! { p { class: "type-callout text-red", role: "alert", "{why}" } },
                 _ => rsx! {},

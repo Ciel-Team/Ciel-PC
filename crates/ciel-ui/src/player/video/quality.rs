@@ -3,6 +3,7 @@
 use dioxus::prelude::*;
 
 use super::{AUTO, KEPT, Video};
+use crate::i18n::{fill, tr};
 use crate::{
     state::use_runtime,
     ui::popover::{MenuHeader, MenuItem, MenuSeparator, Popover},
@@ -16,7 +17,7 @@ fn label(height: u32) -> String {
         1440.. => "2K".into(),
         1080.. => "FullHD".into(),
         720.. => "HD".into(),
-        height => format!("{height}p"),
+        height => fill("{height}p", &[("height", &height)]),
     }
 }
 
@@ -35,7 +36,7 @@ pub fn QualitySwitcher(heights: Vec<u32>) -> Element {
     let selected = shown.or_else(|| heights.last().copied()).unwrap_or(most);
     let reading = label(selected);
     let said = match chosen() {
-        None => format!("Auto ({reading})"),
+        None => fill("Auto ({reading})", &[("reading", &reading)]),
         Some(_) => reading.clone(),
     };
     let choose = use_callback(move |height: Option<u32>| {
@@ -46,27 +47,27 @@ pub fn QualitySwitcher(heights: Vec<u32>) -> Element {
     rsx! {
         button { class: "grid h-7 min-w-11 place-items-center overflow-hidden rounded-[8px] bg-white/10 px-2 [backdrop-filter:saturate(1.8)_blur(18px)] [interpolate-size:allow-keywords] [transition:width_0.3s_ease-in-out,background-color_0.1s_ease-in-out,opacity_0.3s_ease-in-out] hover:bg-white/20",
             "aria-haspopup": "menu",
-            "aria-label": "Video quality: {said}",
+            "aria-label": fill("Video quality: {said}", &[("said", &said)]),
             onclick: move |_| open.set(true),
             span { key: "{reading}", class: "animate-morph type-[700_11px/14px] tracking-[0.04em] text-white/70 tabular-nums mix-blend-plus-lighter motion-reduce:animate-none",
                 "{reading}"
             }
         }
         if open() {
-            Popover { place: "below-end", label: "Video quality", onclose: move |()| open.set(false),
+            Popover { place: "below-end", label: tr("Video quality"), onclose: move |()| open.set(false),
                 MenuItem {
                     checked: chosen().is_none(),
                     trailing: chosen().is_none().then(|| rsx! { "{label(selected)}" }),
                     onselect: move |()| choose.call(None),
-                    "Auto"
+                    {tr("Auto")}
                 }
                 MenuSeparator {}
-                MenuHeader { "Quality" }
+                MenuHeader { {tr("Quality")} }
                 for height in heights {
                     MenuItem {
                         key: "{height}",
                         checked: chosen().is_some() && selected == height,
-                        trailing: rsx! { "{height}p" },
+                        trailing: rsx! { {fill("{height}p", &[("height", &height)])} },
                         onselect: move |()| choose.call(Some(height)),
                         "{label(height)}"
                     }

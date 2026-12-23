@@ -9,6 +9,7 @@ use super::{
     details::Names,
     layout::Layout,
 };
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     player::{buttons::Favorite, lcd::use_art, video::Surface},
@@ -32,7 +33,7 @@ pub(super) fn Column(layout: Layout, track: Track, playing: bool) -> Element {
     rsx! {
         section { class: "flex min-w-0 flex-col {width}",
             class: if columns { "max-md:order-2 max-md:w-full" },
-            "aria-label": "Player",
+            "aria-label": tr("Player"),
             div { class: "w-(--art) {narrow_hidden}", class: if layout.theater { "hidden" }, "data-fs-art-slot": "true",
                 div { class: "origin-center", "data-fs-art-fly": "true",
                     Artwork { track: track.clone(), playing, video: layout.video, theater: layout.theater }
@@ -96,7 +97,7 @@ fn Name(layout: Layout, track: Track) -> Element {
             if starred {
                 Favorite { key: "{track.video_id}", track: track.clone(), class: pill }
             }
-            button { class: pill, "aria-label": "More options for {track.title}", "aria-haspopup": "menu",
+            button { class: pill, "aria-label": fill("More options for {title}", &[("title", &track.title)]), "aria-haspopup": "menu",
                 onclick: move |event| menu.show_above(track.clone(), &event),
                 Icon { name: "Ellipsis", size: 18 }
             }

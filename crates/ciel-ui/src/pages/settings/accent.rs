@@ -3,6 +3,7 @@
 
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     look::{ACCENT_STYLES, DEFAULT_MULTI, Look, SWATCHES, color_code},
@@ -60,12 +61,12 @@ pub fn AccentPicker(look: Look, onchange: EventHandler<Look>) -> Element {
         colour => colour.to_uppercase(),
     });
     rsx! {
-        h2 { class: "mt-5 type-title-3-emphasized text-primary", "Accent" }
+        h2 { class: "mt-5 type-title-3-emphasized text-primary", {tr("Accent")} }
         p { class: "mt-1 type-callout text-secondary",
-            "Pick a colour and how it fills buttons, switches and highlights."
+            {tr("Pick a colour and how it fills buttons, switches and highlights.")}
         }
-        div { role: "radiogroup", "aria-label": "Accent fill", class: "mt-3 flex flex-wrap gap-1.5",
-            for (id, label) in ACCENT_STYLES {
+        div { role: "radiogroup", "aria-label": tr("Accent fill"), class: "mt-3 flex flex-wrap gap-1.5",
+            for (id, label) in ACCENT_STYLES.map(|(id, label)| (id, tr(label))) {
                 button {
                     key: "{id}",
                     r#type: "button",
@@ -82,14 +83,14 @@ pub fn AccentPicker(look: Look, onchange: EventHandler<Look>) -> Element {
         }
         if editing {
             p { class: "mt-4 type-callout text-secondary",
-                "Your colours, left to right. Pick one, then choose its colour below."
+                {tr("Your colours, left to right. Pick one, then choose its colour below.")}
             }
             div { class: "mt-2 flex flex-wrap items-center gap-2",
                 for (at, colour) in look.multi.clone().into_iter().enumerate() {
                     button {
                         key: "{at}",
                         r#type: "button",
-                        "aria-label": "Colour {at + 1}, {colour}",
+                        "aria-label": fill("Colour {at_1}, {colour}", &[("at_1", &(at + 1)), ("colour", &colour)]),
                         "aria-pressed": "{at == current}",
                         class: "size-8 rounded-full border border-black/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key",
                         class: if at == current { "outline-2 outline-offset-2 outline-primary" } else { "outline-none" },
@@ -100,7 +101,7 @@ pub fn AccentPicker(look: Look, onchange: EventHandler<Look>) -> Element {
                 if look.multi.len() < DEFAULT_MULTI.len() {
                     button {
                         r#type: "button",
-                        "aria-label": "Add a colour",
+                        "aria-label": tr("Add a colour"),
                         class: ROUND,
                         onclick: {
                             let (look, shown) = (look.clone(), shown.clone());
@@ -118,7 +119,7 @@ pub fn AccentPicker(look: Look, onchange: EventHandler<Look>) -> Element {
                 if look.multi.len() > 2 {
                     button {
                         r#type: "button",
-                        "aria-label": "Remove this colour",
+                        "aria-label": tr("Remove this colour"),
                         class: ROUND,
                         onclick: {
                             let look = look.clone();
@@ -163,7 +164,7 @@ pub fn AccentPicker(look: Look, onchange: EventHandler<Look>) -> Element {
             }
         }
         label { class: "mt-4 flex items-center justify-between gap-4 type-body text-primary",
-            "Colour code"
+            {tr("Colour code")}
             input {
                 value: "{written}",
                 placeholder: "#2B45D8",

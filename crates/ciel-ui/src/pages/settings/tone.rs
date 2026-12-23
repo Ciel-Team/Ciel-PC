@@ -6,6 +6,7 @@ use ciel_audio::lab::Settings;
 use dioxus::prelude::*;
 
 use super::curves::{Edit, Rect, keyed, rect_of};
+use crate::i18n::{fill, tr};
 
 const TONE_HEIGHT: f64 = 150.0;
 const INSET: f64 = 16.0;
@@ -30,9 +31,9 @@ impl Handle {
 
     fn name(self) -> &'static str {
         match self {
-            Self::Low => "Bass tilt",
-            Self::Mid => "Midrange contour",
-            Self::High => "Treble tilt",
+            Self::Low => tr("Bass tilt"),
+            Self::Mid => tr("Midrange contour"),
+            Self::High => tr("Treble tilt"),
         }
     }
 
@@ -116,7 +117,7 @@ pub fn ToneBar(lab: ReadSignal<Settings>, disabled: bool, change: Callback<Edit>
             svg {
                 view_box: "0 0 {wide} 150",
                 class: "block h-[150px] w-full touch-none select-none",
-                "aria-label": "Dynamic tone control",
+                "aria-label": tr("Dynamic tone control"),
                 "data-capture": "true",
                 onpointerdown: move |event| async move {
                     event.prevent_default();
@@ -189,7 +190,7 @@ pub fn ToneBar(lab: ReadSignal<Settings>, disabled: bool, change: Callback<Edit>
             }
             }
             p { class: "pb-3 text-center type-callout text-secondary", "aria-live": "polite",
-                "Tilt {signed(x)} · Contour {signed(y)}"
+                {fill("Tilt {signed} · Contour {signed}", &[("signed", &signed(x))])}
             }
         }
     }

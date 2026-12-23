@@ -4,6 +4,7 @@ use ciel_runtime::files::Saved;
 use dioxus::prelude::*;
 
 use super::{count, heard_here, remove, size, songs::GRID, source};
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     nav::{Route, use_nav},
@@ -35,7 +36,7 @@ fn together(songs: &[Saved], name: impl Fn(&Saved) -> (String, Option<Route>)) -
             None => {
                 let artists = song.track.artist_line();
                 let line = match artists.is_empty() {
-                    true => "Unknown Artist".to_owned(),
+                    true => tr("Unknown Artist").to_owned(),
                     false => artists,
                 };
                 groups.push(Group {
@@ -57,7 +58,7 @@ pub fn albums(songs: &[Saved]) -> Vec<Group> {
         let album = song.track.album.as_ref();
         let name = album.map(|a| a.name.trim()).filter(|name| !name.is_empty());
         let page = album.and_then(|a| a.id.clone()).map(Route::Album);
-        let name = name.unwrap_or("Singles & Loose Tracks");
+        let name = name.unwrap_or(tr("Singles & Loose Tracks"));
         (name.to_owned(), page)
     })
 }
@@ -69,7 +70,7 @@ pub fn artists(songs: &[Saved]) -> Vec<Group> {
             .map(|a| a.name.trim())
             .filter(|name| !name.is_empty());
         let page = artist.and_then(|a| a.id.clone()).map(Route::Artist);
-        (name.unwrap_or("Unknown Artist").to_owned(), page)
+        (name.unwrap_or(tr("Unknown Artist")).to_owned(), page)
     })
 }
 
@@ -98,12 +99,14 @@ fn One(group: Group, round: bool, grid: bool) -> Element {
     let here = group.songs.iter().find_map(|s| heard_here(heard, &s.track));
     let playing = here == Some(true);
     let glyph = if playing { "PauseFill" } else { "PlayFill" };
-    let verb = if playing { "Pause" } else { "Play" };
     let title = group.title.clone();
-    let label = match round {
-        true => format!("{verb} songs by {title}"),
-        false => format!("{verb} {title}"),
+    let said = match (round, playing) {
+        (true, true) => "Pause songs by {title}",
+        (true, false) => "Play songs by {title}",
+        (false, true) => "Pause {title}",
+        (false, false) => "Play {title}",
     };
+    let label = fill(said, &[("title", &title)]);
     let tracks: Vec<_> = group.songs.iter().map(|s| s.track.clone()).collect();
     let player = runtime.clone();
     let press = use_callback(move |()| match here {
@@ -114,7 +117,7 @@ fn One(group: Group, round: bool, grid: bool) -> Element {
     let name = title.clone();
     let delete = use_callback(move |()| {
         let paths = songs.iter().map(|s| s.path.clone()).collect();
-        let done = format!("Removed {name} downloads");
+        let done = fill("Removed {name} downloads", &[("name", &name)]);
         remove(runtime.clone(), paths, done, toasts, changed);
     });
     let bytes: u64 = group.songs.iter().map(|s| s.bytes).sum();
@@ -165,7 +168,7 @@ fn One(group: Group, round: bool, grid: bool) -> Element {
                     r#type: "button",
                     class: "grid size-8 place-items-center rounded-full bg-quaternary text-primary hover:brightness-125",
                     "aria-label": "{label}",
-                    title: if playing { "Pause" } else { "Play downloaded songs" },
+                    title: if playing { tr("Pause") } else { tr("Play downloaded songs") },
                     onclick: move |_| press.call(()),
                     Icon { name: glyph, size: 13 }
                 }
@@ -173,8 +176,8 @@ fn One(group: Group, round: bool, grid: bool) -> Element {
                     button {
                         r#type: "button",
                         class: "grid size-8 place-items-center rounded-full bg-quinary text-secondary hover:bg-red/20 hover:text-red",
-                        "aria-label": "Remove {group.title} downloads",
-                        title: "Remove downloaded songs",
+                        "aria-label": fill("Remove {title} downloads", &[("title", &group.title)]),
+                        title: tr("Remove downloaded songs"),
                         onclick: move |_| delete.call(()),
                         Icon { name: "Trash", size: 14 }
                     }
@@ -224,8 +227,8 @@ fn One(group: Group, round: bool, grid: bool) -> Element {
                 button {
                     r#type: "button",
                     class: "absolute top-2 right-2 z-3 grid size-7 place-items-center rounded-full bg-thin-material text-white opacity-0 transition-opacity duration-100 ease-in-out group-hover/art:opacity-100 [@media(hover:none)]:opacity-100 group-hover/art:[backdrop-filter:saturate(180%)_blur(16px)] hover:bg-red/85",
-                    "aria-label": "Remove {group.title} downloads",
-                    title: "Remove downloaded songs",
+                    "aria-label": fill("Remove {title} downloads", &[("title", &group.title)]),
+                    title: tr("Remove downloaded songs"),
                     onclick: move |_| delete.call(()),
                     Icon { name: "Trash", size: 13 }
                 }

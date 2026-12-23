@@ -10,6 +10,7 @@ use super::{
     kit::{Frame, GROUP, INLINE_BUTTON, INTEGRATION, LinkRow, Stored, Toggle, VALUE},
     scrobbling::Scrobbling,
 };
+use crate::i18n::{fill, tr};
 use crate::{
     account::{Epoch, who},
     nav::{Route, use_nav},
@@ -33,32 +34,37 @@ pub fn Account() -> Element {
     });
     let who = found.read().clone();
     let youtube = match &who {
-        None => "Checking…".to_owned(),
-        Some(who) if !who.signed_in => "Not signed in".to_owned(),
-        Some(who) => who.chosen_name().unwrap_or_else(|| "Signed in".to_owned()),
+        None => tr("Checking…").to_owned(),
+        Some(who) if !who.signed_in => tr("Not signed in").to_owned(),
+        Some(who) => who
+            .chosen_name()
+            .unwrap_or_else(|| tr("Signed in").to_owned()),
     };
     let signed_in = who.is_some_and(|who| who.signed_in);
     let (spotify_text, spotify_action) = match (spotify.name)() {
-        Some(name) => (format!("Signed in as {name}"), "Disconnect"),
-        None if (spotify.waiting)() => ("Signing in…".to_owned(), "Sign In"),
-        None => ("Not signed in".to_owned(), "Sign In"),
+        Some(name) => (
+            fill("Signed in as {name}", &[("name", &name)]),
+            "Disconnect",
+        ),
+        None if (spotify.waiting)() => (tr("Signing in…").to_owned(), "Sign In"),
+        None => (tr("Not signed in").to_owned(), "Sign In"),
     };
     let discord = if Profile::read(runtime.online()).0 {
-        "On"
+        tr("On")
     } else {
-        "Off"
+        tr("Off")
     };
     rsx! {
-        Frame { title: "Account & Integrations",
+        Frame { title: tr("Account & Integrations"),
             section { class: GROUP,
                 div { class: INTEGRATION,
                     Glyph { brand: Brand::YouTubeMusic }
-                    span { class: "min-w-0", "YouTube Music" }
+                    span { class: "min-w-0", {tr("YouTube Music")} }
                     span { class: VALUE, "{youtube}" }
                 }
                 div { class: INTEGRATION,
                     Glyph { brand: Brand::Spotify }
-                    span { class: "min-w-0", "Spotify" }
+                    span { class: "min-w-0", {tr("Spotify")} }
                     span { class: VALUE,
                         span { "{spotify_text}" }
                         button {
@@ -68,13 +74,13 @@ pub fn Account() -> Element {
                                 "Disconnect" => spotify.sign_out.call(()),
                                 _ => spotify.sign_in.call(()),
                             },
-                            "{spotify_action}"
+                            {tr(spotify_action)}
                         }
                     }
                 }
                 LinkRow {
                     lead: rsx! { Glyph { brand: Brand::Discord } },
-                    title: "Discord",
+                    title: tr("Discord"),
                     value: discord,
                     onclick: move |()| nav.go(Route::Setting(Which::Discord)),
                 }
@@ -82,16 +88,16 @@ pub fn Account() -> Element {
             section { class: "{GROUP} mt-3 empty:hidden",
                 Stored {
                     name: "shareHistory",
-                    label: "Share Listening Activity to YouTube",
-                    detail: "Songs you play here go to your YouTube Music history and shape its recommendations.",
+                    label: tr("Share Listening Activity to YouTube"),
+                    detail: tr("Songs you play here go to your YouTube Music history and shape its recommendations."),
                     icon: "ClockArrowTriangleheadCounterclockwiseRotate90",
                     otherwise: true,
                 }
                 if signed_in {
                     Stored {
                         name: "premiumAudio",
-                        label: "YouTube Premium Audio",
-                        detail: "I have Premium: stream ~256 kbps instead of 160, from the next song.",
+                        label: tr("YouTube Premium Audio"),
+                        detail: tr("I have Premium: stream ~256 kbps instead of 160, from the next song."),
                         icon: "Sparkles",
                     }
                 }
@@ -111,8 +117,8 @@ fn Canvas() -> Element {
     let mut on = use_signal(|| canvas_wanted(&runtime));
     rsx! {
         Toggle {
-            label: "Spotify Canvas",
-            detail: "Spotify’s looping clip behind lyrics. Off on metered data or reduced motion.",
+            label: tr("Spotify Canvas"),
+            detail: tr("Spotify’s looping clip behind lyrics. Off on metered data or reduced motion."),
             icon: "Movieclapper",
             checked: on(),
             onchange: move |to| {

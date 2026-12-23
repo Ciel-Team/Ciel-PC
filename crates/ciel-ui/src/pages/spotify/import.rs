@@ -12,6 +12,7 @@ use dioxus::prelude::*;
 use tokio::task::{JoinSet, spawn_blocking};
 
 use super::playlist::whole;
+use crate::i18n::{fill, tr};
 use crate::{spotify::Spotify, state::use_runtime, ui::states::BUTTON};
 
 /// How many songs are looked up at once, as the phone does.
@@ -32,7 +33,7 @@ fn batches(ids: &[String]) -> Vec<Vec<String>> {
 pub(super) fn save(youtube: &YouTube, title: &str, ids: &[String]) -> Result<String> {
     let mut batches = batches(ids).into_iter();
     let first = batches.next().unwrap_or_default();
-    let made = youtube.create_playlist(title, "Imported from Spotify with Ciel", &first)?;
+    let made = youtube.create_playlist(title, tr("Imported from Spotify with Ciel"), &first)?;
     for more in batches {
         youtube.add_to_playlist(&made, &more)?;
     }
@@ -99,8 +100,15 @@ async fn import(
     let all = wanted.len();
     let (mut made, mut missing, mut failed) = (0, 0, 0);
     for (number, playlist) in wanted.into_iter().enumerate() {
-        let place = format!("{} of {all}, {}", number + 1, playlist.title);
-        said.set(format!("{place}: reading from Spotify"));
+        let place = fill(
+            "{number} of {all}, {name}",
+            &[
+                ("number", &(number + 1)),
+                ("all", &all),
+                ("name", &playlist.title),
+            ],
+        );
+        said.set(fill("{place}: reading from Spotify", &[("place", &place)]));
         let listed = spawn_blocking({
             let (spotify, id) = (spotify.clone(), playlist.id.clone());
             move || whole(&spotify, &id)
@@ -111,11 +119,15 @@ async fn import(
         };
         let songs = page.tracks.len();
         let found = matched(&online, page.tracks, |done| {
-            said.set(format!("{place}: {done} of {songs} songs"));
+            said.set(fill(
+                "{place}: {done} of {songs} songs",
+                &[("place", &place), ("done", &done), ("songs", &songs)],
+            ));
         });
         let Some((ids, gone)) = found.await else {
-            return format!(
-                "YouTube Music stopped answering searches. {made} of {all} imported; try the rest later."
+            return fill(
+                "YouTube Music stopped answering searches. {made} of {all} imported; try the rest later.",
+                &[("made", &made), ("all", &all)],
             );
         };
         missing += gone;
@@ -129,12 +141,15 @@ async fn import(
             _ => failed += 1,
         }
     }
-    let mut end = format!("Imported {made} of {all} to YouTube Music.");
+    let mut end = fill(
+        "Imported {made} of {all} to YouTube Music.",
+        &[("made", &made), ("all", &all)],
+    );
     if missing > 0 {
-        end += &format!(" Songs not found: {missing}.");
+        end += &fill(" Songs not found: {missing}.", &[("missing", &missing)]);
     }
     if failed > 0 {
-        end += &format!(" Playlists that failed: {failed}.");
+        end += &fill(" Playlists that failed: {failed}.", &[("failed", &failed)]);
     }
     end
 }
@@ -144,7 +159,7 @@ pub fn Importer(playlists: Arc<Vec<Item>>, onclose: EventHandler<()>) -> Element
     let runtime = use_runtime();
     let spotify = use_context::<Spotify>();
     let mut chosen = use_signal(HashSet::<String>::new);
-    let mut said = use_signal(|| "They arrive as private playlists.".to_owned());
+    let mut said = use_signal(|| tr("They arrive as private playlists.").to_owned());
     let mut busy = use_signal(|| false);
     let picked = chosen.read().len();
     let every = picked == playlists.len();
@@ -165,21 +180,21 @@ pub fn Importer(playlists: Arc<Vec<Item>>, onclose: EventHandler<()>) -> Element
     };
     let ids: Vec<String> = playlists.iter().map(|p| p.id.clone()).collect();
     rsx! {
-        section { class: "flex flex-col gap-3 px-(--body-gutter)", "aria-label": "Import playlists",
+        section { class: "flex flex-col gap-3 px-(--body-gutter)", "aria-label": tr("Import playlists"),
             div { class: "flex flex-wrap items-center gap-2",
-                button { class: BUTTON, disabled: busy() || picked == 0, onclick: start, "Import {picked}" }
+                button { class: BUTTON, disabled: busy() || picked == 0, onclick: start, {fill("Import {picked}", &[("picked", &picked)])} }
                 button { class: BUTTON, disabled: busy(),
                     onclick: move |_| match every {
                         true => chosen.write().clear(),
                         false => chosen.write().extend(ids.clone()),
                     },
-                    if every { "Clear" } else { "Select All" }
+                    if every { {tr("Clear")} } else { {tr("Select All")} }
                 }
-                button { class: BUTTON, disabled: busy(), onclick: move |_| onclose.call(()), "Done" }
+                button { class: BUTTON, disabled: busy(), onclick: move |_| onclose.call(()), {tr("Done")} }
             }
             p { role: "status", class: "type-callout text-secondary",
                 "{said}"
-                if busy() { " Stay on this page until it finishes." }
+                if busy() { {tr(" Stay on this page until it finishes.")} }
             }
             ul {
                 for item in playlists.iter().cloned() {

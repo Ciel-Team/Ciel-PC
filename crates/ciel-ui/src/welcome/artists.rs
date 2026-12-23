@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use tokio::task::{JoinSet, spawn_blocking};
 
 use super::Back;
+use crate::i18n::{fill, tr};
 use crate::{icons::Icon, state::use_runtime, ui::artist_actions::follow, ui::toast::use_toasts};
 
 /// How many are looked up before any is picked.
@@ -269,15 +270,15 @@ pub fn Artists(
     rsx! {
         section { class: "ciel-welcome-content ciel-artists", "aria-labelledby": "artists-title",
             Back { onback }
-            h1 { id: "artists-title", "Pick a few artists you love" }
-            p { "Choose {FEWEST} to {MOST} and your home starts from them. {count} of {MOST} chosen." }
+            h1 { id: "artists-title", {tr("Pick a few artists you love")} }
+            p { {fill("Choose {FEWEST} to {MOST} and your home starts from them. {count} of {MOST} chosen.", &[("FEWEST", &FEWEST), ("MOST", &MOST), ("count", &count)])} }
             label { class: "ciel-artists-search",
                 Icon { name: "Magnifyingglass", size: 18 }
-                input { value: "{query}", placeholder: "Search artists", "aria-label": "Search artists",
+                input { value: "{query}", placeholder: tr("Search artists"), "aria-label": tr("Search artists"),
                     oninput: move |event| query.set(event.value()),
                 }
             }
-            ul { class: "ciel-artists-grid", "aria-label": "Artists",
+            ul { class: "ciel-artists-grid", "aria-label": tr("Artists"),
                 for (on, artist) in shown {
                     li { key: "{artist.id}",
                         button { r#type: "button", class: "ciel-artist", "aria-pressed": "{on}",
@@ -299,19 +300,19 @@ pub fn Artists(
                 }
             }
             if loading {
-                div { class: "ciel-artists-status", role: "status", "Finding artists…" }
+                div { class: "ciel-artists-status", role: "status", {tr("Finding artists…")} }
             }
             if none {
                 div { class: "ciel-artists-status", role: "status",
                     if browsing {
-                        "Ciel can’t reach YouTube Music right now. You can pick artists later."
+                        {tr("Ciel can’t reach YouTube Music right now. You can pick artists later.")}
                     } else {
-                        "No artists by that name."
+                        {tr("No artists by that name.")}
                     }
                 }
             }
-            button { class: "ciel-enter", r#type: "button", disabled: count < FEWEST, onclick: start, "Start listening" }
-            button { class: "ciel-later", r#type: "button", onclick: move |_| ondone.call(()), "Not now" }
+            button { class: "ciel-enter", r#type: "button", disabled: count < FEWEST, onclick: start, {tr("Start listening")} }
+            button { class: "ciel-later", r#type: "button", onclick: move |_| ondone.call(()), {tr("Not now")} }
         }
     }
 }

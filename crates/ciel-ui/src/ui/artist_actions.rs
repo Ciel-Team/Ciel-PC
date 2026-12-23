@@ -13,6 +13,7 @@ use ciel_core::{
 use ciel_runtime::{Runtime, own_library};
 use dioxus::{core::spawn_forever, prelude::*};
 
+use crate::i18n::{fill, tr};
 use crate::{
     actions,
     icons::Icon,
@@ -41,9 +42,9 @@ pub fn ArtistActions(
     let add = use_callback(move |next: bool| {
         runtime.add(page.peek().top_songs.clone(), next);
         toasts.say(if next {
-            "Playing next"
+            tr("Playing next")
         } else {
-            "Added to queue"
+            tr("Added to queue")
         });
         open.set(false);
     });
@@ -52,15 +53,15 @@ pub fn ArtistActions(
             button {
                 r#type: "button",
                 class: OVERLAY_BUTTON,
-                "aria-label": "Artist options",
-                title: "More",
+                "aria-label": tr("Artist options"),
+                title: tr("More"),
                 "aria-haspopup": "menu",
                 "aria-expanded": "{open}",
                 onclick: move |_| open.toggle(),
                 Icon { name: "Ellipsis", size: 19 }
             }
             if open() {
-                Popover { place: "below-end", label: "Artist options", onclose: move |()| open.set(false),
+                Popover { place: "below-end", label: tr("Artist options"), onclose: move |()| open.set(false),
                     QueueItems { disabled: empty, onadd: add }
                     MenuSeparator {}
                     MenuItem {
@@ -75,11 +76,11 @@ pub fn ArtistActions(
                             };
                             if let Some(link) = links::share("artist", &page.id, about) {
                                 actions::copy_text(&link);
-                                toasts.say("Link copied");
+                                toasts.say(tr("Link copied"));
                             }
                             open.set(false);
                         },
-                        "Share"
+                        {tr("Share")}
                     }
                 }
             }
@@ -100,9 +101,9 @@ pub fn DownloadButton(page: ReadSignal<Arc<ArtistPage>>) -> Element {
     let collection = collection(&page_now.id);
     let downloading = queue.read().batches.iter().any(|one| one.id == collection);
     let label = match (downloading, looking) {
-        (true, _) => "Cancel download",
-        (false, true) => "Cancel catalogue lookup",
-        (false, false) => "Download",
+        (true, _) => tr("Cancel download"),
+        (false, true) => tr("Cancel catalogue lookup"),
+        (false, false) => tr("Download"),
     };
     let glyph = if downloading || looking {
         "Xmark"
@@ -120,12 +121,12 @@ pub fn DownloadButton(page: ReadSignal<Arc<ArtistPage>>) -> Element {
         }
         if let Some(count) = asked {
             Dialog {
-                title: "Download artist catalogue?",
-                description: "Download {thousands(count as u64)} songs by {page_now.name}?",
+                title: tr("Download artist catalogue?"),
+                description: fill("Download {count} songs by {name}?", &[("count", &thousands(count as u64)), ("name", &page_now.name)]),
                 onclose: move |()| catalog.answer(false),
                 actions: rsx! {
-                    DialogButton { onclick: move |()| catalog.answer(false), "Cancel" }
-                    DialogButton { primary: true, focused: true, onclick: move |()| catalog.answer(true), "Download" }
+                    DialogButton { onclick: move |()| catalog.answer(false), {tr("Cancel")} }
+                    DialogButton { primary: true, focused: true, onclick: move |()| catalog.answer(true), {tr("Download")} }
                 },
             }
         }
@@ -169,7 +170,7 @@ impl Catalog {
             move |tracks: Vec<Track>| {
                 let page = page.peek().clone();
                 if tracks.is_empty() {
-                    return toasts.say("No playable songs found for this artist");
+                    return toasts.say(tr("No playable songs found for this artist"));
                 }
                 let (id, name) = (collection(&page.id), page.name.clone());
                 downloading::album(runtime.clone(), id, name, tracks, toasts);
@@ -187,7 +188,7 @@ impl Catalog {
                 return looking.set(false);
             }
             looking.set(true);
-            toasts.say(format!("Loading {}’s catalogue…", page.name));
+            toasts.say(fill("Loading {name}’s catalogue…", &[("name", &page.name)]));
             let (runtime, wanted) = (runtime.clone(), wanted.clone());
             spawn(async move {
                 let still = wanted.clone();
@@ -204,7 +205,7 @@ impl Catalog {
                     Ok(Ok(tracks)) if tracks.len() > ASK_OVER => asked.set(Some(tracks)),
                     Ok(Ok(tracks)) => start.call(tracks),
                     Ok(Err(problem)) => toasts.say(problem.to_string()),
-                    Err(_) => toasts.say("Couldn’t load the artist catalogue"),
+                    Err(_) => toasts.say(tr("Couldn’t load the artist catalogue")),
                 }
             });
         });
@@ -240,7 +241,7 @@ pub fn follow(runtime: &Runtime, artist: Item, followed: bool, toasts: Toasts) {
             let done =
                 tokio::task::spawn_blocking(move || online.youtube()?.set_followed(&id, followed));
             if !matches!(done.await, Ok(Ok(()))) {
-                toasts.say("YouTube Music didn’t take the follow");
+                toasts.say(tr("YouTube Music didn’t take the follow"));
             }
         });
     }
@@ -260,7 +261,7 @@ pub fn FollowButton(artist: Item, subscribed: bool) -> Element {
         }
     });
     let glyph = if on() { "Checkmark" } else { "Plus" };
-    let label = if on() { "Following" } else { "Follow" };
+    let label = if on() { tr("Following") } else { tr("Follow") };
     rsx! {
         button {
             r#type: "button",

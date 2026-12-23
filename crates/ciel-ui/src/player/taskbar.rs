@@ -18,6 +18,7 @@ use dioxus::{
 };
 
 use super::{lcd::use_art, small_window};
+use crate::i18n::tr;
 use crate::state::{Heard, use_runtime};
 
 /// Uses version 2's setting name.
@@ -86,7 +87,7 @@ svg { width: 16px; height: 16px; fill: currentColor; }
 
 fn config(profile: &Path) -> WindowConfig {
     let frame = WindowBuilder::new()
-        .with_title("Ciel Taskbar Player")
+        .with_title(tr("Ciel Taskbar Player"))
         .with_inner_size(LogicalSize::new(WIDTH, TALLEST))
         // Out of sight until it is put on the bar.
         .with_position(PhysicalPosition::new(-9999, -9999))
@@ -167,7 +168,7 @@ fn Strip() -> Element {
         .map(String::as_str)
         .collect();
     let hint = match both.is_empty() {
-        true => "Open Ciel".to_owned(),
+        true => tr("Open Ciel").to_owned(),
         false => both.join(" — "),
     };
     let has = now.track.is_some();
@@ -175,7 +176,7 @@ fn Strip() -> Element {
     let art = use_art()().map(|address| sized(&address, 64));
     let queue = use_context::<Heard>().queue.read().clone();
     let has_next = queue.1 + 1 < queue.0.len() || now.repeat == Repeat::All;
-    let label = if now.playing { "Pause" } else { "Play" };
+    let label = if now.playing { tr("Pause") } else { tr("Play") };
     let glyph = if now.playing {
         "M7 5h4v14H7zM14 5h4v14h-4z"
     } else {
@@ -184,14 +185,14 @@ fn Strip() -> Element {
     let [back, playing, ahead] = [(); 3].map(|()| runtime.clone());
     let (opening, naming) = (main.clone(), main.clone());
     rsx! {
-        div { class: "widget", role: "region", "aria-label": "Ciel taskbar player",
+        div { class: "widget", role: "region", "aria-label": tr("Ciel taskbar player"),
             oncontextmenu: move |event: MouseEvent| {
                 event.prevent_default();
                 let (main, runtime) = (main.clone(), runtime.clone());
                 let owner = window().window.hwnd();
                 // This waits for a reply, which the button press must not.
                 spawn(async move {
-                    match screen::ask(owner, &["Open Ciel", "Hide taskbar player"]) {
+                    match screen::ask(owner, &[tr("Open Ciel"), tr("Hide taskbar player")]) {
                         Some(0) => open(&main),
                         Some(1) => {
                             runtime.online().keep_desktop_switch(TASKBAR, false);
@@ -201,17 +202,17 @@ fn Strip() -> Element {
                     }
                 });
             },
-            button { class: "cover", title: "Open Ciel", "aria-label": "Open Ciel", onclick: move |_| open(&opening),
+            button { class: "cover", title: tr("Open Ciel"), "aria-label": tr("Open Ciel"), onclick: move |_| open(&opening),
                 match art {
                     Some(src) => rsx! { img { src: "{src}", alt: "", referrerpolicy: "no-referrer" } },
                     None => rsx! { svg { view_box: "0 0 24 24", path { d: NOTE } } },
                 }
             }
             button { class: "track", title: "{hint}", onclick: move |_| open(&naming),
-                span { class: "title", if title.is_empty() { "Nothing playing" } else { "{title}" } }
+                span { class: "title", if title.is_empty() { {tr("Nothing playing")} } else { "{title}" } }
                 span { class: "artist", if artist.is_empty() { "Ciel" } else { "{artist}" } }
             }
-            button { class: "transport", "aria-label": "Previous", title: "Previous", disabled: !has,
+            button { class: "transport", "aria-label": tr("Previous"), title: tr("Previous"), disabled: !has,
                 onclick: move |_| back.back(),
                 svg { view_box: "0 0 24 24", path { d: "M5 5h3v14H5zM19 5v14L9 12z" } }
             }
@@ -219,7 +220,7 @@ fn Strip() -> Element {
                 onclick: move |_| playing.player().play_pause(),
                 svg { view_box: "0 0 24 24", path { d: glyph } }
             }
-            button { class: "transport", "aria-label": "Next", title: "Next", disabled: !has_next,
+            button { class: "transport", "aria-label": tr("Next"), title: tr("Next"), disabled: !has_next,
                 onclick: move |_| ahead.next(),
                 svg { view_box: "0 0 24 24", path { d: "M16 5h3v14h-3zM5 5v14l10-7z" } }
             }

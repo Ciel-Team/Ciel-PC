@@ -1,6 +1,8 @@
 //! What the Audio Pipeline shows: five stages from the file to the speakers, and what
 //! Ciel does at each.
 
+use crate::i18n::{fill, tr};
+
 /// What Stats for Nerds says of the stream: "opus · 48 kHz · 160 kbps · Stereo · itag 251 ·
 /// YouTube (visionOS)", or "FLAC · 44.1 kHz · 16-bit · Stereo · Local Storage".
 #[derive(Debug, Default, PartialEq)]
@@ -74,10 +76,10 @@ pub enum Quality {
 impl Quality {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Dolby => "Dolby Atmos",
-            Self::HiRes => "Hi-Res Lossless",
-            Self::Lossless => "Lossless",
-            Self::High => "High quality",
+            Self::Dolby => tr("Dolby Atmos"),
+            Self::HiRes => tr("Hi-Res Lossless"),
+            Self::Lossless => tr("Lossless"),
+            Self::High => tr("High quality"),
         }
     }
 }
@@ -185,18 +187,18 @@ fn row(label: &'static str, value: String) -> Row {
 pub fn subtitle(stream: Option<&Stream>, upgrading: bool) -> String {
     let Some(stream) = stream else {
         return match upgrading {
-            true => "Upgrading quality…".into(),
-            false => "Playback signal path".into(),
+            true => tr("Upgrading quality…").into(),
+            false => tr("Playback signal path").into(),
         };
     };
     let tier = match quality(stream) {
-        None | Some(Quality::High) if upgrading => "Upgrading quality".to_owned(),
+        None | Some(Quality::High) if upgrading => tr("Upgrading quality").to_owned(),
         Some(quality) => quality.label().to_owned(),
-        None if stream.codec.is_empty() => "Audio".to_owned(),
+        None if stream.codec.is_empty() => tr("Audio").to_owned(),
         None => stream.codec.clone(),
     };
     let depth = match stream.bits {
-        Some(bits) => Some(format!("{bits}-bit")),
+        Some(bits) => Some(fill("{bits}-bit", &[("bits", &bits)])),
         None => (!stream.codec.is_empty() && tier != stream.codec).then(|| stream.codec.clone()),
     };
     let parts = [Some(tier), depth, stream.khz.map(rate)];
@@ -205,7 +207,7 @@ pub fn subtitle(stream: Option<&Stream>, upgrading: bool) -> String {
 
 /// Whether the speakers get the file's exact samples, and if not, the first reason why.
 fn bit_exact(heard: &Heard, stream: &Stream) -> (String, Accent) {
-    let no = |why: String| (format!("No — {why}"), Accent::Muted);
+    let no = |why: String| (fill("No — {why}", &[("why", &why)]), Accent::Muted);
     if !is_lossless(stream) {
         return no("lossy compressed source".into());
     }
@@ -246,25 +248,35 @@ fn track_rows(stream: Option<&Stream>) -> Vec<Row> {
     let codec = stream.map(|s| &s.codec).filter(|c| !c.is_empty());
     let format = codec.map(
         |codec| match stream.and_then(|stream| stream.itag.as_ref()) {
-            Some(itag) => format!("{codec} (itag {itag})"),
+            Some(itag) => fill(
+                "{codec} (itag {itag})",
+                &[("codec", &codec), ("itag", &itag)],
+            ),
             None => codec.clone(),
         },
     );
     let bits = stream.filter(|s| is_lossless(s)).and_then(|s| s.bits);
     let pcm = stream.and_then(|s| Some(s.khz? * f64::from(s.bits?) * f64::from(s.channels?)));
     let channels = stream.and_then(|s| s.channels).map(|count| match count {
-        1 => "Mono".to_owned(),
-        2 => "Stereo".to_owned(),
-        more => format!("{more} (Surround)"),
+        1 => tr("Mono").to_owned(),
+        2 => tr("Stereo").to_owned(),
+        more => fill("{more} (Surround)", &[("more", &more)]),
     });
     vec![
         row("Source", text(stream.map(|s| s.source.clone()))),
         row("Format", text(format)),
-        row("Bit depth", text(bits.map(|b| format!("{b}-bit")))),
+        row(
+            "Bit depth",
+            text(bits.map(|b| fill("{b}-bit", &[("b", &b)]))),
+        ),
         row("Sample rate", text(stream.and_then(|s| s.khz).map(rate))),
         row(
             "Bitrate",
-            text(stream.and_then(|s| s.kbps).map(|k| format!("{k} kbps"))),
+            text(
+                stream
+                    .and_then(|s| s.kbps)
+                    .map(|k| fill("{k} kbps", &[("k", &k)])),
+            ),
         ),
         row("PCM rate", text(pcm.map(|k| format!("{} kbps", k.round())))),
         row("Channels", text(channels)),
@@ -278,7 +290,7 @@ fn resampler_rows(stream: Option<&Stream>) -> Vec<Row> {
             .to_vec();
     };
     let through = stream.khz.is_some_and(|khz| (khz - MIX_KHZ).abs() < 0.01);
-    let from = stream.khz.map_or_else(|| "Source".to_owned(), rate);
+    let from = stream.khz.map_or_else(|| tr("Source").to_owned(), rate);
     let (kind, quality) = match through {
         true => ("None (Passthrough)", "Passthrough"),
         false => ("Windowed sinc (Ciel)", "Resampled"),
@@ -297,29 +309,29 @@ fn resampler_rows(stream: Option<&Stream>) -> Vec<Row> {
 fn mixer_rows(heard: &Heard) -> Vec<Row> {
     let stream = heard.stream.as_ref();
     let mut blend = match (heard.mixing, heard.automix) {
-        (true, _) => "AutoMix Loop Mix".to_owned(),
-        (false, Some(bars)) => format!("AutoMix ({bars} bars)"),
+        (true, _) => tr("AutoMix Loop Mix").to_owned(),
+        (false, Some(bars)) => fill("AutoMix ({bars} bars)", &[("bars", &bars)]),
         (false, None) if heard.crossfade > 0.0 => format!("Crossfade ({}s)", heard.crossfade),
-        _ => "Bypassed".to_owned(),
+        _ => tr("Bypassed").to_owned(),
     };
     if !heard.effects.is_empty() && heard.exclusive.is_none() {
         blend = format!("{blend} · {}", heard.effects.join(", "));
     }
     let gain = match heard.muted {
-        true => "Muted (0%)".to_owned(),
+        true => tr("Muted (0%)").to_owned(),
         false => format!("{}%", heard.volume),
     };
     let api = match heard.exclusive {
-        Some(_) => "WASAPI Exclusive",
+        Some(_) => tr("WASAPI Exclusive"),
         None => SHARED,
     };
     let (verdict, accent) =
         stream.map_or((dash(), Accent::Muted), |stream| bit_exact(heard, stream));
-    let format = stream.map_or_else(dash, |_| "Float32 PCM".to_owned());
+    let format = stream.map_or_else(dash, |_| tr("Float32 PCM").to_owned());
     vec![
         row("Format", format),
         row("Sample rate", rate(MIX_KHZ)),
-        row("Loudness", "Flat".to_owned()),
+        row("Loudness", tr("Flat").to_owned()),
         row("Blend / FX", blend),
         row("Output gain", gain),
         row("Output API", api.to_owned()),
@@ -336,12 +348,12 @@ fn device_rows(heard: &Heard) -> Vec<Row> {
     let device = out.map(|out| out.device.clone());
     let device = device.or_else(|| heard.speakers.clone());
     let transport = match out {
-        Some(_) => "Windows WASAPI Exclusive · Direct Hardware".to_owned(),
-        None => format!("Ciel · {OS}"),
+        Some(_) => tr("Windows WASAPI Exclusive · Direct Hardware").to_owned(),
+        None => fill("Ciel · {OS}", &[("OS", &OS)]),
     };
     let mixer = match out {
         Some(out) => Row {
-            label: "Mixer out",
+            label: tr("Mixer out"),
             value: format!("Bypassed ({}-bit · {})", out.bits, rate(out.khz)),
             accent: Accent::Good,
         },
@@ -350,7 +362,7 @@ fn device_rows(heard: &Heard) -> Vec<Row> {
     vec![
         row(
             "Device",
-            device.unwrap_or_else(|| "System Default".to_owned()),
+            device.unwrap_or_else(|| tr("System Default").to_owned()),
         ),
         row("Transport", transport),
         mixer,
@@ -362,10 +374,10 @@ pub fn stages(heard: &Heard) -> Vec<Stage> {
     let decoder = match stream.map(|s| s.codec.as_str()) {
         None => dash(),
         Some("opus") => "ropus (Opus)".to_owned(),
-        Some("") => "Symphonia".to_owned(),
-        Some(codec) => format!("Symphonia ({codec})"),
+        Some("") => tr("Symphonia").to_owned(),
+        Some(codec) => fill("Symphonia ({codec})", &[("codec", &codec)]),
     };
-    let decoded = stream.map_or_else(dash, |_| "Float32 PCM".to_owned());
+    let decoded = stream.map_or_else(dash, |_| tr("Float32 PCM").to_owned());
     let stage = |icon, title, rows| Stage { icon, title, rows };
     vec![
         stage("TextDocument", "Track Info", track_rows(stream)),

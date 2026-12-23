@@ -2,6 +2,7 @@
 
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::update::CURRENT;
 
 const PLAIN: &str =
@@ -50,7 +51,7 @@ fn Out(
 fn Makers() -> Element {
     rsx! {
         Out { to: "https://github.com/diimhaze/Ciel-Desktop", "Ciel" }
-        " made by "
+        {tr(" made by ")}
         Out { to: "https://github.com/diimhaze", "haze" }
         " & "
         Out { to: "https://github.com/0xsynix", "0synix" }
@@ -72,8 +73,8 @@ pub fn Credit() -> Element {
 #[component]
 pub fn CommunityLinks(#[props(default)] onopen: Option<EventHandler<()>>) -> Element {
     rsx! {
-        nav { "aria-label": "Ciel community links", class: "mt-3 flex flex-wrap justify-center gap-2",
-            for (label, to) in COMMUNITY {
+        nav { "aria-label": tr("Ciel community links"), class: "mt-3 flex flex-wrap justify-center gap-2",
+            for (label, to) in COMMUNITY.map(|(label, to)| (tr(label), to)) {
                 Out {
                     key: "{label}",
                     to,

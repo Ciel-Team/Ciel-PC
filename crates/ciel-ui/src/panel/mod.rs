@@ -3,6 +3,7 @@
 mod lyrics;
 mod queue;
 
+use crate::i18n::tr;
 use dioxus::prelude::*;
 
 pub use lyrics::Lyrics;
@@ -41,8 +42,8 @@ pub fn SidePanel() -> Element {
         return rsx! {};
     };
     let label = match side {
-        Side::UpNext => "Up Next",
-        Side::Lyrics => "Lyrics",
+        Side::UpNext => tr("Up Next"),
+        Side::Lyrics => tr("Lyrics"),
     };
     rsx! {
         aside {

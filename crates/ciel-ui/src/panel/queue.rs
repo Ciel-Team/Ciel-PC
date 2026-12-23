@@ -4,6 +4,7 @@ use ciel_core::clock;
 use ciel_core::player::{Entry, Repeat, Tier};
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
     state::{Heard, use_runtime},
@@ -75,7 +76,7 @@ pub fn UpNext(
                 " AutoPlay"
             }
             p { class: "mx-2.5 mb-2 type-callout text-secondary",
-                "Similar music, from YouTube Music’s radio."
+                {tr("Similar music, from YouTube Music’s radio.")}
             }
             ol { class: "flex flex-col",
                 for (place, entry) in endless {
@@ -87,32 +88,32 @@ pub fn UpNext(
     rsx! {
         div { class: "flex items-center gap-2 px-5 pb-3 {top}",
             div { class: "flex min-w-0 flex-1 flex-col gap-0.5",
-                h3 { class: "type-title-2-emphasized", "Up Next" }
+                h3 { class: "type-title-2-emphasized", {tr("Up Next")} }
                 if let Some(title) = playing_from {
-                    p { class: "truncate type-callout text-secondary", "Playing from {title}" }
+                    p { class: "truncate type-callout text-secondary", {fill("Playing from {title}", &[("title", &title)])} }
                 }
             }
             if can_clear {
-                button { class: "mr-1 type-title-3 text-key", onclick: move |_| clearing.clear(), "Clear" }
+                button { class: "mr-1 type-title-3 text-key", onclick: move |_| clearing.clear(), {tr("Clear")} }
             }
             button {
                 class: CIRCLE,
                 "aria-label": "AutoPlay",
-                title: "AutoPlay: keep playing similar music when the queue ends",
+                title: tr("AutoPlay: keep playing similar music when the queue ends"),
                 "aria-pressed": "{autoplay}",
                 onclick: move |_| toggling.toggle_autoplay(),
                 Icon { name: "Infinity", size: 18 }
             }
             button {
                 class: CIRCLE,
-                "aria-label": "Playback options",
+                "aria-label": tr("Playback options"),
                 "aria-haspopup": "menu",
                 onclick: move |_| options.set(true),
                 Icon { name: "Ellipsis", size: 18 }
             }
             if options() {
-                Popover { place: "below-end", label: "Playback options", onclose: move |()| options.set(false),
-                    MenuHeader { "Crossfade" }
+                Popover { place: "below-end", label: tr("Playback options"), onclose: move |()| options.set(false),
+                    MenuHeader { {tr("Crossfade")} }
                     for seconds in CROSSFADES {
                         MenuItem {
                             key: "{seconds}",
@@ -126,9 +127,9 @@ pub fn UpNext(
                                 }
                             },
                             if seconds == 0 {
-                                "Off"
+                                {tr("Off")}
                             } else {
-                                "{seconds} seconds"
+                                {fill("{seconds} seconds", &[("seconds", &seconds)])}
                             }
                         }
                     }
@@ -138,7 +139,7 @@ pub fn UpNext(
                             options.set(false);
                             turn_on.call(());
                         },
-                        "Automix"
+                        {tr("Automix")}
                     }
                 }
             }
@@ -146,12 +147,12 @@ pub fn UpNext(
         {dialog}
         if empty {
             div { class: "flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-20 text-center type-callout text-secondary",
-                p { class: "type-callout-emphasized", "Nothing in Up Next" }
+                p { class: "type-callout-emphasized", {tr("Nothing in Up Next")} }
                 p {
                     if waiting {
-                        "AutoPlay is finding similar music."
+                        {tr("AutoPlay is finding similar music.")}
                     } else {
-                        "Songs you play next appear here."
+                        {tr("Songs you play next appear here.")}
                     }
                 }
             }
@@ -204,14 +205,14 @@ fn Row(entry: Entry, place: usize) -> Element {
                 TrackArt { id: track.video_id.clone(), thumbnail: track.thumbnail.clone(), width: 40 }
                 button {
                     class: "ciel-queue-action absolute -top-1.5 -left-1.5 grid size-7 place-items-center rounded-full bg-thick-material text-primary opacity-0 shadow-[0_1px_3px_#0004] [backdrop-filter:blur(10px)] group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
-                    "aria-label": "Remove {track.title}",
+                    "aria-label": fill("Remove {title}", &[("title", &track.title)]),
                     onclick: move |_| removing.remove(place),
                     Icon { name: "Xmark", size: 12 }
                 }
             }
             button {
                 class: "flex min-w-0 flex-col text-start",
-                "aria-label": "Play {track.title}",
+                "aria-label": fill("Play {title}", &[("title", &track.title)]),
                 onclick: move |_| jumping.jump(place),
                 span { class: "truncate type-body text-primary", "{track.title}" }
                 span { class: "truncate type-body text-secondary", {track.artist_line()} }
@@ -222,7 +223,7 @@ fn Row(entry: Entry, place: usize) -> Element {
                 }
                 button {
                     class: "ciel-queue-action absolute inset-y-0 right-0 my-auto grid size-7 place-items-center rounded-full text-key opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 data-open:opacity-100",
-                    "aria-label": "More options for {track.title}",
+                    "aria-label": fill("More options for {title}", &[("title", &track.title)]),
                     "aria-haspopup": "menu",
                     "data-open": menu().then_some("true"),
                     onclick: move |_| {
@@ -239,7 +240,7 @@ fn Row(entry: Entry, place: usize) -> Element {
                             menu.set(false);
                             playing.jump(place);
                         },
-                        "Play Now"
+                        {tr("Play Now")}
                     }
                     MenuItem {
                         onselect: move |()| {
@@ -247,7 +248,7 @@ fn Row(entry: Entry, place: usize) -> Element {
                             next.remove(place);
                             next.add(vec![again.clone()], true);
                         },
-                        "Play Next"
+                        {tr("Play Next")}
                     }
                     MenuSeparator {}
                     MenuItem {
@@ -256,7 +257,7 @@ fn Row(entry: Entry, place: usize) -> Element {
                             menu.set(false);
                             dropped.remove(place);
                         },
-                        "Remove from Up Next"
+                        {tr("Remove from Up Next")}
                     }
                 }
             }

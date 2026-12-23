@@ -5,6 +5,7 @@ use dioxus::prelude::*;
 use serde_json::json;
 
 use super::kit::LiquidSwitch;
+use crate::i18n::{fill, tr};
 use crate::{icons::Icon, panel::LyricsChoices, state::use_runtime};
 
 const ROW: &str = "flex items-center justify-between gap-4 px-4 py-3 transition-colors duration-150 hover:bg-white/[0.03] [&+&]:border-t-[0.5px] [&+&]:border-t-divider";
@@ -41,13 +42,13 @@ pub fn LyricSources(onclose: EventHandler<()>) -> Element {
                 class: "flex max-h-[min(720px,calc(100vh-48px))] w-[min(540px,calc(100vw-32px))] animate-zoom flex-col rounded-[20px] border-[0.5px] border-vibrant-divider bg-page shadow-[0_24px_64px_var(--dialogShadowColor)]",
                 role: "dialog",
                 "aria-modal": "true",
-                "aria-label": "Lyric settings",
+                "aria-label": tr("Lyric settings"),
                 onclick: move |event| event.stop_propagation(),
                 header { class: "flex items-center justify-between border-b-[0.5px] border-divider px-5 py-4",
-                    h2 { class: "type-title-2-emphasized", "Lyric Sources" }
+                    h2 { class: "type-title-2-emphasized", {tr("Lyric Sources")} }
                     button {
                         class: "grid size-[30px] place-items-center rounded-full bg-quaternary text-secondary transition-colors duration-100 hover:bg-tertiary/30 hover:text-primary",
-                        "aria-label": "Close",
+                        "aria-label": tr("Close"),
                         // It has to be on the page and raised before it can take focus.
                         onmounted: move |event| async move {
                             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -59,10 +60,10 @@ pub fn LyricSources(onclose: EventHandler<()>) -> Element {
                 }
                 div { class: "overflow-y-auto px-5 pt-4 pb-5",
                     h3 { class: "mx-1 mt-0 mb-1.5 type-subhead-emphasized uppercase tracking-[0.06em] text-secondary",
-                        "Providers"
+                        {tr("Providers")}
                     }
                     p { class: "mx-1 mb-2.5 type-callout text-secondary",
-                        "Asked all at once; the first in this order with word-timed lyrics wins."
+                        {tr("Asked all at once; the first in this order with word-timed lyrics wins.")}
                     }
                     ol { class: "overflow-hidden rounded-[14px] bg-quinary ring-1 ring-white/10",
                         for (at, source) in now.order.clone().into_iter().enumerate() {
@@ -76,7 +77,7 @@ pub fn LyricSources(onclose: EventHandler<()>) -> Element {
                                         button {
                                             r#type: "button",
                                             class: MOVE,
-                                            "aria-label": "Move {source.about().0} up",
+                                            "aria-label": fill("Move {0} up", &[("0", &source.about().0)]),
                                             disabled: at == 0,
                                             onclick: move |_| edit.call(Box::new(move |s| s.shift(source, -1))),
                                             Icon { name: "ArrowUp", size: 14 }
@@ -84,7 +85,7 @@ pub fn LyricSources(onclose: EventHandler<()>) -> Element {
                                         button {
                                             r#type: "button",
                                             class: MOVE,
-                                            "aria-label": "Move {source.about().0} down",
+                                            "aria-label": fill("Move {0} down", &[("0", &source.about().0)]),
                                             disabled: at == last,
                                             onclick: move |_| edit.call(Box::new(move |s| s.shift(source, 1))),
                                             Icon { name: "ArrowDown", size: 14 }
@@ -107,7 +108,7 @@ pub fn LyricSources(onclose: EventHandler<()>) -> Element {
                                 let offset_ms = settings.peek().offset_ms;
                                 keep.call(Settings { offset_ms, ..Settings::default() });
                             },
-                            "Restore Defaults"
+                            {tr("Restore Defaults")}
                         }
                     }
                 }

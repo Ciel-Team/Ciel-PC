@@ -7,6 +7,7 @@ use ciel_runtime::{Runtime, files};
 use dioxus::{core::spawn_forever, prelude::*};
 
 use super::super::toast::Toasts;
+use crate::i18n::{fill, tr};
 
 /// Likes or unlikes, saying what happened.
 pub fn rate(
@@ -33,10 +34,10 @@ pub fn rate(
             runtime.connect().tell_liked(&id, like.is_some());
         }
         toasts.say(match (done, like) {
-            (Ok(Ok(())), Some(true)) => "Added to Liked Music",
-            (Ok(Ok(())), Some(false)) => "You won’t be recommended this",
-            (Ok(Ok(())), None) => "Rating removed",
-            _ => "YouTube Music didn’t take that",
+            (Ok(Ok(())), Some(true)) => tr("Added to Liked Music"),
+            (Ok(Ok(())), Some(false)) => tr("You won’t be recommended this"),
+            (Ok(Ok(())), None) => tr("Rating removed"),
+            _ => tr("YouTube Music didn’t take that"),
         });
         *changed.write() += 1;
     });
@@ -49,8 +50,8 @@ pub fn add_to(runtime: Arc<Runtime>, ids: Vec<String>, playlist: Named, toasts: 
         let done =
             tokio::task::spawn_blocking(move || online.youtube()?.add_to_playlist(&id, &ids)).await;
         toasts.say(match done {
-            Ok(Ok(())) => format!("Added to {}", playlist.name),
-            _ => format!("Couldn’t add to {}", playlist.name),
+            Ok(Ok(())) => fill("Added to {name}", &[("name", &playlist.name)]),
+            _ => fill("Couldn’t add to {name}", &[("name", &playlist.name)]),
         });
     });
 }
@@ -70,7 +71,7 @@ pub fn remove(
         let done = tokio::task::spawn_blocking(move || files::delete(&downloads, &paths)).await;
         toasts.say(match done {
             Ok(Ok(())) => said,
-            _ => "Couldn’t remove the download".to_owned(),
+            _ => tr("Couldn’t remove the download").to_owned(),
         });
         *changed.write() += 1;
     });
@@ -93,8 +94,8 @@ pub fn unlist(
         })
         .await;
         toasts.say(match done {
-            Ok(Ok(())) => "Removed from playlist",
-            _ => "Couldn’t remove it from the playlist",
+            Ok(Ok(())) => tr("Removed from playlist"),
+            _ => tr("Couldn’t remove it from the playlist"),
         });
         *changed.write() += 1;
     });
@@ -108,8 +109,8 @@ pub fn forget(runtime: Arc<Runtime>, token: String, toasts: Toasts, mut changed:
             tokio::task::spawn_blocking(move || online.youtube()?.remove_from_history(&token))
                 .await;
         toasts.say(match done {
-            Ok(Ok(())) => "Removed from history",
-            _ => "Couldn’t remove it from history",
+            Ok(Ok(())) => tr("Removed from history"),
+            _ => tr("Couldn’t remove it from history"),
         });
         *changed.write() += 1;
     });

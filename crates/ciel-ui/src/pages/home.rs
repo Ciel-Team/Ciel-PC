@@ -13,6 +13,7 @@ use ciel_core::{
 use ciel_runtime::feeds;
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     actions,
     load::{Load, use_page},
@@ -52,7 +53,7 @@ pub fn Home() -> Element {
         _ => rsx! { Loading {} },
     };
     rsx! {
-        PageHeader { title: "Listen now" }
+        PageHeader { title: tr("Listen now") }
         if let Load::Ready(feed) = feed && !no_chips {
             Chips { chips: feed.chips.clone(), filter }
         }
@@ -289,10 +290,10 @@ fn HomeShelf(shelf: Shelf, history: Arc<Vec<Track>>) -> Element {
     }
     rsx! {
         TrackShelf {
-            title: RECENT,
+            title: tr(RECENT),
             to: Route::Section(Library::Recent),
             tracks: history.to_vec(),
-            source: actions::source(RECENT, SourceKind::Home, None),
+            source: actions::source(tr(RECENT), SourceKind::Home, None),
         }
     }
 }

@@ -5,6 +5,7 @@ use std::rc::Rc;
 use ciel_audio::lab::{BANDS, PRESETS, Settings};
 use dioxus::prelude::*;
 
+use crate::i18n::{fill, tr};
 use crate::ui::controls::LevelSlider;
 
 const WIDTH: f64 = 360.0;
@@ -48,13 +49,13 @@ fn curve_path(gains: &[f64]) -> String {
 pub(super) fn label(hz: f32) -> String {
     match hz >= 1000.0 {
         true => format!("{} kHz", hz / 1000.0),
-        false => format!("{hz} Hz"),
+        false => fill("{hz} Hz", &[("hz", &hz)]),
     }
 }
 
 fn decibels(db: f64) -> String {
     let sign = if db > 0.0 { "+" } else { "" };
-    format!("{sign}{db} dB")
+    fill("{sign}{db} dB", &[("sign", &sign), ("db", &db)])
 }
 
 /// The new value after an arrow key, Home, End or 0.
@@ -109,14 +110,14 @@ fn Presets(lab: ReadSignal<Settings>, disabled: bool, change: Callback<Edit>) ->
     let preset = PRESETS
         .iter()
         .find(|(_, gains)| lab.read().bands == gains.to_vec())
-        .map_or("Custom", |(name, _)| name);
+        .map_or(tr("Custom"), |(name, _)| tr(name));
     rsx! {
         div { class: "mb-3",
             div { class: "mb-2 flex items-center justify-between",
-                span { class: "type-callout-emphasized", "EQ presets" }
+                span { class: "type-callout-emphasized", {tr("EQ presets")} }
                 span { class: "type-callout text-secondary", "aria-live": "polite", "{preset}" }
             }
-            div { class: "flex flex-wrap gap-1.5", role: "group", "aria-label": "Equalizer presets",
+            div { class: "flex flex-wrap gap-1.5", role: "group", "aria-label": tr("Equalizer presets"),
                 for (name, gains) in PRESETS {
                     button {
                         key: "{name}",
@@ -157,7 +158,7 @@ fn Graph(
             svg {
                 view_box: "0 0 360 176",
                 class: "block w-full touch-none select-none",
-                "aria-label": "Interactive equalizer curve",
+                "aria-label": tr("Interactive equalizer curve"),
                 "data-capture": "true",
                     onpointerdown: move |event| async move {
                         event.prevent_default();
@@ -282,7 +283,7 @@ fn Handle(
         g {
             role: "slider",
             tabindex: if disabled { "-1" } else { "0" },
-            "aria-label": "Equalizer {label(hz)}",
+            "aria-label": fill("Equalizer {label}", &[("label", &label(hz))]),
             "aria-valuemin": "-12",
             "aria-valuemax": "12",
             "aria-valuenow": "{gain}",
@@ -326,12 +327,12 @@ fn FineTune(
     let held = selected().min(BANDS.len() - 1);
     let fine = lab.read().bands.get(held).copied().map_or(0.0, f64::from);
     rsx! {
-        p { class: "text-center type-callout text-secondary", "Drag the curve up or down to adjust each frequency." }
+        p { class: "text-center type-callout text-secondary", {tr("Drag the curve up or down to adjust each frequency.")} }
         label { class: "mt-4 flex items-center gap-3 text-secondary",
-            span { class: "w-16 type-callout", "Fine tune" }
+            span { class: "w-16 type-callout", {tr("Fine tune")} }
             LevelSlider {
                 min: -12.0, max: 12.0, step: 0.5, value: fine, disabled, centered: true,
-                label: "Fine tune {label(BANDS[held])}",
+                label: fill("Fine tune {band}", &[("band", &label(BANDS[held]))]),
                 class: "flex-1",
                 onchange: move |to| set.call((held, to)),
             }
@@ -343,7 +344,7 @@ fn FineTune(
             disabled,
             class: "mt-3 w-full rounded-pill bg-quaternary py-1.5 type-callout text-secondary hover:text-primary disabled:opacity-50",
             onclick: move |_| change.call(Box::new(|s: &mut Settings| s.bands = vec![0.0; BANDS.len()])),
-            "Reset EQ to flat"
+            {tr("Reset EQ to flat")}
         }
     }
 }

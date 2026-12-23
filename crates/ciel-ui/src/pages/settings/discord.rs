@@ -7,6 +7,7 @@ use ciel_runtime::discord::{Options, Profile};
 use dioxus::prelude::*;
 
 use super::kit::{CONTROL_ROW, FOOTER, Frame, GROUP, INPUT, Toggle};
+use crate::i18n::tr;
 use crate::{state::use_runtime, ui::form::Select};
 
 const ACTIVITIES: [(&str, &str); 4] = [
@@ -37,13 +38,13 @@ pub fn Discord() -> Element {
     let (on, options) = kept();
     let activities: Vec<(String, String)> = ACTIVITIES
         .iter()
-        .map(|(value, name)| ((*value).to_owned(), (*name).to_owned()))
+        .map(|(value, name)| ((*value).to_owned(), tr(name).to_owned()))
         .collect();
     rsx! {
-        Frame { title: "Discord",
+        Frame { title: tr("Discord"),
             section { class: GROUP,
                 Toggle {
-                    label: "Show what you’re playing",
+                    label: tr("Show what you’re playing"),
                     checked: on,
                     onchange: move |on| {
                         let options = kept().1;
@@ -52,42 +53,42 @@ pub fn Discord() -> Element {
                 }
                 if on {
                     label { class: CONTROL_ROW,
-                        span { "Activity" }
+                        span { {tr("Activity")} }
                         Select {
-                            label: "Activity",
+                            label: tr("Activity"),
                             value: options.activity_type.clone(),
                             options: activities,
                             onchange: move |value| change.call(Box::new(move |o: &mut Options| o.activity_type = value)),
                         }
                     }
                     Toggle {
-                        label: "Lead with the song",
-                        detail: "Member lists show the song title instead of the artist.",
+                        label: tr("Lead with the song"),
+                        detail: tr("Member lists show the song title instead of the artist."),
                         checked: options.use_details,
                         onchange: move |v| change.call(Box::new(move |o: &mut Options| o.use_details = v)),
                     }
                     Toggle {
-                        label: "Listen button",
+                        label: tr("Listen button"),
                         checked: options.button1_visible,
                         onchange: move |v| change.call(Box::new(move |o: &mut Options| o.button1_visible = v)),
                     }
                     if options.button1_visible {
                         Words {
-                            label: "Listen button text",
-                            hint: "Listen on Ciel",
+                            label: tr("Listen button text"),
+                            hint: tr("Listen on Ciel"),
                             value: options.button1_text.clone(),
                             onchange: move |text| change.call(Box::new(move |o: &mut Options| o.button1_text = text)),
                         }
                     }
                     Toggle {
-                        label: "Ciel button",
+                        label: tr("Ciel button"),
                         checked: options.button2_visible,
                         onchange: move |v| change.call(Box::new(move |o: &mut Options| o.button2_visible = v)),
                     }
                     if options.button2_visible {
                         Words {
-                            label: "Ciel button text",
-                            hint: "Visit Ciel",
+                            label: tr("Ciel button text"),
+                            hint: tr("Visit Ciel"),
                             value: options.button2_text,
                             onchange: move |text| change.call(Box::new(move |o: &mut Options| o.button2_text = text)),
                         }
@@ -95,7 +96,7 @@ pub fn Discord() -> Element {
                 }
             }
             p { class: FOOTER,
-                "Needs Discord open here. Buttons can use {{song_name}}, {{artist_name}}, {{album_name}}."
+                {tr("Needs Discord open here. Buttons can use {song_name}, {artist_name}, {album_name}.")}
             }
         }
     }

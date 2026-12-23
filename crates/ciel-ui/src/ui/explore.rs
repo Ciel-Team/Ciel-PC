@@ -3,6 +3,7 @@
 use ciel_core::model::{Category, CategoryGroup};
 use dioxus::prelude::*;
 
+use crate::i18n::tr;
 use crate::{
     nav::{Route, use_nav},
     ui::{
@@ -41,8 +42,8 @@ pub fn MoodRow(groups: Vec<CategoryGroup>) -> Element {
         return rsx! {};
     }
     rsx! {
-        section { class: SECTION, "aria-label": "Moods and genres",
-            ShelfTitle { title: "Moods and genres", to: None }
+        section { class: SECTION, "aria-label": tr("Moods and genres"),
+            ShelfTitle { title: tr("Moods and genres"), to: None }
             Scroller { kind: "square", class: "[--xs-width:180px] lg:auto-cols-[180px]!",
                 for category in categories {
                     Card { key: "{category.title}-{category.link.params:?}", category }

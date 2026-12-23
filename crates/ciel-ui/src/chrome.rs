@@ -12,6 +12,7 @@ use dioxus::{
     prelude::*,
 };
 
+use crate::i18n::tr;
 use crate::icons::Icon;
 
 const MAC: bool = cfg!(target_os = "macos");
@@ -76,13 +77,13 @@ fn WindowButtons() -> Element {
         div { class: "fixed top-0 right-0 z-(--z-web-chrome) flex",
             button {
                 class: BUTTON,
-                "aria-label": "Minimize",
+                "aria-label": tr("Minimize"),
                 onclick: move |_| window().set_minimized(true),
                 Icon { name: "Minus", size: 16 }
             }
             button {
                 class: BUTTON,
-                "aria-label": if maximized() { "Restore" } else { "Maximize" },
+                "aria-label": if maximized() { tr("Restore") } else { tr("Maximize") },
                 onclick: move |_| window().toggle_maximized(),
                 if maximized() {
                     Icon { name: "DocumentOnDocument", size: 14 }
@@ -92,7 +93,7 @@ fn WindowButtons() -> Element {
             }
             button {
                 class: CLOSE,
-                "aria-label": "Close",
+                "aria-label": tr("Close"),
                 onclick: move |_| window().close(),
                 Icon { name: "Xmark", size: 16 }
             }
