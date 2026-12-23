@@ -29,7 +29,7 @@ use crate::{
 const FINDERS: usize = 6;
 
 /// The whole playlist as Spotify has it.
-fn whole(spotify: &Spotify, id: &str) -> anyhow::Result<ListPage> {
+pub(super) fn whole(spotify: &Spotify, id: &str) -> anyhow::Result<ListPage> {
     let ask = |operation: &str, variables| spotify.ask(operation, variables);
     let Part {
         data: mut page,
@@ -58,7 +58,7 @@ fn Unconnected() -> Element {
     rsx! {
         Empty {
             title: "Sign in to Spotify",
-            detail: "Open Spotify in the sidebar to connect your account.",
+            detail: "Open Spotify in your Library to connect your account.",
         }
     }
 }
@@ -229,7 +229,7 @@ fn Import(title: String, ids: Vec<String>, ready: bool) -> Element {
                 let (online, title, ids) = (runtime.online().clone(), title.clone(), ids.clone());
                 spawn(async move {
                     let made = tokio::task::spawn_blocking(move || {
-                        online.youtube()?.create_playlist(&title, "Imported from Spotify with Ciel", &ids)
+                        super::import::save(&online.youtube()?, &title, &ids)
                     });
                     match made.await {
                         Ok(Ok(id)) => nav.go(Route::Playlist(format!("VL{id}"))),

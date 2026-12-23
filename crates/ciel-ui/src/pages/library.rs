@@ -19,6 +19,7 @@ use crate::{
     pages::{
         Header,
         browse::{Parts, listing},
+        settings::brand::{Brand, Mark},
     },
     spotify,
     state::use_runtime,
@@ -79,8 +80,11 @@ pub fn Library() -> Element {
     // Signed out, "Songs" would be the liked ones again.
     let rows = LINKS
         .into_iter()
-        .filter(move |(title, _)| signed_in || *title != "Songs")
-        .chain(spotify.then_some(("Spotify Playlists", "MusicNoteList")));
+        .filter(move |(title, _)| signed_in || *title != "Songs");
+    let spotify_detail = match spotify {
+        true => "Your playlists, and import to YouTube Music",
+        false => "Sign in to bring your playlists in",
+    };
     rsx! {
         Header { title: "Library" }
         div { class: "mx-(--body-gutter) mt-5",
@@ -98,6 +102,13 @@ pub fn Library() -> Element {
                         icon,
                         onclick: move |()| nav.go(route(title, signed_in)),
                     }
+                }
+                // Always here, as on the phone.
+                Row {
+                    title: "Spotify",
+                    detail: spotify_detail,
+                    brand: Brand::Spotify,
+                    onclick: move |()| nav.go(Route::Spotify),
                 }
                 if signed_in {
                     NewPlaylist {}
@@ -119,14 +130,30 @@ pub fn Library() -> Element {
 }
 
 #[component]
-fn Row(title: &'static str, icon: &'static str, onclick: EventHandler<()>) -> Element {
+pub fn Row(
+    title: &'static str,
+    #[props(default)] detail: &'static str,
+    #[props(default)] icon: &'static str,
+    /// A service's own logo, in place of the icon.
+    brand: Option<Brand>,
+    onclick: EventHandler<()>,
+) -> Element {
     rsx! {
         a {
             class: "ciel-library-row flex cursor-pointer items-center gap-3 px-4 py-3.5 text-primary",
             tabindex: "0",
             onclick: move |_| onclick.call(()),
-            Icon { name: icon, size: 23, class: "text-secondary" }
-            span { class: "flex-1 type-body", "{title}" }
+            if let Some(brand) = brand {
+                Mark { brand, size: 23 }
+            } else {
+                Icon { name: icon, size: 23, class: "text-secondary" }
+            }
+            span { class: "min-w-0 flex-1",
+                span { class: "block type-body", "{title}" }
+                if !detail.is_empty() {
+                    span { class: "block type-callout text-secondary", "{detail}" }
+                }
+            }
             Icon { name: "ChevronRight", size: 17, class: "text-secondary" }
         }
     }

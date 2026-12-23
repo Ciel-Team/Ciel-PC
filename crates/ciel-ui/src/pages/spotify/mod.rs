@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+mod import;
 mod playlist;
 
 use ciel_core::{
@@ -14,7 +15,7 @@ use dioxus::prelude::*;
 pub use playlist::SpotifyPlaylist;
 
 use crate::{
-    pages::{Header, browse::GRID},
+    pages::{Header, browse::GRID, library::Row},
     sign_in,
     spotify::{NAME, Spotify, folder},
     state::use_runtime,
@@ -133,6 +134,9 @@ fn Playlists(name: Signal<Option<String>>) -> Element {
     let spotify = use_context::<Spotify>();
     let toasts = use_toasts();
     let mut name = name;
+    let mut importing = use_signal(|| false);
+    // Imports are saved to the YouTube Music account, so there has to be one.
+    let can_import = runtime.online().cookies().is_some();
     let mut found = use_resource(move || {
         let (spotify, runtime) = (spotify.clone(), runtime.clone());
         async move {
@@ -161,9 +165,29 @@ fn Playlists(name: Signal<Option<String>>) -> Element {
         Some(Err((_, why))) => rsx! {
             Failed { why, again: move |()| found.restart() }
         },
+        Some(Ok(playlists)) if importing() => rsx! {
+            import::Importer { playlists, onclose: move |()| importing.set(false) }
+        },
         Some(Ok(playlists)) => rsx! {
             if playlists.is_empty() {
                 Empty { title: "No playlists yet", detail: "" }
+            } else {
+                div { class: "mx-(--body-gutter) mb-4",
+                    if can_import {
+                        div { class: "ciel-library-sections",
+                            Row {
+                                title: "Bring in a Spotify playlist",
+                                detail: "Choose from your account and copy them to YouTube Music",
+                                icon: "TextBadgePlus",
+                                onclick: move |()| importing.set(true),
+                            }
+                        }
+                    } else {
+                        p { class: "type-callout text-secondary",
+                            "Sign in to YouTube Music to import these."
+                        }
+                    }
+                }
             }
             ul { class: GRID,
                 for item in playlists.iter().cloned() {
