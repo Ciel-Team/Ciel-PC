@@ -1,15 +1,19 @@
 //! The song menu's sleep timer and lyrics offset pages.
 
-use ciel_core::lyrics::Settings;
-use ciel_runtime::player::{SleepFor, countdown, sleep_length};
+use ciel_core::{lyrics::Settings, model::Track};
+use ciel_runtime::{
+    own_library,
+    player::{SleepFor, countdown, sleep_length},
+};
 use dioxus::prelude::*;
 
 use crate::{
     icons::Icon,
     panel::LyricsChoices,
-    state::{Heard, use_runtime},
+    state::{Heard, SavedChanged, use_runtime},
     ui::{
         controls::LevelSlider,
+        dialog::FIELD,
         menu::account,
         popover::{MenuHeader, MenuItem, MenuSeparator},
         toast::use_toasts,
@@ -210,9 +214,65 @@ pub fn BrokenHeart() -> Element {
     }
 }
 
-/// The playlists this song can go in.
+/// The playlists these songs can go in: the account's, or signed out, this computer's.
 #[component]
-pub fn Playlists(ids: Vec<String>, ondone: EventHandler<()>) -> Element {
+pub fn Playlists(tracks: Vec<Track>, ondone: EventHandler<()>) -> Element {
+    match use_runtime().online().cookies().is_some() {
+        true => {
+            let ids: Vec<String> = tracks.into_iter().map(|t| t.video_id).collect();
+            rsx! { Theirs { ids, ondone } }
+        }
+        false => rsx! { Mine { tracks, ondone } },
+    }
+}
+
+#[component]
+fn Mine(tracks: Vec<Track>, ondone: EventHandler<()>) -> Element {
+    let runtime = use_runtime();
+    let toasts = use_toasts();
+    let mut changed = use_context::<SavedChanged>().0;
+    let mut name = use_signal(String::new);
+    let lists = own_library::read(runtime.online()).playlists;
+    let (making, songs) = (runtime.clone(), tracks.clone());
+    rsx! {
+        for list in lists {
+            MenuItem {
+                key: "{list.id}",
+                onselect: {
+                    let (runtime, tracks) = (runtime.clone(), tracks.clone());
+                    let (page, title) = (list.page_id(), list.title.clone());
+                    move |()| {
+                        own_library::add_to(runtime.online(), &page, tracks.clone());
+                        toasts.say(format!("Added to {title}"));
+                        *changed.write() += 1;
+                        ondone.call(());
+                    }
+                },
+                "{list.title}"
+            }
+        }
+        input {
+            class: FIELD,
+            "aria-label": "New playlist name",
+            placeholder: "New playlist, then Enter",
+            value: "{name}",
+            oninput: move |event| name.set(event.value()),
+            onkeydown: move |event| {
+                let title = name().trim().to_owned();
+                if event.key() == Key::Named(NamedKey::Enter) && !title.is_empty() {
+                    own_library::new_playlist(making.online(), &title, songs.clone());
+                    toasts.say(format!("Added to {title}"));
+                    *changed.write() += 1;
+                    ondone.call(());
+                }
+                crate::keys::stay(event);
+            },
+        }
+    }
+}
+
+#[component]
+fn Theirs(ids: Vec<String>, ondone: EventHandler<()>) -> Element {
     let runtime = use_runtime();
     let toasts = use_toasts();
     let found = use_resource({

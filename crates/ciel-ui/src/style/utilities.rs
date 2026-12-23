@@ -16,12 +16,16 @@ pub const CSS: &str = r#"
 .text-emerald-300\/95 { color: #6ee7b7f2; }
 .opacity-40 { opacity: .4; }
 .left-2 { left: calc(var(--spacing) * 2); }
+.self-center { align-self: center; }
+.top-full { top: 100%; }
+.w-\[clamp\(312px\,100\%\,380px\)\] { width: clamp(312px, 100%, 380px); }
 .top-auto { top: auto; }
 .py-0 { padding-block: 0; }
 .pt-12 { padding-top: calc(var(--spacing) * 12); }
 .w-1\/2 { width: 50%; }
 .w-4\/5 { width: 80%; }
 .w-\[min\(302px\,calc\(100vw-24px\)\)\] { width: min(302px, calc(100vw - 24px)); }
+.w-\[min\(760px\,100\%\)\] { width: min(760px, 100%); }
 .h-\[9px\] { height: 9px; }
 .h-\[11px\] { height: 11px; }
 .\[--xs-width\:180px\] { --xs-width: 180px; }

@@ -201,11 +201,19 @@ fn open_codec(params: &AudioCodecParameters) -> Result<(Codec, Format)> {
 }
 
 pub fn decode_all(source: impl MediaSource + 'static) -> Result<Vec<Frame>> {
+    decode_start(source, usize::MAX)
+}
+
+/// The first `most` frames, or all there are, reading no further than that.
+pub fn decode_start(source: impl MediaSource + 'static, most: usize) -> Result<Vec<Frame>> {
     let mut sound = Sound::open(source)?;
     let mut all = Vec::new();
-    while let Some(frames) = sound.next()? {
+    while all.len() < most
+        && let Some(frames) = sound.next()?
+    {
         all.extend(frames);
     }
+    all.truncate(most);
     Ok(all)
 }
 

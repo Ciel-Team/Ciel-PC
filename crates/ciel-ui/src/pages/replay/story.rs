@@ -125,7 +125,7 @@ pub fn Story(
             // Drawn above the sidebar and the player.
             "data-modal": "true",
             div {
-                role: "dialog", "aria-modal": "true", "aria-label": "Replay story", tabindex: "-1",
+                role: "dialog", "aria-modal": "true", "aria-label": "Wrapped story", tabindex: "-1",
                 class: "replay-story-frame relative flex size-full flex-col overflow-hidden bg-[#17171a] px-5 pb-[18px] text-white outline-none",
                 // It has to be on the page and raised before it can take focus.
                 onmounted: move |event| async move {
@@ -147,7 +147,7 @@ pub fn Story(
                 Top { sound, paused, onclose }
                 Bars { at: at(), count, progress: progress() }
                 div { class: "relative mt-[14px] flex items-center gap-2 font-bold",
-                    span { class: "flex-1", "Replay · {label}" }
+                    span { class: "flex-1", "Wrapped · {label}" }
                     span { "aria-hidden": "true", class: "replay-card-logo h-[17px] w-[26px]" }
                     " Ciel"
                 }

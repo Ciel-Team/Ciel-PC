@@ -135,8 +135,12 @@ fn Playlists(name: Signal<Option<String>>) -> Element {
     let toasts = use_toasts();
     let mut name = name;
     let mut importing = use_signal(|| false);
-    // Imports are saved to the YouTube Music account, so there has to be one.
-    let can_import = runtime.online().cookies().is_some();
+    // Signed out, an import becomes a playlist on this computer.
+    let account = runtime.online().cookies().is_some();
+    let copied = match account {
+        true => "Choose from your account and copy them to YouTube Music",
+        false => "Choose from your account and copy them to your library",
+    };
     let mut found = use_resource(move || {
         let (spotify, runtime) = (spotify.clone(), runtime.clone());
         async move {
@@ -173,18 +177,12 @@ fn Playlists(name: Signal<Option<String>>) -> Element {
                 Empty { title: "No playlists yet", detail: "" }
             } else {
                 div { class: "mx-(--body-gutter) mb-4",
-                    if can_import {
-                        div { class: "ciel-library-sections",
-                            Row {
-                                title: "Bring in a Spotify playlist",
-                                detail: "Choose from your account and copy them to YouTube Music",
-                                icon: "TextBadgePlus",
-                                onclick: move |()| importing.set(true),
-                            }
-                        }
-                    } else {
-                        p { class: "type-callout text-secondary",
-                            "Sign in to YouTube Music to import these."
+                    div { class: "ciel-library-sections",
+                        Row {
+                            title: "Bring in a Spotify playlist",
+                            detail: copied,
+                            icon: "TextBadgePlus",
+                            onclick: move |()| importing.set(true),
                         }
                     }
                 }

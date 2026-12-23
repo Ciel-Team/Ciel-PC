@@ -1,14 +1,16 @@
 //! The AI models, the same set the phone uses. They are not bundled: each is downloaded
 //! from this version's release, checked against a built-in size and SHA-256, and kept in
-//! the profile's `models` folder. AutoMix and karaoke models download when first needed;
-//! the others from Settings, AI Models.
+//! the profile's `models` folder. Each downloads by itself when a feature first needs it.
 
 use std::{
+    fs,
+    io::ErrorKind,
     path::{Path, PathBuf},
-    sync::{OnceLock, atomic::AtomicBool},
+    sync::{Mutex, MutexGuard, Once, OnceLock, PoisonError, atomic::AtomicBool},
+    thread,
 };
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use ciel_audio::analysis::{MODEL_FILES, Model as Runner, ModelFile, find_models_with};
 use ciel_core::updates::{self, Asset, REPOSITORY};
 
@@ -78,6 +80,84 @@ pub static MODELS: [Model; 5] = [
         files: &[&SHARPEN.file, &SHARPEN_WEIGHTS],
     },
 ];
+
+/// Where one of [`MODELS`] stands, as Settings shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum State {
+    Missing,
+    /// How far, from 0 to 1.
+    Downloading(f64),
+    Failed(String),
+    Ready,
+}
+
+/// Downloads started from Settings: how far each is, or why it stopped.
+static ASKED: Mutex<[Option<Result<f64, String>>; 5]> = Mutex::new([const { None }; 5]);
+
+fn asked() -> MutexGuard<'static, [Option<Result<f64, String>>; 5]> {
+    ASKED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub fn bytes(model: &Model) -> u64 {
+    model.files.iter().map(|file| file.size).sum()
+}
+
+pub fn state(at: usize) -> State {
+    shown(&asked()[at], installed(MODELS[at].files))
+}
+
+fn shown(asked: &Option<Result<f64, String>>, installed: bool) -> State {
+    match asked {
+        Some(Ok(done)) => State::Downloading(*done),
+        _ if installed => State::Ready,
+        Some(Err(why)) => State::Failed(why.clone()),
+        None => State::Missing,
+    }
+}
+
+/// Fetches a model's files without making the caller wait. Nothing while it already is.
+pub fn download(at: usize) {
+    let Some(folder) = installed_folder() else {
+        return;
+    };
+    {
+        let mut asked = asked();
+        if matches!(asked[at], Some(Ok(_))) {
+            return;
+        }
+        asked[at] = Some(Ok(0.0));
+    }
+    thread::spawn(move || {
+        let model = &MODELS[at];
+        let total = bytes(model) as f64;
+        let mut before = 0;
+        let done = model.files.iter().try_for_each(|file| {
+            let start = before;
+            before += file.size;
+            if is_kept(folder, file) {
+                return Ok(());
+            }
+            let told = |part| {
+                asked()[at] = Some(Ok((start as f64 + part * file.size as f64) / total));
+            };
+            fetch(folder, file, &AtomicBool::new(false), told).map(drop)
+        });
+        asked()[at] = done.err().map(|why| Err(format!("{why:#}")));
+    });
+}
+
+/// Deletes a model's files. A feature that needs them downloads them again.
+pub fn remove(at: usize) -> Result<()> {
+    let folder = installed_folder().context("Ciel hasn’t started yet")?;
+    for file in MODELS[at].files {
+        match fs::remove_file(folder.join(file.name)) {
+            Err(problem) if problem.kind() != ErrorKind::NotFound => return Err(problem.into()),
+            _ => {}
+        }
+    }
+    asked()[at] = None;
+    Ok(())
+}
 
 /// The profile's models folder, once Ciel has started.
 static FOLDER: OnceLock<PathBuf> = OnceLock::new();
@@ -163,9 +243,27 @@ fn find(folder: &Path, file: &ModelFile) -> Result<PathBuf> {
     fetch(folder, file, &AtomicBool::new(false), |_| {})
 }
 
-/// Karaoke's voice mask for a window: from the stems when they are installed, which
-/// part voice from the rest more cleanly, else from the voice model.
+/// Gets the stems model the first time Karaoke runs, without making it wait.
+fn fetch_stems() {
+    static ASKED: Once = Once::new();
+    ASKED.call_once(|| {
+        let Some(folder) = installed_folder() else {
+            return;
+        };
+        thread::spawn(move || {
+            if !is_present(folder, &STEMS.file)
+                && let Err(problem) = fetch(folder, &STEMS.file, &AtomicBool::new(false), |_| {})
+            {
+                eprintln!("karaoke: stems model: {problem:#}");
+            }
+        });
+    });
+}
+
+/// Karaoke's voice mask for a window: from the stems, which part voice from the rest more
+/// cleanly, else from the voice model while they are still on their way.
 pub fn voice_mask(left: &[f32], right: &[f32]) -> Option<(Vec<u8>, usize)> {
+    fetch_stems();
     let stems = installed(&[&STEMS.file])
         .then(|| ciel_audio::analysis::stem_vocal_mask(&STEMS, left, right))
         .flatten();
@@ -177,6 +275,15 @@ mod tests {
     use std::f32::consts::TAU;
 
     use super::*;
+
+    #[test]
+    fn a_download_under_way_shows_before_the_files_do() {
+        assert_eq!(shown(&None, false), State::Missing);
+        assert_eq!(shown(&Some(Ok(0.5)), true), State::Downloading(0.5));
+        let failed = Some(Err("no".to_owned()));
+        assert_eq!(shown(&failed, false), State::Failed("no".into()));
+        assert_eq!(shown(&failed, true), State::Ready);
+    }
 
     #[test]
     #[ignore = "downloads from GitHub"]

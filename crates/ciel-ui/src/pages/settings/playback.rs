@@ -4,8 +4,11 @@ mod exclusive;
 
 use dioxus::prelude::*;
 
-use super::kit::{
-    CONTROL_ROW, FOOTER, Frame, GROUP, ROW_DETAIL, ROW_ICON, ROW_TEXT, Stored, Toggle,
+use super::{
+    kit::{
+        CONTROL_ROW, FOOTER, Frame, GROUP, HEADING, ROW_DETAIL, ROW_ICON, ROW_TEXT, Stored, Toggle,
+    },
+    models::ModelRow,
 };
 use crate::{
     icons::Icon,
@@ -130,6 +133,14 @@ pub fn Playback() -> Element {
             if cfg!(windows) {
                 exclusive::Exclusive {}
             }
+            h2 { class: HEADING, "Automix & Karaoke Models" }
+            section { class: GROUP,
+                // Beats, voice and stems.
+                for at in 0..3 {
+                    ModelRow { key: "{at}", at }
+                }
+            }
+            p { class: FOOTER, "Each downloads by itself the first time it is needed." }
         }
     }
 }

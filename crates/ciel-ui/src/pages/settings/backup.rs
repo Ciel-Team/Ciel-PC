@@ -4,12 +4,18 @@
 use std::path::Path;
 
 use anyhow::Result;
-use ciel_core::backup::{self, players};
-use ciel_runtime::Runtime;
+use ciel_core::{
+    backup::{self, players},
+    model::Track,
+};
+use ciel_runtime::{Runtime, own_library};
 use dioxus::prelude::*;
 use serde_json::Value;
 
-use super::kit::{GROUP, HEADING, ROW, ROW_DETAIL, ROW_TEXT, SECONDARY_BUTTON};
+use super::{
+    drive::GoogleDrive,
+    kit::{GROUP, HEADING, ROW, ROW_DETAIL, ROW_TEXT, SECONDARY_BUTTON},
+};
 use crate::state::use_runtime;
 
 #[derive(Clone, Copy)]
@@ -23,7 +29,7 @@ const ROWS: [(Job, &str, &str, &str); 3] = [
     (
         Job::Save,
         "Back Up",
-        "Your Replay and settings in one file the phone app reads too. Sign-ins are left out.",
+        "Your Wrapped and settings in one file the phone app reads too. Sign-ins are left out.",
         "Save…",
     ),
     (
@@ -35,7 +41,7 @@ const ROWS: [(Job, &str, &str, &str); 3] = [
     (
         Job::Import,
         "Import From Another Player",
-        "Plays, likes and playlists. Sign in first to bring the playlists.",
+        "Plays, likes and playlists.",
         "Choose…",
     ),
 ];
@@ -99,6 +105,7 @@ pub fn Backup() -> Element {
         if !said().is_empty() {
             p { class: "mx-4 mt-2 type-callout text-secondary", role: "status", "{said}" }
         }
+        GoogleDrive {}
     }
 }
 
@@ -110,18 +117,21 @@ fn work(runtime: &Runtime, job: Job, path: &Path) -> Result<String> {
     }
 }
 
+/// The settings files a backup carries, by name.
+pub(super) fn settings_files(runtime: &Runtime) -> Vec<(&'static str, Value)> {
+    let store = runtime.online().store();
+    let files = [
+        ("settings", &store.settings),
+        ("playback", &store.playback),
+        ("desktop", &store.desktop),
+    ];
+    files
+        .map(|(name, file)| (name, Value::Object(file.values().clone())))
+        .into()
+}
+
 fn save(runtime: &Runtime, path: &Path) -> Result<String> {
-    let values: Vec<(&str, Value)> = {
-        let store = runtime.online().store();
-        let files = [
-            ("settings", &store.settings),
-            ("playback", &store.playback),
-            ("desktop", &store.desktop),
-        ];
-        files
-            .map(|(name, file)| (name, Value::Object(file.values().clone())))
-            .into()
-    };
+    let values = settings_files(runtime);
     let named: Vec<(&str, &Value)> = values.iter().map(|(name, v)| (*name, v)).collect();
     let file = backup::write(
         env!("CARGO_PKG_VERSION"),
@@ -132,7 +142,7 @@ fn save(runtime: &Runtime, path: &Path) -> Result<String> {
     Ok("Backup saved.".to_owned())
 }
 
-fn restore(runtime: &Runtime, bytes: &[u8]) -> Result<String> {
+pub(super) fn restore(runtime: &Runtime, bytes: &[u8]) -> Result<String> {
     let read = backup::read(bytes)?;
     let plays = runtime.replay().take_in(read.sessions);
     let mut settings = 0;
@@ -162,13 +172,29 @@ fn restore(runtime: &Runtime, bytes: &[u8]) -> Result<String> {
 fn import(runtime: &Runtime, bytes: &[u8]) -> Result<String> {
     let library = players::read(bytes, &std::env::temp_dir())?;
     let plays = runtime.replay().take_in(library.sessions);
+    let signed_in = runtime.online().cookies().is_some();
+    if !signed_in {
+        let songs = |ids: &[String]| -> Vec<Track> {
+            ids.iter()
+                .filter_map(|id| library.songs.get(id).cloned())
+                .collect()
+        };
+        for (name, ids) in &library.playlists {
+            own_library::new_playlist(runtime.online(), name, songs(ids));
+        }
+        own_library::like_all(runtime.online(), songs(&library.liked));
+        return Ok(format!(
+            "Imported {plays} plays, {} liked songs and {} playlists.",
+            library.liked.len(),
+            library.playlists.len(),
+        ));
+    }
     let mut lists = library.playlists;
     if !library.liked.is_empty() {
         lists.push(("Liked songs (imported)".into(), library.liked));
     }
-    let signed_in = runtime.online().cookies().is_some();
     let mut made = 0;
-    if signed_in && !lists.is_empty() {
+    if !lists.is_empty() {
         let youtube = runtime.online().youtube()?;
         for (name, ids) in &lists {
             match youtube.create_playlist(name, "Imported into Ciel", ids) {
@@ -178,12 +204,9 @@ fn import(runtime: &Runtime, bytes: &[u8]) -> Result<String> {
         }
     }
     let mut said = format!("Imported {plays} plays");
-    match (lists.len(), signed_in) {
-        (0, _) => said.push('.'),
-        (all, true) => said.push_str(&format!(" and {made} of {all} playlists.")),
-        (all, false) => said.push_str(&format!(
-            ". Sign in to YouTube Music to bring its {all} playlists too."
-        )),
+    match lists.len() {
+        0 => said.push('.'),
+        all => said.push_str(&format!(" and {made} of {all} playlists.")),
     }
     Ok(said)
 }

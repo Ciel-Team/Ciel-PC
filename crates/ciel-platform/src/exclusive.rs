@@ -2,6 +2,7 @@
 //! mixing.
 
 use std::{
+    path::Path,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering::Relaxed},
@@ -17,10 +18,13 @@ use windows::{
         Media::Audio::*,
         System::{
             Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx},
-            Threading::{CreateEventW, WaitForSingleObject},
+            Threading::{
+                AvRevertMmThreadCharacteristics, AvSetMmThreadCharacteristicsW, CreateEventW,
+                WaitForSingleObject,
+            },
         },
     },
-    core::{GUID, HSTRING},
+    core::{GUID, HSTRING, w},
 };
 
 const EXTENSIBLE: u16 = 0xfffe;
@@ -32,6 +36,23 @@ const PATIENCE_MS: u32 = 2000;
 
 /// Fills interleaved stereo with sound from -1 to 1.
 pub type Fill = Box<dyn FnMut(&mut [f32]) + Send>;
+
+/// The picture the volume mixer shows for Ciel, in place of the one built into the program.
+pub fn mixer_icon(icon: &Path) -> Result<()> {
+    // SAFETY: COM calls on this thread; the path is copied during the call.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+        let device = devices.GetDefaultAudioEndpoint(eRender, eConsole)?;
+        let sessions: IAudioSessionManager = device.Activate(CLSCTX_ALL, None)?;
+        let session = sessions.GetAudioSessionControl(None, 0)?;
+        session.SetIconPath(&HSTRING::from(icon), std::ptr::null())?;
+        // Held while Ciel runs: a session nobody holds is dropped, and its picture with it.
+        // shortcut: the output in use at the time; another one shows the built-in picture.
+        std::mem::forget(session);
+    }
+    Ok(())
+}
 
 /// How each sample is written, best first.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -190,11 +211,19 @@ fn run(
         opened.sample.name(),
         rate / 1000
     )));
+    // Ahead of whatever else is busy: the device keeps no sound in reserve, so a block
+    // that comes late crackles.
+    let mut task = 0;
+    // SAFETY: the name is a constant, and `task` outlives the call.
+    let ahead = unsafe { AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut task) };
     let flowed = flow(&opened, &mut fill, stop);
     if flowed.is_err() && !stop.load(Relaxed) {
         lost.store(true, Relaxed);
     }
     unsafe {
+        if let Ok(handle) = ahead {
+            let _ = AvRevertMmThreadCharacteristics(handle);
+        }
         let _ = opened.client.Stop();
         let _ = CloseHandle(opened.event);
     }

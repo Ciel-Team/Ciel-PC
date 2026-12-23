@@ -16,7 +16,7 @@ use crate::{
     icons::Icon,
     state::use_runtime,
     tray,
-    update::{CURRENT, Updates},
+    update::{CODE, CURRENT, Updates},
 };
 
 const KEEP: &str = if cfg!(target_os = "macos") {
@@ -189,7 +189,7 @@ fn Versions() -> Element {
         section { class: GROUP,
             div { class: "{ROW} gap-3",
                 span { class: ROW_TEXT,
-                    span { "Ciel {CURRENT}" }
+                    span { "Ciel {CURRENT} ({CODE})" }
                     if !said().is_empty() {
                         span { class: ROW_DETAIL, "{said}" }
                     }

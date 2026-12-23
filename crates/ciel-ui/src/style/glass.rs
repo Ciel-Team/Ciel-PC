@@ -1,0 +1,16 @@
+//! The Glassy style outside the full-screen player: the same glass on filled round buttons
+//! and pills, the player bar, the account icon and grouped cards. Unlayered, so it wins
+//! over the copied utility classes it restyles.
+
+pub const CSS: &str = r#"
+[data-glass] { --glass-shine: rgb(255 255 255 / .22); --glass-edge: rgb(255 255 255 / .18); --glass-fill: rgb(255 255 255 / .12); --glass-bar: rgb(40 40 46 / .38); }
+[data-glass][data-theme=light] { --glass-shine: rgb(255 255 255 / .8); --glass-edge: rgb(0 0 0 / .08); --glass-fill: rgb(255 255 255 / .55); --glass-bar: rgb(255 255 255 / .42); }
+[data-glass] :is(button, a, span):is(.rounded-full, .rounded-pill):is(.bg-quinary, .bg-quaternary, .bg-pill-bg, .bg-key-bg, .bg-thin-material, [class*='glass-overlay-bg']):not(:focus-visible),
+[data-glass] .ciel-account-icon > *,
+[data-glass] .ciel-settings-group { box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 0 0 1px var(--glass-edge); }
+[data-glass] :is(button, a, span):is(.rounded-full, .rounded-pill):is(.bg-quinary, .bg-quaternary):not(:hover) { background-color: var(--glass-fill); }
+[data-glass]:not([data-reduce-blur]) :is(button, a, span):is(.rounded-full, .rounded-pill):is(.bg-quinary, .bg-quaternary, .bg-pill-bg, [class*='glass-overlay-bg']),
+[data-glass]:not([data-reduce-blur]) .ciel-account-icon > * { -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+[data-glass] .glass-pill.rounded-pill { background-color: var(--glass-bar); box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 0 0 1px var(--glass-edge), 0 10px 40px var(--glassMaterialShadowColor); }
+[data-glass]:not([data-reduce-blur]) .glass-pill.rounded-pill { -webkit-backdrop-filter: blur(30px) saturate(2.4); backdrop-filter: blur(30px) saturate(2.4); }
+"#;

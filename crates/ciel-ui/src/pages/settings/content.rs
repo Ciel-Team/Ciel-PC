@@ -4,12 +4,17 @@ use ciel_core::choices;
 use dioxus::prelude::*;
 use serde_json::json;
 
-use super::kit::{
-    CONTROL_ROW, Frame, GROUP, INLINE_BUTTON, ROW_DETAIL, ROW_ICON, ROW_TEXT, Stored,
+use super::{
+    kit::{
+        CONTROL_ROW, Frame, GROUP, HEADING, INLINE_BUTTON, LinkRow, ROW_DETAIL, ROW_ICON, ROW_TEXT,
+        Stored,
+    },
+    models::ModelRow,
 };
 use crate::{
     icons::Icon,
     load::Kept,
+    nav::{Route, use_nav},
     state::use_runtime,
     ui::{dialog::ConfirmDialog, toast::use_toasts},
 };
@@ -18,6 +23,7 @@ use crate::{
 pub fn Content() -> Element {
     let runtime = use_runtime();
     let toasts = use_toasts();
+    let nav = use_nav();
     let mut resetting = use_signal(|| false);
     rsx! {
         Frame { title: "Content Preference",
@@ -26,8 +32,15 @@ pub fn Content() -> Element {
                 Stored {
                     name: "hideAiMusic",
                     label: "Hide AI music",
-                    detail: "Hide songs labeled Made with AI or named as AI. Reporting a song always hides its artist.",
+                    detail: "Hide songs labeled Made with AI, named as AI or that sound made by AI. Reporting a song always hides its artist.",
                     icon: "Sparkles",
+                }
+                Stored {
+                    name: "markAiMusic",
+                    label: "Mark AI music",
+                    detail: "Adds an AI badge. Listens to each song you play, and can be wrong.",
+                    icon: "Sparkles",
+                    otherwise: true,
                 }
                 Stored {
                     name: "preferMusicOnly",
@@ -35,6 +48,21 @@ pub fn Content() -> Element {
                     detail: "Play a video’s song without the picture. Off in Listen Together.",
                     icon: "MusicNote",
                 }
+            }
+            h2 { class: HEADING, "Playlists" }
+            section { class: GROUP,
+                LinkRow {
+                    title: "Playlist Studio",
+                    value: "Make one from a description",
+                    onclick: move |()| nav.go(Route::Studio),
+                }
+                LinkRow {
+                    title: "Year by Year",
+                    value: "Pick a favourite from each year",
+                    onclick: move |()| nav.go(Route::YearByYear),
+                }
+                // The text model Studio ranks with.
+                ModelRow { at: 3 }
             }
             section { class: "{GROUP} mt-3",
                 Stored {

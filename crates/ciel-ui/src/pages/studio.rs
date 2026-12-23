@@ -8,7 +8,7 @@ use ciel_core::{
     replay::Session,
     studio::{self, Brief, Draft, Taste},
 };
-use ciel_runtime::text_model;
+use ciel_runtime::{own_library, text_model};
 use dioxus::prelude::*;
 
 use crate::{
@@ -119,6 +119,11 @@ pub fn Studio() -> Element {
         if *busy.peek() {
             return;
         }
+        if !signed_in {
+            let page = own_library::new_playlist(saver.online(), &title(), songs());
+            nav.go(Route::Playlist(page));
+            return;
+        }
         busy.set(true);
         let online = saver.online().clone();
         let ids: Vec<String> = songs().into_iter().map(|t| t.video_id).collect();
@@ -144,6 +149,12 @@ pub fn Studio() -> Element {
         div { class: "mx-(--body-gutter) mt-4 mb-[120px] flex max-w-[720px] flex-col gap-3",
             p { class: "type-callout text-secondary",
                 "Describe a playlist. Ciel drafts it from your sources for you to edit."
+            }
+            button {
+                r#type: "button",
+                class: "{SECONDARY_BUTTON} self-start",
+                onclick: move |_| nav.go(Route::YearByYear),
+                "Year by Year"
             }
             div { class: "flex gap-2",
                 input {
@@ -191,14 +202,9 @@ pub fn Studio() -> Element {
                     button {
                         r#type: "button",
                         class: SECONDARY_BUTTON,
-                        disabled: busy() || !signed_in,
+                        disabled: busy(),
                         onclick: move |_| save.call(()),
                         "Save"
-                    }
-                }
-                if !signed_in {
-                    p { class: "type-callout text-secondary",
-                        "Sign in to YouTube Music to save it."
                     }
                 }
                 ul { class: "flex flex-col",

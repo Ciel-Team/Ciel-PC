@@ -192,13 +192,13 @@ fn More(
     let page = page();
     let empty = tracks.read().is_empty();
     let mut choosing = use_signal(|| false);
-    let signed = runtime.online().cookies().is_some();
-    let ids: Vec<String> = tracks
+    let songs: Vec<Track> = tracks
         .read()
         .iter()
-        .map(|track| track.video_id.clone())
-        .filter(|id| local::is_youtube(id))
+        .filter(|track| local::is_youtube(&track.video_id))
+        .cloned()
         .collect();
+    let none = songs.is_empty();
     let add = use_callback({
         let runtime = runtime;
         move |next: bool| {
@@ -215,13 +215,13 @@ fn More(
         return rsx! {
             Popover { place: "below-end", label: page.title.clone(), onclose,
                 Back { onback: move |()| choosing.set(false) }
-                Playlists { ids, ondone: move |()| onclose.call(()) }
+                Playlists { tracks: songs, ondone: move |()| onclose.call(()) }
             }
         };
     }
     rsx! {
         Popover { place: "below-end", label: page.title.clone(), onclose,
-            if signed && !ids.is_empty() {
+            if !none {
                 MenuItem {
                     symbol: "TextBadgePlus",
                     trailing: rsx! { Icon { name: "ChevronRight", size: 14 } },

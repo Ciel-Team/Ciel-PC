@@ -46,7 +46,7 @@ fn minutes(ms: u64) -> usize {
 pub fn headline(s: &Summary, page: &str, label: &str, week: bool) -> [String; 3] {
     let three = |a: &str, b: String, c: String| [a.to_owned(), b, c];
     match page {
-        "intro" => three("Your ", "Replay".into(), " is here.".into()),
+        "intro" => three("Your ", "Wrapped".into(), " is here.".into()),
         "minutes" => three(
             "You spent ",
             count(minutes(s.total_ms), "minute"),

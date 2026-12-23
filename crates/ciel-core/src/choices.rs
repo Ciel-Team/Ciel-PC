@@ -14,6 +14,8 @@ use crate::{ai_music, store::JsonFile};
 // arguments if one Ciel ever plays for two accounts.
 /// Content Preference › Hide AI music.
 pub static HIDE_AI_MUSIC: AtomicBool = AtomicBool::new(false);
+/// Content Preference › Mark AI music.
+pub static MARK_AI_MUSIC: AtomicBool = AtomicBool::new(true);
 /// Content Preference › Prefer Music Only.
 pub static PREFER_MUSIC_ONLY: AtomicBool = AtomicBool::new(false);
 /// Account & Integrations › Share Listening Activity to YouTube.
@@ -51,8 +53,9 @@ pub fn countries() -> impl Iterator<Item = (&'static str, &'static str)> {
 }
 
 /// Each switch under its name in version 2's settings.
-pub static NAMED: [(&str, &AtomicBool); 5] = [
+pub static NAMED: [(&str, &AtomicBool); 6] = [
     ("hideAiMusic", &HIDE_AI_MUSIC),
+    ("markAiMusic", &MARK_AI_MUSIC),
     ("preferMusicOnly", &PREFER_MUSIC_ONLY),
     ("shareHistory", &SHARE_HISTORY),
     ("premiumAudio", &PREMIUM_AUDIO),

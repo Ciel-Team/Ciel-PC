@@ -1,5 +1,5 @@
 //! Karaoke above the lyrics: a microphone button, then a slider for how much of the
-//! original voice stays. Only for word-timed lyrics.
+//! original voice stays.
 
 use dioxus::prelude::*;
 

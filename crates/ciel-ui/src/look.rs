@@ -26,6 +26,10 @@ pub const ACCENT_STYLES: [(&str, &str); 4] = [
     ("multi", "Multi"),
 ];
 
+/// What a fresh install has: red, as a moving mesh. The phone's too.
+const DEFAULT_ACCENT: &str = "#fa2d48";
+const DEFAULT_STYLE: &str = "mesh";
+
 pub const DEFAULT_MULTI: [&str; 10] = [
     "#881e01", "#d23d08", "#f97a02", "#b8f130", "#8bfcd5", "#69d7fc", "#12bef8", "#0776f7",
     "#410fd1", "#6e034a",
@@ -69,7 +73,7 @@ pub struct Look {
     pub multi: Vec<String>,
     pub reduce_motion: bool,
     pub reduce_blur: bool,
-    /// The full-screen player's backdrop: "simple" or "glassy".
+    /// "simple" or "glassy": the full-screen player's backdrop and the controls everywhere.
     pub full_screen: String,
 }
 
@@ -91,7 +95,7 @@ impl Look {
     fn from(saved: &Value) -> Self {
         let text = |key: &str, else_: &str| saved[key].as_str().unwrap_or(else_).to_owned();
         let palette = text("palette", "ciel");
-        let style = text("accentStyle", "single");
+        let style = text("accentStyle", DEFAULT_STYLE);
         let multi: Vec<String> = text("accentMulti", "")
             .split(',')
             .filter_map(color_code)
@@ -103,10 +107,11 @@ impl Look {
                 true => palette,
                 false => "ciel".into(),
             },
-            accent: color_code(&text("accent", "")).unwrap_or_else(|| "neutral".into()),
+            // "neutral" is a choice someone made; only nothing saved means the default.
+            accent: color_code(&text("accent", DEFAULT_ACCENT)).unwrap_or_else(|| "neutral".into()),
             accent_style: match ACCENT_STYLES.iter().any(|(id, _)| *id == style) {
                 true => style,
-                false => "single".into(),
+                false => DEFAULT_STYLE.into(),
             },
             multi: match multi.len() < 2 {
                 true => DEFAULT_MULTI.map(str::to_owned).to_vec(),
@@ -188,6 +193,7 @@ impl Look {
                 root.style.cssText = {style};
                 root.toggleAttribute('data-reduce-blur', {blur});
                 root.toggleAttribute('data-reduce-motion', {motion});
+                root.toggleAttribute('data-glass', {glass});
             }})();",
             theme = quoted(&self.theme),
             palette = quoted(&self.palette),
@@ -196,6 +202,7 @@ impl Look {
             style = quoted(&style),
             blur = self.reduce_blur,
             motion = self.reduce_motion,
+            glass = self.full_screen == "glassy",
         )
     }
 }
@@ -212,6 +219,26 @@ mod tests {
             assert!(filled(style).starts_with("url(\"data:image/svg+xml,"));
         }
         assert_eq!(filled("single"), "none");
+    }
+
+    #[test]
+    fn a_fresh_install_is_red_mesh_and_neutral_stays_chosen() {
+        let fresh = Look::from(&Value::Null);
+        assert_eq!(
+            (fresh.accent.as_str(), &*fresh.accent_style),
+            (DEFAULT_ACCENT, "mesh")
+        );
+        assert_eq!(
+            Look::from(&json!({ "accent": "neutral" })).accent,
+            "neutral"
+        );
+    }
+
+    #[test]
+    fn glassy_marks_the_whole_page() {
+        let script = |theme| Look::from(&json!({ "fullScreenTheme": theme })).script();
+        assert!(script("glassy").contains("toggleAttribute('data-glass', true)"));
+        assert!(script("simple").contains("toggleAttribute('data-glass', false)"));
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! Animates the full-screen player growing from the player bar and shrinking back, with
-//! the cover moving to and from the thumbnail.
+//! the cover moving to and from the thumbnail. Also eases the player into the shape of a
+//! Canvas and back.
 
 /// Watches for the player opening or closing. Runs before the first frame, so it never
 /// flashes full size.
@@ -48,9 +49,29 @@ pub const SCRIPT: &str = r#"
     const to = fly && artFlip(root);
     if (to) fly.animate([{ transform: identity }, { transform: to }], { duration: 360, easing: spring(), fill: 'forwards' });
   };
+  // A tall film gets its own shape. The way back waits, so that one Canvas can follow
+  // another without the cover jumping in between.
+  const reshape = (player, tall) => {
+    player.tall = tall;
+    player.leaving = 0;
+    const set = () => player.toggleAttribute('data-canvas', tall);
+    if (still() || !document.startViewTransition) return set();
+    player.setAttribute('data-shaping', '');
+    document.startViewTransition(set).finished.finally(() => player.removeAttribute('data-shaping'));
+  };
+  const shape = () => {
+    const player = document.querySelector('.ciel-full-player');
+    if (!player) return;
+    const tall = !!player.querySelector('video[data-tall]');
+    if (tall) player.leaving = clearTimeout(player.leaving);
+    if (tall === !!player.tall) return;
+    if (tall) reshape(player, true);
+    else player.leaving ||= setTimeout(() => reshape(player, false), 1500);
+  };
   new MutationObserver(records => {
     for (const record of records) {
       if (record.type === 'attributes') {
+        if (record.attributeName !== 'data-closing') continue;
         record.target.hasAttribute('data-closing') ? shrink(record.target) : grow(record.target);
         continue;
       }
@@ -60,6 +81,7 @@ pub const SCRIPT: &str = r#"
         if (root) grow(root);
       }
     }
-  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-closing'] });
+    shape();
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-closing', 'data-tall'] });
 })();
 "#;

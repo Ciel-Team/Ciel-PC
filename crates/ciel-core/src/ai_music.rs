@@ -1,5 +1,5 @@
 //! AI music: detected from the name, reported by the user (which also hides the artist),
-//! or labelled by YouTube.
+//! labelled by YouTube, or heard (`ciel_audio::fakeprint`).
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::{
-    choices::{HIDE_AI_MUSIC, on},
+    choices::{HIDE_AI_MUSIC, MARK_AI_MUSIC, on},
     model::Named,
 };
 
@@ -25,7 +25,13 @@ struct Known {
     reports: BTreeMap<String, Vec<String>>,
     /// Songs YouTube says were made with AI.
     labeled: BTreeSet<String>,
+    /// Songs that have been listened to, and whether each sounded made by AI.
+    heard: BTreeMap<String, bool>,
 }
+
+/// shortcut: past this many verdicts one is forgotten at random, and that song is simply
+/// listened to again.
+const MOST_HEARD: usize = 5000;
 
 static KNOWN: LazyLock<RwLock<Known>> = LazyLock::new(RwLock::default);
 
@@ -88,6 +94,33 @@ pub fn name_says_ai(texts: &[&str]) -> bool {
     texts.iter().any(|text| NAME_SIGNS.is_match(text))
 }
 
+/// What listening to the song said, if it was listened to.
+pub fn heard(id: &str) -> Option<bool> {
+    known().heard.get(id).copied()
+}
+
+/// Remembers what listening to a song said. Returns what to save under [`KEY`].
+pub fn mark_heard(id: &str, ai: bool) -> Value {
+    let mut known = change();
+    if known.heard.len() >= MOST_HEARD {
+        known.heard.pop_first();
+    }
+    known.heard.insert(id.to_owned(), ai);
+    json!(*known)
+}
+
+impl Known {
+    fn says_ai(&self, id: &str, texts: &[&str]) -> bool {
+        self.labeled.contains(id) || self.heard.get(id) == Some(&true) || name_says_ai(texts)
+    }
+}
+
+/// Whether a song gets the AI mark.
+pub fn marked(id: &str, title: &str, names: &str) -> bool {
+    let known = known();
+    on(&MARK_AI_MUSIC) && (known.reports.contains_key(id) || known.says_ai(id, &[title, names]))
+}
+
 /// Whether to hide a song or a card. `names` is its artist line; `artist` means the card
 /// is an artist.
 pub fn hidden(
@@ -117,7 +150,7 @@ pub fn hidden(
             return true;
         }
     }
-    on(&HIDE_AI_MUSIC) && (known.labeled.contains(id) || name_says_ai(&[title, names, album]))
+    on(&HIDE_AI_MUSIC) && known.says_ai(id, &[title, names, album])
 }
 
 #[cfg(test)]
@@ -131,6 +164,18 @@ mod tests {
         assert!(name_says_ai(&["x", "made with AI"]));
         assert!(!name_says_ai(&["Aint No Sunshine", "Bill Withers", "Air"]));
         assert!(!name_says_ai(&["Studio"]));
+    }
+
+    #[test]
+    fn a_song_that_sounds_ai_is_marked_and_stays_so() {
+        // Its own list: the other tests reload the shared one while this runs.
+        let mut known = Known::default();
+        known.heard.insert("heard111111".into(), true);
+        known.heard.insert("heard222222".into(), false);
+        assert!(known.says_ai("heard111111", &["Song"]));
+        assert!(!known.says_ai("heard222222", &["Song"]));
+        let saved: Known = serde_json::from_value(json!(known)).unwrap();
+        assert_eq!(saved.heard.get("heard111111"), Some(&true));
     }
 
     #[test]

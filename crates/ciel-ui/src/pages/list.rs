@@ -4,22 +4,24 @@ use std::sync::Arc;
 
 use ciel_core::{
     links::{self, Preview},
-    model::{ListPage, Track},
+    model::{ListPage, Removal, Track},
     player::SourceKind,
 };
+use ciel_runtime::own_library;
 use dioxus::prelude::*;
 
 use crate::{
     actions,
     icons::Icon,
     load::{Load, use_page},
-    state::use_runtime,
+    nav::use_nav,
+    state::{SavedChanged, use_runtime},
     ui::{
         album_actions::{AlbumActions, Order, matching, sorted},
-        detail::{DetailHeader, FOOTER},
+        detail::{CIRCLE, DetailHeader, FOOTER, PILL},
         motion::{Moving, Of},
         shelf::ShelfRow,
-        states::{Failed, Loading},
+        states::{Empty, Failed, Loading},
         tint::{use_artwork_color, use_page_tint},
         toast::use_toasts,
         tracks::TrackList,
@@ -45,6 +47,87 @@ pub fn Album(id: String) -> Element {
 
 #[component]
 pub fn Playlist(id: String) -> Element {
+    match id.starts_with(own_library::PLAYLIST) {
+        true => rsx! { Kept { key: "{id}", id } },
+        false => rsx! { Fetched { key: "{id}", id } },
+    }
+}
+
+/// A playlist kept on this computer.
+#[component]
+fn Kept(id: String) -> Element {
+    let runtime = use_runtime();
+    let nav = use_nav();
+    let mut confirming = use_signal(|| false);
+    // Read again after a song is taken out.
+    let changed = use_context::<SavedChanged>().0;
+    changed();
+    let Some(list) = own_library::playlist(runtime.online(), &id) else {
+        return rsx! { Empty { title: "This playlist is gone", detail: "" } };
+    };
+    let tracks: Vec<Track> = list
+        .songs
+        .iter()
+        .map(|song| Track {
+            removal: Some(Removal {
+                playlist_id: id.clone(),
+                set_video_id: song.video_id.clone(),
+            }),
+            ..song.clone()
+        })
+        .collect();
+    let page = Arc::new(ListPage {
+        id: id.clone(),
+        title: list.title.clone(),
+        subtitle: "On this computer".into(),
+        meta: format!("Songs: {}", tracks.len()),
+        description: None,
+        thumbnail: list.card().thumbnail,
+        artists: Vec::new(),
+        explicit: false,
+        library: None,
+        tracks: Vec::new(),
+        playlist_id: None,
+        more: Vec::new(),
+    });
+    let from = actions::source(&list.title, SourceKind::Playlist, Some(&id));
+    rsx! {
+        DetailHeader {
+            page,
+            tracks: tracks.clone(),
+            from: from.clone(),
+            extra: rsx! {
+                button {
+                    r#type: "button",
+                    class: if confirming() { PILL } else { CIRCLE },
+                    "aria-label": "Delete playlist",
+                    title: "Delete playlist",
+                    onblur: move |_| confirming.set(false),
+                    onclick: move |_| {
+                        if !*confirming.peek() {
+                            confirming.set(true);
+                            return;
+                        }
+                        own_library::delete(runtime.online(), &id);
+                        nav.back();
+                    },
+                    Icon { name: "Xmark", size: 16 }
+                    if confirming() {
+                        span { "Delete Playlist" }
+                    }
+                }
+            },
+        }
+        if tracks.is_empty() {
+            Empty { title: "No songs yet", detail: "Add songs from any song’s menu." }
+        } else {
+            TrackList { tracks, source: from }
+        }
+    }
+}
+
+#[component]
+fn Fetched(id: String) -> Element {
     let key = format!("playlist {id}");
     let (page, again) = use_page(key, move |online| {
         let part = online.youtube()?.playlist(&id)?;

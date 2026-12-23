@@ -1,4 +1,5 @@
-//! Copies chosen Spotify playlists into the signed-in YouTube Music account.
+//! Copies chosen Spotify playlists into the signed-in YouTube Music account, or signed
+//! out, into playlists on this computer.
 
 use std::{collections::HashSet, sync::Arc};
 
@@ -7,7 +8,7 @@ use ciel_core::{
     model::{Item, Track},
     youtube::YouTube,
 };
-use ciel_runtime::online::Online;
+use ciel_runtime::{online::Online, own_library};
 use dioxus::prelude::*;
 use tokio::task::{JoinSet, spawn_blocking};
 
@@ -45,9 +46,9 @@ async fn matched(
     online: &Online,
     tracks: Vec<Track>,
     mut done: impl FnMut(usize),
-) -> Option<(Vec<String>, usize)> {
+) -> Option<(Vec<Track>, usize)> {
     let total = tracks.len();
-    let mut ids = vec![None; total];
+    let mut songs = vec![None; total];
     let mut looking = JoinSet::new();
     let mut wanted = tracks.into_iter().enumerate();
     let (mut looked, mut failures) = (0, 0);
@@ -70,7 +71,7 @@ async fn matched(
         match one {
             Ok((at, Ok(song))) => {
                 failures = 0;
-                ids[at] = song.map(|song| song.video_id);
+                songs[at] = song;
             }
             Ok((_, Err(problem))) => {
                 eprintln!("spotify: {problem:#}");
@@ -84,7 +85,7 @@ async fn matched(
         looked += 1;
         done(looked);
     }
-    let found: Vec<String> = ids.into_iter().flatten().collect();
+    let found: Vec<Track> = songs.into_iter().flatten().collect();
     let missing = total - found.len();
     Some((found, missing))
 }
@@ -113,23 +114,32 @@ async fn import(
         let found = matched(&online, page.tracks, |done| {
             said.set(format!("{place}: {done} of {songs} songs"));
         });
-        let Some((ids, gone)) = found.await else {
+        let Some((songs, gone)) = found.await else {
             return format!(
                 "YouTube Music stopped answering searches. {made} of {all} imported; try the rest later."
             );
         };
         missing += gone;
         let online = online.clone();
-        let saved = spawn_blocking(move || match ids.is_empty() {
-            true => anyhow::bail!("none of its songs are on YouTube Music"),
-            false => save(&online.youtube()?, &playlist.title, &ids),
+        let saved = spawn_blocking(move || {
+            anyhow::ensure!(!songs.is_empty(), "none of its songs are on YouTube Music");
+            if online.cookies().is_none() {
+                own_library::new_playlist(&online, &playlist.title, songs);
+                return Ok(());
+            }
+            let ids: Vec<String> = songs.into_iter().map(|song| song.video_id).collect();
+            save(&online.youtube()?, &playlist.title, &ids).map(drop)
         });
         match saved.await {
-            Ok(Ok(_)) => made += 1,
+            Ok(Ok(())) => made += 1,
             _ => failed += 1,
         }
     }
-    let mut end = format!("Imported {made} of {all} to YouTube Music.");
+    let there = match online.cookies() {
+        Some(_) => "to YouTube Music",
+        None => "to your library",
+    };
+    let mut end = format!("Imported {made} of {all} {there}.");
     if missing > 0 {
         end += &format!(" Songs not found: {missing}.");
     }
@@ -144,7 +154,11 @@ pub fn Importer(playlists: Arc<Vec<Item>>, onclose: EventHandler<()>) -> Element
     let runtime = use_runtime();
     let spotify = use_context::<Spotify>();
     let mut chosen = use_signal(HashSet::<String>::new);
-    let mut said = use_signal(|| "They arrive as private playlists.".to_owned());
+    let account = runtime.online().cookies().is_some();
+    let mut said = use_signal(move || match account {
+        true => "They arrive as private playlists.".to_owned(),
+        false => "They arrive as playlists on this computer.".to_owned(),
+    });
     let mut busy = use_signal(|| false);
     let picked = chosen.read().len();
     let every = picked == playlists.len();

@@ -15,6 +15,7 @@ mod search;
 pub mod settings;
 mod spotify;
 mod studio;
+mod year_by_year;
 
 use dioxus::prelude::*;
 
@@ -34,6 +35,7 @@ pub fn Page(route: Route) -> Element {
         Route::Artist(id) => rsx! { artist::Artist { id } },
         Route::Library => rsx! { library::Library {} },
         Route::Studio => rsx! { studio::Studio {} },
+        Route::YearByYear => rsx! { year_by_year::YearByYear {} },
         Route::Section(section) => rsx! { library::Section { section } },
         Route::LocalMusic => rsx! { local::LocalMusic {} },
         Route::Downloads => rsx! { downloads::Downloads {} },

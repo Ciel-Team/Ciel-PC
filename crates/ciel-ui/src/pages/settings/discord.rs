@@ -6,15 +6,8 @@
 use ciel_runtime::discord::{Options, Profile};
 use dioxus::prelude::*;
 
-use super::kit::{CONTROL_ROW, FOOTER, Frame, GROUP, INPUT, Toggle};
-use crate::{state::use_runtime, ui::form::Select};
-
-const ACTIVITIES: [(&str, &str); 4] = [
-    ("listening", "Listening to"),
-    ("playing", "Playing"),
-    ("watching", "Watching"),
-    ("competing", "Competing in"),
-];
+use super::kit::{FOOTER, Frame, GROUP, Toggle};
+use crate::state::use_runtime;
 
 #[component]
 pub fn Discord() -> Element {
@@ -29,16 +22,7 @@ pub fn Discord() -> Element {
             .save(runtime.online(), on, options.clone());
         kept.set((on, options));
     });
-    let change = use_callback(move |change: Box<dyn FnOnce(&mut Options)>| {
-        let (on, mut options) = kept();
-        change(&mut options);
-        save.call((on, options));
-    });
     let (on, options) = kept();
-    let activities: Vec<(String, String)> = ACTIVITIES
-        .iter()
-        .map(|(value, name)| ((*value).to_owned(), (*name).to_owned()))
-        .collect();
     rsx! {
         Frame { title: "Discord",
             section { class: GROUP,
@@ -51,74 +35,15 @@ pub fn Discord() -> Element {
                     },
                 }
                 if on {
-                    label { class: CONTROL_ROW,
-                        span { "Activity" }
-                        Select {
-                            label: "Activity",
-                            value: options.activity_type.clone(),
-                            options: activities,
-                            onchange: move |value| change.call(Box::new(move |o: &mut Options| o.activity_type = value)),
-                        }
-                    }
                     Toggle {
                         label: "Lead with the song",
                         detail: "Member lists show the song title instead of the artist.",
                         checked: options.use_details,
-                        onchange: move |v| change.call(Box::new(move |o: &mut Options| o.use_details = v)),
-                    }
-                    Toggle {
-                        label: "Listen button",
-                        checked: options.button1_visible,
-                        onchange: move |v| change.call(Box::new(move |o: &mut Options| o.button1_visible = v)),
-                    }
-                    if options.button1_visible {
-                        Words {
-                            label: "Listen button text",
-                            hint: "Listen on Ciel",
-                            value: options.button1_text.clone(),
-                            onchange: move |text| change.call(Box::new(move |o: &mut Options| o.button1_text = text)),
-                        }
-                    }
-                    Toggle {
-                        label: "Ciel button",
-                        checked: options.button2_visible,
-                        onchange: move |v| change.call(Box::new(move |o: &mut Options| o.button2_visible = v)),
-                    }
-                    if options.button2_visible {
-                        Words {
-                            label: "Ciel button text",
-                            hint: "Visit Ciel",
-                            value: options.button2_text,
-                            onchange: move |text| change.call(Box::new(move |o: &mut Options| o.button2_text = text)),
-                        }
+                        onchange: move |use_details| save.call((kept().0, Options { use_details })),
                     }
                 }
             }
-            p { class: FOOTER,
-                "Needs Discord open here. Buttons can use {{song_name}}, {{artist_name}}, {{album_name}}."
-            }
-        }
-    }
-}
-
-/// The text on a button.
-#[component]
-fn Words(
-    label: &'static str,
-    hint: &'static str,
-    value: String,
-    onchange: EventHandler<String>,
-) -> Element {
-    rsx! {
-        label { class: CONTROL_ROW,
-            span { "{label}" }
-            input {
-                class: INPUT,
-                placeholder: hint,
-                value: "{value}",
-                onkeydown: crate::keys::stay,
-                onchange: move |event| onchange.call(event.value()),
-            }
+            p { class: FOOTER, "Needs Discord open here." }
         }
     }
 }

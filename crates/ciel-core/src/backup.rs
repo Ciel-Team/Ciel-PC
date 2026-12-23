@@ -3,6 +3,7 @@
 //! `desktop.<file>.<key>`, which the phone keeps but does not use. Sign-ins are never
 //! included.
 
+pub mod drive;
 pub mod players;
 
 use std::{
@@ -32,7 +33,7 @@ const SECRET: [&str; 6] = ["token", "secret", "cookie", "password", "auth", "ses
 const PREFIX: &str = "desktop.";
 /// The ids that identify this computer to the Ciel server and Listen Together. Another
 /// computer that copied them would pass for this one.
-const THIS_COMPUTER: [&str; 2] = ["presenceId", "partyDeviceId"];
+const THIS_COMPUTER: [&str; 3] = ["presenceId", "partyDeviceId", "driveDevice"];
 
 /// `ciel-backup-2026-12-21.json`, as the phone names it.
 pub fn suggested_name() -> String {

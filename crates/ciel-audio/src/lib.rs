@@ -1,9 +1,10 @@
 //! Makes sound: decoding, seeking, fading between songs, and the speakers.
 
 mod decode;
-pub use decode::{Format, decode_all};
+pub use decode::{Format, decode_all, decode_start};
 pub mod analysis;
 pub mod automix;
+pub mod fakeprint;
 pub mod karaoke;
 pub mod lab;
 mod mix;
