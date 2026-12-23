@@ -78,7 +78,8 @@ The phone has these and the computer doesn't:
 
 - Library: Subscriptions and Podcasts, Cached songs, WebDAV and SMB folders, pinning playlists.
 - Offline playlists, so signed out you can't make a playlist or save a Studio draft.
-- Importing a Spotify playlist from Library itself (Library › Spotify Playlists can import one).
+- Importing a Spotify playlist by pasting its link. Library › Spotify imports the signed-in
+  account's own.
 - Studio: More like this, Less like this, and the new-to-you, underground and energy controls.
 - Google Drive backup. A backup file can be saved and restored in Settings › Desktop.
 - Song recognition, lyrics translation, volume normalisation and skipping silence.

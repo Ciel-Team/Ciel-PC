@@ -5,7 +5,7 @@ mod account;
 mod addons;
 mod appearance;
 mod backup;
-mod brand;
+pub(crate) mod brand;
 mod connect;
 mod content;
 pub mod credit;
