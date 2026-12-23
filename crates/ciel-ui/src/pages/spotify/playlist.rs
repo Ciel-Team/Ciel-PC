@@ -8,6 +8,7 @@ use ciel_core::{
     spotify,
     youtube::Part,
 };
+use ciel_runtime::own_library;
 use dioxus::prelude::*;
 use tokio::task::JoinSet;
 
@@ -179,13 +180,13 @@ fn Listed(list: ListPage, found: ReadSignal<Vec<Option<Option<Track>>>>) -> Elem
         tracks: Vec::new(),
         ..list.clone()
     });
-    let ids: Vec<String> = playable.iter().map(|t| t.video_id.clone()).collect();
+    let songs = playable.clone();
     rsx! {
         DetailHeader {
             page: header,
             tracks: playable,
             from: source.clone(),
-            extra: rsx! { Import { title: list.title, ids, ready: matching == 0 } },
+            extra: rsx! { Import { title: list.title, songs, ready: matching == 0 } },
         }
         TrackList { tracks: rows, source, unavailable }
         footer { class: FOOTER,
@@ -194,31 +195,35 @@ fn Listed(list: ListPage, found: ReadSignal<Vec<Option<Option<Track>>>>) -> Elem
     }
 }
 
-/// Saves the matched songs as a private YouTube Music playlist, after asking.
+/// Saves the matched songs as a playlist, after asking: a private one on YouTube Music, or
+/// signed out, one on this computer.
 #[component]
-fn Import(title: String, ids: Vec<String>, ready: bool) -> Element {
+fn Import(title: String, songs: Vec<Track>, ready: bool) -> Element {
     let runtime = use_runtime();
     let nav = use_nav();
     let mut confirming = use_signal(|| false);
     let mut making = use_signal(|| false);
     let mut failed = use_signal(|| false);
-    if runtime.online().cookies().is_none() {
-        return rsx! {};
-    }
-    let count = ids.len();
+    let account = runtime.online().cookies().is_some();
+    let count = songs.len();
     let label = if !ready {
-        tr("Import to YouTube Music (matching…)").to_owned()
+        match account {
+            true => tr("Import to YouTube Music (matching…)"),
+            false => tr("Import to your library (matching…)"),
+        }
+        .to_owned()
     } else if making() {
         tr("Importing…").to_owned()
     } else if failed() {
         tr("Import failed. Try again").to_owned()
     } else if confirming() {
-        fill(
-            "Make a private playlist of {count} songs?",
-            &[("count", &count)],
-        )
+        fill("Make a playlist of {count} songs?", &[("count", &count)])
     } else {
-        tr("Import to YouTube Music").to_owned()
+        match account {
+            true => tr("Import to YouTube Music"),
+            false => tr("Import to your library"),
+        }
+        .to_owned()
     };
     rsx! {
         button {
@@ -226,7 +231,7 @@ fn Import(title: String, ids: Vec<String>, ready: bool) -> Element {
             class: if confirming() { PILL } else { CIRCLE },
             "aria-label": "{label}",
             title: "{label}",
-            disabled: !ready || ids.is_empty() || making(),
+            disabled: !ready || songs.is_empty() || making(),
             onblur: move |_| confirming.set(false),
             onclick: move |_| {
                 if !*confirming.peek() {
@@ -234,9 +239,15 @@ fn Import(title: String, ids: Vec<String>, ready: bool) -> Element {
                     return;
                 }
                 confirming.set(false);
+                if !account {
+                    let page = own_library::new_playlist(runtime.online(), &title, songs.clone());
+                    nav.go(Route::Playlist(page));
+                    return;
+                }
                 making.set(true);
                 failed.set(false);
-                let (online, title, ids) = (runtime.online().clone(), title.clone(), ids.clone());
+                let ids: Vec<String> = songs.iter().map(|song| song.video_id.clone()).collect();
+                let (online, title) = (runtime.online().clone(), title.clone());
                 spawn(async move {
                     let made = tokio::task::spawn_blocking(move || {
                         super::import::save(&online.youtube()?, &title, &ids)

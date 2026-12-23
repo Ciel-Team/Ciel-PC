@@ -41,6 +41,9 @@ impl Engine {
             self.failures = 0;
             self.load(self.from, 0.0);
         }
+        if self.playing {
+            self.retry_exclusive();
+        }
         if let Some(speaker) = &self.speaker {
             speaker.pause(!self.playing);
         }

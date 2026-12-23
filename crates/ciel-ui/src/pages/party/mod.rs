@@ -5,10 +5,7 @@ mod inside;
 
 use std::sync::Arc;
 
-use ciel_core::{
-    party::{Identity, PartyError, SERVER, clean_code, invite, read_invite},
-    player::ANONYMOUS,
-};
+use ciel_core::party::{Identity, SERVER, clean_code, invite, read_invite};
 use ciel_runtime::{Runtime, party::Party as Together};
 use dioxus::prelude::*;
 use serde_json::{Value, json};
@@ -20,7 +17,6 @@ use crate::{
         ROW_TEXT,
     },
     state::use_runtime,
-    ui::toast::use_toasts,
 };
 
 const LEDE: &str = "mx-4 mb-4 type-body-tall text-secondary";
@@ -39,13 +35,8 @@ fn kept(runtime: &Runtime, key: &str) -> String {
     value.unwrap_or_default().to_owned()
 }
 
-fn signed_in(runtime: &Runtime) -> bool {
-    let online = runtime.online();
-    online.account() != ANONYMOUS && online.cookies().is_some()
-}
-
 /// The nickname, or else the signed-in channel's name, and its picture.
-fn me(runtime: &Runtime) -> Result<Identity, PartyError> {
+fn me(runtime: &Runtime) -> Identity {
     let online = runtime.online();
     let chosen = online.account();
     let channel = online.cookies().and_then(|cookies| {
@@ -117,27 +108,18 @@ pub fn Party() -> Element {
     }
 }
 
-#[component]
-fn SignInFirst() -> Element {
-    rsx! {
-        p { class: "{FOOTER} mb-4",
-            {tr("Sign in on music.youtube.com so the party shows your name and picture.")}
-        }
-    }
-}
-
 /// Starts or joins a party in the background, showing any error.
 fn use_enter() -> (Signal<bool>, Callback<Invitation>) {
     let runtime = use_runtime();
-    let toasts = use_toasts();
     let busy = use_signal(|| false);
     let enter = use_callback(move |join: Invitation| {
         let runtime: Arc<Runtime> = runtime.clone();
         let mut busy = busy;
         busy.set(true);
         spawn(async move {
-            let done = tokio::task::spawn_blocking(move || {
-                let me = me(&runtime)?;
+            // Server errors already show on the page.
+            let _ = tokio::task::spawn_blocking(move || {
+                let me = me(&runtime);
                 let own = kept(&runtime, CUSTOM_SERVER);
                 let party = runtime.party();
                 match join {
@@ -151,12 +133,6 @@ fn use_enter() -> (Signal<bool>, Callback<Invitation>) {
             })
             .await;
             busy.set(false);
-            // Server errors already show on the page; a missing sign-in does not.
-            if let Ok(Err(problem)) = done
-                && problem.code == "not_signed_in"
-            {
-                toasts.say(problem.message);
-            }
         });
     });
     (busy, enter)
@@ -165,7 +141,6 @@ fn use_enter() -> (Signal<bool>, Callback<Invitation>) {
 #[component]
 fn StartOrJoin(onjoin: EventHandler<String>) -> Element {
     let runtime = use_runtime();
-    let signed = signed_in(&runtime);
     let (busy, enter) = use_enter();
     let mut code = use_signal(String::new);
     let mut nickname = use_signal({
@@ -182,9 +157,6 @@ fn StartOrJoin(onjoin: EventHandler<String>) -> Element {
         p { class: LEDE,
             {tr("Listen together on up to five devices. Anyone can play, pause and skip.")}
         }
-        if !signed {
-            SignInFirst {}
-        }
         section { class: GROUP,
             div { class: ROW,
                 span { class: ROW_TEXT,
@@ -194,7 +166,7 @@ fn StartOrJoin(onjoin: EventHandler<String>) -> Element {
                 button {
                     r#type: "button",
                     class: PRIMARY_BUTTON,
-                    disabled: !signed || busy(),
+                    disabled: busy(),
                     onclick: move |_| enter.call(None),
                     if busy() { {tr("Starting…")} } else { {tr("Start")} }
                 }
@@ -234,7 +206,7 @@ fn StartOrJoin(onjoin: EventHandler<String>) -> Element {
                 span { {tr("Name in parties")} }
                 input {
                     class: INPUT,
-                    placeholder: tr("Your YouTube name"),
+                    placeholder: tr("Your YouTube name, or Ciel listener"),
                     value: "{nickname}",
                     maxlength: "80",
                     onkeydown: crate::keys::stay,
@@ -279,7 +251,6 @@ fn StartOrJoin(onjoin: EventHandler<String>) -> Element {
 #[component]
 fn InviteCard(code: String, server: Option<String>) -> Element {
     let runtime = use_runtime();
-    let signed = signed_in(&runtime);
     let (busy, enter) = use_enter();
     let preview = use_resource({
         let (runtime, code, server) = (runtime, code.clone(), server.clone());
@@ -329,13 +300,10 @@ fn InviteCard(code: String, server: Option<String>) -> Element {
                     }
                 }
             }
-            if !signed {
-                SignInFirst {}
-            }
             button {
                 r#type: "button",
                 class: "mt-1.5 flex-none rounded-pill bg-key-bg px-7 py-2.5 type-title-3-emphasized text-white disabled:opacity-45",
-                disabled: !signed || busy() || full || failed,
+                disabled: busy() || full || failed,
                 onclick: move |_| enter.call(Some(join.clone())),
                 if full {
                     {tr("This party is full")}

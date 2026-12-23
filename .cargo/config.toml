@@ -1,2 +1,6 @@
 [alias]
 xtask = "run --quiet --package xtask --"
+
+# The build number beside the version, counted as Android's version code is.
+[env]
+CIEL_VERSION_CODE = "8"

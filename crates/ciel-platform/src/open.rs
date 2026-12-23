@@ -4,14 +4,16 @@ use std::{io, path::Path, process::Command};
 
 /// A web page, in the browser the person chose.
 pub fn link(url: &str) -> io::Result<()> {
-    let program = if cfg!(windows) {
-        "explorer"
+    // Not explorer: given an address with `&` in it, it opens the Documents folder.
+    let (program, before): (_, &[&str]) = if cfg!(windows) {
+        ("rundll32", &["url.dll,FileProtocolHandler"])
     } else if cfg!(target_os = "macos") {
-        "open"
+        ("open", &[])
     } else {
-        "xdg-open"
+        ("xdg-open", &[])
     };
-    Command::new(program).arg(url).spawn().map(drop)
+    let mut command = Command::new(program);
+    command.args(before).arg(url).spawn().map(drop)
 }
 
 /// A file picked out in its folder, or a folder opened.

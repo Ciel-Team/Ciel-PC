@@ -3,7 +3,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use ciel_core::model::{Named, Removal, Track};
-use ciel_runtime::{Runtime, files};
+use ciel_runtime::{Runtime, files, own_library};
 use dioxus::{core::spawn_forever, prelude::*};
 
 use super::super::toast::Toasts;
@@ -88,6 +88,10 @@ pub fn unlist(
     spawn_forever(async move {
         let online = runtime.online().clone();
         let done = tokio::task::spawn_blocking(move || {
+            if row.playlist_id.starts_with(own_library::PLAYLIST) {
+                own_library::unlist(&online, &row.playlist_id, &track.video_id);
+                return anyhow::Ok(());
+            }
             online
                 .youtube()?
                 .remove_from_playlist(&track.video_id, &row)

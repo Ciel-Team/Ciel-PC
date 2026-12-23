@@ -47,7 +47,6 @@ pub fn Lyrics(
     let asked = use_hook(Asked::default);
     let found = data::use_sheet(picked, asked.clone());
     let sheet = use_memo(move || found.read().clone().flatten());
-    data::use_singable(sheet);
     let moment = data::use_moment(sheet);
     let under = data::use_under(sheet, pronounce, translate);
 
@@ -55,10 +54,8 @@ pub fn Lyrics(
     let shown = sheet();
     let playing = track();
     // Do not show the previous song's lines while searching.
-    let singable = shown
-        .as_ref()
-        .zip(playing.as_ref())
-        .is_some_and(|(sheet, track)| sheet.words && sheet.id == track.video_id);
+    // Karaoke works on any song, as on the phone.
+    let singable = playing.is_some();
     let sizes = if full { FULL_SIZES } else { "" };
     rsx! {
         div {

@@ -12,8 +12,12 @@ use crate::{
     nav::{Route, use_nav},
     state::{Heard, SavedChanged, use_runtime},
     ui::{
-        art::TrackArt, cards::PlayingIndicator, controls::ExplicitBadge, lossless::LosslessWave,
-        menu::use_menu, toast::use_toasts,
+        art::TrackArt,
+        cards::PlayingIndicator,
+        controls::{AiBadge, ExplicitBadge},
+        lossless::LosslessWave,
+        menu::use_menu,
+        toast::use_toasts,
     },
 };
 
@@ -195,6 +199,7 @@ fn Row(view: View, song: Saved, place: usize, press: Callback<usize>) -> Element
                         if track.explicit {
                             ExplicitBadge {}
                         }
+                        AiBadge { id: track.video_id.clone(), title: track.title.clone(), names: track.artist_line() }
                         Quality { song: song.clone() }
                     }
                     div { class: "flex min-w-0 items-center gap-1.5 truncate type-callout text-secondary md:hidden",
@@ -316,6 +321,7 @@ fn Cover(view: View, song: Saved, place: usize, press: Callback<usize>) -> Eleme
                 if track.explicit {
                     ExplicitBadge {}
                 }
+                AiBadge { id: track.video_id.clone(), title: track.title.clone(), names: track.artist_line() }
                 Quality { song: song.clone() }
             }
             div { class: "truncate type-caption-1 text-secondary",

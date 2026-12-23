@@ -8,7 +8,10 @@ use std::{collections::HashMap, io::Read, path::Path};
 use anyhow::{Context, Result, ensure};
 use rusqlite::{Connection, OpenFlags};
 
-use crate::replay::Session;
+use crate::{
+    model::{Named, Track},
+    replay::Session,
+};
 
 #[derive(Debug, Default)]
 pub struct Library {
@@ -16,6 +19,8 @@ pub struct Library {
     /// Each playlist's name and its songs, in order.
     pub playlists: Vec<(String, Vec<String>)>,
     pub liked: Vec<String>,
+    /// What the file knows about each song, for playlists kept on this computer.
+    pub songs: HashMap<String, Track>,
 }
 
 struct Song {
@@ -143,6 +148,26 @@ fn library(db: &Connection) -> Result<Library> {
             });
         }
     }
+    found.songs = songs
+        .into_iter()
+        .map(|(id, song)| {
+            let artists = match song.artist.is_empty() {
+                true => Vec::new(),
+                false => vec![Named {
+                    name: song.artist,
+                    id: None,
+                }],
+            };
+            let track = Track {
+                video_id: id.clone(),
+                title: song.title,
+                artists,
+                thumbnail: song.art,
+                ..Track::default()
+            };
+            (id, track)
+        })
+        .collect();
     Ok(found)
 }
 
@@ -270,6 +295,7 @@ mod tests {
             [("Drive".into(), vec!["a".into(), "b".into()])]
         );
         assert_eq!(library.liked, ["a"]);
+        assert_eq!(library.songs["a"].artist_line(), "Radiohead");
         assert_eq!(library.sessions.len(), 1);
         let heard = &library.sessions[0];
         assert_eq!(

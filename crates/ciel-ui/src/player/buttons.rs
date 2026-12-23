@@ -1,5 +1,5 @@
-//! Buttons at the end of the player bar: favourite, more, lyrics, Up Next, devices and
-//! volume.
+//! Buttons at the end of the player bar: favourite, more, lyrics, Up Next, devices,
+//! the mini player and volume.
 
 use std::time::Duration;
 
@@ -12,6 +12,7 @@ use crate::{
     icons::Icon,
     keys::VolumeReveal,
     panel::{Panels, Side},
+    player::MiniMode,
     state::{Heard, SavedChanged, use_runtime},
     ui::{
         controls::{LevelSlider, PillLoader},
@@ -34,6 +35,7 @@ pub(super) fn Actions() -> Element {
     let track = use_context::<Heard>().now.read().track.clone();
     let runtime = use_runtime();
     let menu = use_menu();
+    let mini = use_context::<MiniMode>();
     let mut volume_open = use_signal(|| false);
     let mut leaving = use_signal(|| 0_u32);
     let open = (panels.side)();
@@ -89,6 +91,13 @@ pub(super) fn Actions() -> Element {
                 Icon { name: "ListBullet", size: 18 }
             }
             DevicesButton {}
+            button {
+                class: FADING,
+                "aria-label": "Open mini player",
+                title: "Open mini player",
+                onclick: move |_| mini.open(),
+                Icon { name: "PipEnter", size: 18 }
+            }
             Volume { open: volume_open }
         }
     }

@@ -105,9 +105,9 @@ pub fn Replay() -> Element {
     let summary = summary.read().clone();
     let clearing = use_runtime();
     rsx! {
-        Header { title: tr("Replay"), back: true }
+        Header { title: tr("Wrapped"), back: true }
         div { class: "mx-(--body-gutter) mt-5 pb-12",
-            div { class: "mb-6 flex flex-wrap gap-2", "aria-label": tr("Replay period"),
+            div { class: "mb-6 flex flex-wrap gap-2", "aria-label": tr("Wrapped period"),
                 for (value, name) in PERIODS.map(|(value, name)| (value, tr(name))) {
                     button { key: "{name}", "aria-pressed": "{period() == value}",
                         class: "rounded-pill px-4 py-2 type-callout-emphasized",
@@ -120,14 +120,14 @@ pub fn Replay() -> Element {
             if summary.total_ms == 0 {
                 div { class: "rounded-2xl bg-quinary p-6",
                     h2 { class: "type-title-2-emphasized", {tr("No listening activity yet")} }
-                    p { class: "mt-2 text-secondary", {tr("Play music on this device to build your Replay for this period.")} }
+                    p { class: "mt-2 text-secondary", {tr("Play music on this device to build your Wrapped for this period.")} }
                 }
             } else {
                 div { class: "my-5 flex flex-wrap gap-3",
                     button { r#type: "button", class: "inline-flex h-9 items-center gap-2 rounded-pill bg-pill-bg px-5 type-body-emphasized text-pill enabled:hover:opacity-90",
                         onclick: move |_| story.set(Some("intro")),
                         Icon { name: "PlayFill", size: 18 }
-                        {tr(" Play your Replay")}
+                        {tr(" Play your Wrapped")}
                     }
                     button { r#type: "button", class: "inline-flex h-9 items-center gap-2 rounded-pill bg-quinary px-5 type-body-emphasized text-primary hover:bg-quaternary",
                         onclick: move |_| sharing.set(true),
@@ -144,7 +144,7 @@ pub fn Replay() -> Element {
                         Ranks { key: "{kind.title()}", kind, rows, group }
                     }
                 }
-                button { class: "mt-8 text-red underline", onclick: move |_| confirming.set(true), {tr("Clear local Replay history")} }
+                button { class: "mt-8 text-red underline", onclick: move |_| confirming.set(true), {tr("Clear local Wrapped history")} }
             }
         }
         if let Some(start) = story() {
@@ -160,7 +160,7 @@ pub fn Replay() -> Element {
         }
         if confirming() {
             Dialog {
-                title: tr("Clear Replay history?"),
+                title: tr("Clear Wrapped history?"),
                 description: tr("This removes listening statistics stored on this device."),
                 onclose: move |()| confirming.set(false),
                 actions: rsx! {

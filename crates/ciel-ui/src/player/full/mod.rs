@@ -16,16 +16,14 @@ use std::time::Duration;
 
 use self::{art::Backdrop, column::Column, layout::Layout, top::Top};
 use super::{
-    buttons::{GRACE, Volume},
     lcd::use_art,
     video::{Surface, Video},
 };
 use crate::i18n::tr;
 use crate::{
-    icons::Icon,
     look::Looks,
     nav::use_nav,
-    panel::{Lyrics, Panels, Side, UpNext},
+    panel::{Lyrics, Panels, UpNext},
     state::Heard,
 };
 
@@ -81,13 +79,7 @@ fn Stage(closing: bool) -> Element {
     let video = picture.is_some() && watched.read().as_ref() == Some(&track.video_id);
     let glassy = look.read().full_screen == "glassy";
     let layout = Layout::new(video, side, now.playing, idle(), glassy);
-    let (corner, hidden, chrome) = (layout.corner(), layout.hidden(), layout.chrome());
     let (lyrics, up_next) = (layout.lyrics, layout.up_next);
-    let bubble = if lyrics {
-        "QuoteBubbleFill"
-    } else {
-        "QuoteBubble"
-    };
     rsx! {
         div { class: "ciel-full-dim pointer-events-none fixed inset-0 z-[calc(var(--z-contextual-menus)-3)] bg-black opacity-0 transition-opacity duration-150 delay-350", "aria-hidden": "true" }
         div { class: "ciel-full-player fixed inset-0 z-[calc(var(--z-contextual-menus)-2)] isolate overflow-hidden text-primary [contain:strict] [transform:translate3d(0,0,0)]",
@@ -99,6 +91,7 @@ fn Stage(closing: bool) -> Element {
             "data-closing": closing.then_some("true"),
             class: if closing { "pointer-events-none" },
             class: if layout.resting { "cursor-none" },
+            "data-idle": (now.playing && idle()).then_some("true"),
             onpointermove: move |_| wake.call(()),
             onpointerdown: move |_| wake.call(()),
             onkeydown: move |_| wake.call(()),
@@ -127,11 +120,6 @@ fn Stage(closing: bool) -> Element {
                     Lyrics {}
                 }
             }
-            button { class: "{corner} bottom-5 left-5 aria-pressed:text-primary", "aria-label": tr("Lyrics"), "aria-pressed": "{lyrics}",
-                onclick: move |_| panels.toggle(Side::Lyrics),
-                Icon { name: bubble, size: 18 }
-            }
-            Corner { chrome, up_next, right: layout.right(), hidden }
         }
     }
 }
@@ -200,40 +188,6 @@ fn Behind(
         if theater {
             div { class: "pointer-events-none absolute inset-0 animate-fade-in bg-black",
                 Surface { id: song, class: "block size-full object-contain" }
-            }
-        }
-    }
-}
-
-/// The volume, whose level slides out to its left, and Up Next.
-#[component]
-fn Corner(
-    chrome: &'static str,
-    up_next: bool,
-    right: &'static str,
-    hidden: &'static str,
-) -> Element {
-    let panels = use_context::<Panels>();
-    let mut open = use_signal(|| false);
-    let mut leaving = use_signal(|| 0_u32);
-    rsx! {
-        div { class: "group/actions absolute bottom-5 z-3 flex items-center gap-1 [--volume-gap:36px] transition-[opacity,right] duration-300 ease-panel {right}{hidden}",
-            "data-volume-open": open().then_some("true"),
-            onmouseenter: move |_| leaving += 1,
-            onmouseleave: move |_| {
-                leaving += 1;
-                let asked = *leaving.peek();
-                spawn(async move {
-                    tokio::time::sleep(GRACE).await;
-                    if *leaving.peek() == asked {
-                        open.set(false);
-                    }
-                });
-            },
-            div { class: "relative", Volume { open, class: chrome, size: 18 } }
-            button { class: "{chrome} aria-pressed:text-primary", "aria-label": tr("Up Next"), "aria-pressed": "{up_next}",
-                onclick: move |_| panels.toggle(Side::UpNext),
-                Icon { name: "ListBullet", size: 18 }
             }
         }
     }

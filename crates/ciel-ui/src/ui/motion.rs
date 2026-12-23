@@ -146,7 +146,11 @@ fn Clip(
             muted: true,
             "playsinline": "true",
             "aria-hidden": "true",
-            oncanplay: move |_| ready.set(true),
+            oncanplay: move |_| {
+                ready.set(true);
+                // The stylesheet gives a tall film, as Spotify's Canvas is, its own shape.
+                document::eval("for (const clip of document.querySelectorAll('video[data-song-clip]')) clip.toggleAttribute('data-tall', clip.videoHeight > clip.videoWidth * 1.2);");
+            },
             onerror: move |_| onerror.call(()),
         }
     }

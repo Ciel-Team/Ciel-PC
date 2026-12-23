@@ -62,7 +62,7 @@ pub fn headline(s: &Summary, page: &str, label: &str, week: bool) -> [String; 3]
         [before.to_owned(), middle, after]
     };
     match page {
-        "intro" => split("Your {highlight} is here.", tr("Replay").into()),
+        "intro" => split("Your {highlight} is here.", tr("Wrapped").into()),
         "minutes" => split(
             "You spent {highlight} listening.",
             count(minutes(s.total_ms), "minute"),

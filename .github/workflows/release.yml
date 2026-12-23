@@ -26,6 +26,9 @@ jobs:
     env:
       TAG: ${{ inputs.tag || github.event.release.tag_name }}
       GH_TOKEN: ${{ github.token }}
+      # The Google "Desktop app" client for the Drive backup; without it Settings asks for one.
+      CIEL_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      CIEL_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,6 +43,11 @@ jobs:
         run: |
           shopt -s nullglob
           files=(target/dist/*.exe target/dist/*.dmg target/dist/*.tar.gz)
-          # The models are the same from every system, so one job sends them.
-          if [ "$RUNNER_OS" = Windows ]; then files+=(target/dist/*.onnx); fi
+          # Every release carries every AI model, copied from the phone's public release of
+          # them. They are the same for every system, so one job sends them.
+          if [ "$RUNNER_OS" = Windows ]; then
+            gh release download aimodels -R diimhaze/Ciel -D target/dist --clobber \
+              -p '*.onnx' -p '*.data' -p '*vocab.txt' -p MODEL_LICENSES.txt
+            files+=(target/dist/*.onnx target/dist/*.data target/dist/*vocab.txt target/dist/MODEL_LICENSES.txt)
+          fi
           gh release upload "$TAG" "${files[@]}" --clobber

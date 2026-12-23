@@ -36,7 +36,7 @@ impl Session {
                     player.set_karaoke_level(level);
                 }
                 if let Some(on) = control.karaoke {
-                    player.set_karaoke_from_phone(on);
+                    player.set_karaoke(on);
                 }
             }
             "repeat" => {

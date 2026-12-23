@@ -12,7 +12,7 @@ pub use account::{rate, remove};
 pub use extras::{Back, Playlists};
 
 use ciel_core::model::Track;
-use ciel_runtime::player::local;
+use ciel_runtime::{own_library, player::local};
 use dioxus::prelude::*;
 
 use super::popover::{MenuSeparator, Popover};
@@ -81,7 +81,8 @@ fn Panel(open: Open) -> Element {
             let (online, id) = (runtime.online().clone(), id.clone());
             async move {
                 if !signed {
-                    return None;
+                    let liked = own_library::read(&online).liked;
+                    return liked.iter().any(|one| one.video_id == id).then_some(true);
                 }
                 let asked = tokio::task::spawn_blocking(move || online.youtube()?.like(&id));
                 asked.await.ok()?.ok()?
@@ -100,7 +101,7 @@ fn Panel(open: Open) -> Element {
         Popover { place, label: track.title.clone(), width: "w-[252px]", onclose: move |()| close(()),
             if page() == Page::Playlists {
                 extras::Back { onback: move |()| page.set(Page::Main) }
-                extras::Playlists { ids: vec![track.video_id.clone()], ondone: close }
+                extras::Playlists { tracks: vec![track.clone()], ondone: close }
             } else if page() == Page::Sleep {
                 extras::SleepChoices { onback: move |()| page.set(Page::Main), ondone: close }
             } else if page() == Page::Offset {

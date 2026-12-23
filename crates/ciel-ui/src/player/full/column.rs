@@ -34,15 +34,18 @@ pub(super) fn Column(layout: Layout, track: Track, playing: bool) -> Element {
         section { class: "flex min-w-0 flex-col {width}",
             class: if columns { "max-md:order-2 max-md:w-full" },
             "aria-label": tr("Player"),
+            "data-fs-player": "true",
             div { class: "w-(--art) {narrow_hidden}", class: if layout.theater { "hidden" }, "data-fs-art-slot": "true",
                 div { class: "origin-center", "data-fs-art-fly": "true",
                     Artwork { track: track.clone(), playing, video: layout.video, theater: layout.theater }
                 }
             }
-            div {
+            div { class: "flex flex-col",
                 Name { layout: layout.clone(), track }
                 div { class: "mt-3.5", Scrubber {} }
-                div { class: "mx-auto mt-[clamp(8px,1.6vh,16px)] w-[min(100%,315px)]", Transport {} }
+                div { class: "mt-[clamp(8px,1.6vh,16px)] w-[clamp(312px,100%,380px)] self-center",
+                    Transport { chrome: layout.chrome() }
+                }
             }
         }
     }

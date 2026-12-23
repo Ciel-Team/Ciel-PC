@@ -193,13 +193,11 @@ pub fn use_tray() {
     });
 }
 
-/// Applies the chosen icon to the window, tray and shortcuts (skipped for the default
-/// when already there).
+/// Applies the chosen icon to the window, tray, shortcuts and volume mixer.
 fn follow_icon(tray: &DioxusTray) {
     let runtime = use_runtime();
     let AppIcon(icon) = use_context();
     let tray = tray.clone();
-    let mut first = use_hook(|| CopyValue::new(true));
     use_effect(move || {
         let id = icon();
         let window = window();
@@ -207,11 +205,7 @@ fn follow_icon(tray: &DioxusTray) {
         if let Err(problem) = tray.set_icon(app_icon::tray_icon(id, window.scale_factor())) {
             eprintln!("tray icon: {problem}");
         }
-        let usual = id == app_icon::CHOICES[0].id;
-        if !*first.peek() || !usual {
-            app_icon::show_on_shortcuts(runtime.online(), id);
-        }
-        first.set(false);
+        app_icon::show_on_shortcuts(runtime.online(), id);
     });
 }
 

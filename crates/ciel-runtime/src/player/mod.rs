@@ -65,14 +65,11 @@ enum Order {
     AutoMixBars(f64),
     /// What the Automix overview shows.
     Overview(Box<dyn FnOnce(Option<Overview>) + Send>),
-    /// On or off, and whether a phone is the one asking.
-    Karaoke(bool, bool),
+    Karaoke(bool),
     Sleep(SleepFor),
     SleepFadeOut(bool),
     SleepMinutes(u32),
     KaraokeLevel(f64),
-    /// The song whose lyrics are timed word by word, for Karaoke.
-    Singable(Option<String>),
     /// An AutoMix analysis finished.
     Analysed,
     LoopPrepared((String, String), Option<Box<engine::automix::Prepared>>),
@@ -285,20 +282,11 @@ impl Player {
     }
 
     pub fn set_karaoke(&self, on: bool) {
-        self.order(Order::Karaoke(on, false));
-    }
-
-    /// Karaoke as a connected phone asks for it.
-    pub fn set_karaoke_from_phone(&self, on: bool) {
-        self.order(Order::Karaoke(on, true));
+        self.order(Order::Karaoke(on));
     }
 
     pub fn set_karaoke_level(&self, level: f64) {
         self.order(Order::KaraokeLevel(level));
-    }
-
-    pub fn set_singable(&self, id: Option<String>) {
-        self.order(Order::Singable(id));
     }
 
     pub fn set_automix(&self, on: bool) {

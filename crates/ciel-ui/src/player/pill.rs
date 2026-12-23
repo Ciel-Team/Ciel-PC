@@ -19,7 +19,7 @@ use crate::{
     },
     state::{Heard, use_runtime},
     style,
-    ui::controls::ExplicitBadge,
+    ui::controls::{AiBadge, ExplicitBadge},
 };
 
 const DOCK: &str = "pointer-events-none absolute right-0 bottom-(--player-bottom-offset) left-(--web-navigation-width) z-[calc(var(--z-web-chrome)-1)] flex justify-center px-5 duration-(--duration-panel) ease-panel min-[1280px]:transition-transform min-[1280px]:will-change-transform min-[1280px]:data-[panel-open=true]:-translate-x-[calc(var(--side-panel-width)/2)] max-[1279px]:transition-[padding-inline-end] max-[1279px]:data-[panel-open=true]:pe-[calc(var(--side-panel-width)+20px)] max-sm:hidden";
@@ -37,7 +37,7 @@ pub fn PlayerBar() -> Element {
     let cursor = if playing { "cursor-pointer" } else { "" };
     rsx! {
         div { class: DOCK, "data-panel-open": "{(panels.side)().is_some()}",
-            div { class: "relative h-(--player-pill-height) w-[min(668px,100%)] rounded-pill",
+            div { class: "relative h-(--player-pill-height) w-[min(760px,100%)] rounded-pill",
                 div {
                     class: "glass-pill group/pill relative size-full rounded-pill px-4 pointer-events-auto visible {cursor}",
                     role: "region",
@@ -217,6 +217,7 @@ fn Lcd() -> Element {
                     if track.explicit {
                         ExplicitBadge { size: 11 }
                     }
+                    AiBadge { id: track.video_id.clone(), title: track.title.clone(), names: track.artist_line() }
                     QualityBadge { compact: true, class: "ml-1.5" }
                 }
                 if let Some(problem) = now.problem {

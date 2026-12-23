@@ -3,7 +3,7 @@
 use dioxus::prelude::*;
 
 use crate::i18n::tr;
-use crate::update::CURRENT;
+use crate::update::{CODE, CURRENT};
 
 const PLAIN: &str =
     "cursor-pointer rounded-sm underline-offset-2 hover:underline focus-visible:underline";
@@ -63,7 +63,7 @@ pub fn Credit() -> Element {
     rsx! {
         footer { class: "mt-6 mb-2 text-center type-caption-1 text-secondary",
             Makers {}
-            " · {CURRENT} · "
+            " · {CURRENT} ({CODE}) · "
             Out { to: "https://github.com/diimhaze/Ciel-Desktop/blob/main/LICENSE", "GPLv3" }
             CommunityLinks {}
         }

@@ -6,9 +6,10 @@ use dioxus::prelude::*;
 use crate::i18n::tr;
 use crate::{
     icons::Icon,
+    panel::{Panels, Side},
     player::{
         badge::QualityBadge,
-        buttons::{PlayGlyph, SeekInput, Turns, minutes_seconds, turns},
+        buttons::{GRACE, PlayGlyph, SeekInput, Turns, Volume, minutes_seconds, turns},
         mix::MixOpen,
         sheen::{Sheen, use_sheen},
     },
@@ -77,9 +78,17 @@ pub(super) fn Scrubber() -> Element {
     }
 }
 
-/// Shuffle, previous, play or pause, next, repeat.
+/// Lyrics, shuffle, previous, play or pause, next, repeat and Up Next, with the volume
+/// under that last one.
 #[component]
-pub(super) fn Transport() -> Element {
+pub(super) fn Transport(chrome: &'static str) -> Element {
+    let panels = use_context::<Panels>();
+    let side = (panels.side)();
+    let lyrics = side == Some(Side::Lyrics);
+    let bubble = match lyrics {
+        true => "QuoteBubbleFill",
+        false => "QuoteBubble",
+    };
     let runtime = use_runtime();
     let heard = use_context::<Heard>();
     let now = heard.now.read().clone();
@@ -92,7 +101,11 @@ pub(super) fn Transport() -> Element {
     } = turns(&heard);
     let [shuffling, going_back, playing, going_on, repeating] = [(); 5].map(|()| runtime.clone());
     rsx! {
-        div { class: "flex h-13 w-full items-center justify-between",
+        div { class: "relative flex h-13 w-full items-center justify-between",
+            button { class: "{chrome} aria-pressed:text-primary", "aria-label": tr("Lyrics"), "aria-pressed": "{lyrics}",
+                onclick: move |_| panels.toggle(Side::Lyrics),
+                Icon { name: bubble, size: 18 }
+            }
             button { class: "{BUTTON} {TOGGLE}", "aria-label": tr("Shuffle"), "aria-pressed": "{now.shuffle}",
                 onclick: move |_| shuffling.toggle_shuffle(),
                 Icon { name: "Shuffle", size: 30 }
@@ -113,6 +126,35 @@ pub(super) fn Transport() -> Element {
                 onclick: move |_| repeating.cycle_repeat(),
                 Icon { name: repeat_symbol, size: 30 }
             }
+            button { class: "{chrome} aria-pressed:text-primary", "aria-label": tr("Up Next"), "aria-pressed": "{side == Some(Side::UpNext)}",
+                onclick: move |_| panels.toggle(Side::UpNext),
+                Icon { name: "ListBullet", size: 18 }
+            }
+            Level { chrome }
+        }
+    }
+}
+
+/// The volume, whose level slides out to its left.
+#[component]
+fn Level(chrome: &'static str) -> Element {
+    let mut open = use_signal(|| false);
+    let mut leaving = use_signal(|| 0_u32);
+    rsx! {
+        div { class: "group/actions absolute top-full right-0 z-3 [--volume-gap:36px]",
+            "data-volume-open": open().then_some("true"),
+            onmouseenter: move |_| leaving += 1,
+            onmouseleave: move |_| {
+                leaving += 1;
+                let asked = *leaving.peek();
+                spawn(async move {
+                    tokio::time::sleep(GRACE).await;
+                    if *leaving.peek() == asked {
+                        open.set(false);
+                    }
+                });
+            },
+            div { class: "relative", Volume { open, class: chrome, size: 18 } }
         }
     }
 }

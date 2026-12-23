@@ -181,6 +181,7 @@ pub fn AccountButton() -> Element {
             r#type: "button",
             class: BUTTON,
             "aria-label": tr("Account menu"),
+            "data-account-menu": "true",
             "aria-haspopup": "menu",
             "aria-expanded": "{open}",
             "aria-busy": waiting().then_some("true"),

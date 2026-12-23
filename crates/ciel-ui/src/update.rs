@@ -23,6 +23,8 @@ use crate::{
 };
 
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
+/// The build number, set in `.cargo/config.toml`.
+pub const CODE: &str = env!("CIEL_VERSION_CODE");
 const FIRST_CHECK: Duration = Duration::from_secs(10);
 const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 

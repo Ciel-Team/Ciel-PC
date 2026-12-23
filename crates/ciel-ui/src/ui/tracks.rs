@@ -9,7 +9,12 @@ use crate::{
     icons::Icon,
     nav::{Route, use_nav},
     state::{Heard, use_runtime},
-    ui::{art::TrackArt, cards::PlayingIndicator, controls::ExplicitBadge, menu::use_menu},
+    ui::{
+        art::TrackArt,
+        cards::PlayingIndicator,
+        controls::{AiBadge, ExplicitBadge},
+        menu::use_menu,
+    },
 };
 
 const CELL: &str = "flex h-full min-w-0 items-center";
@@ -178,6 +183,7 @@ fn Row(
                         if track.explicit {
                             ExplicitBadge {}
                         }
+                        AiBadge { id: track.video_id.clone(), title: track.title.clone(), names: track.artist_line() }
                     }
                     if numbered && !track.artists.is_empty() {
                         div { class: "truncate type-callout", Artists { track: track.clone() } }

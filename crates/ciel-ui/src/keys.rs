@@ -21,6 +21,16 @@ pub struct SearchBox(pub Signal<Option<Rc<MountedData>>>);
 #[derive(Clone, Copy)]
 pub struct VolumeReveal(pub Signal<u32>);
 
+/// Tells Rust when the keyboard is in a text field, so typing never runs a shortcut. One
+/// place for every field: the shortcuts listen on the whole window.
+const TYPING: &str = r"
+const tell = () => dioxus.send(!!document.activeElement?.matches(
+    'select, textarea, [contenteditable=true], input:not([type=button], [type=checkbox], [type=radio], [type=range])'));
+addEventListener('focusin', tell);
+addEventListener('focusout', () => setTimeout(tell));
+await new Promise(() => {});
+";
+
 /// Text fields and sliders keep their own keys; Escape still closes things.
 pub fn stay(event: KeyboardEvent) {
     if event.key() != Key::Named(NamedKey::Escape) {
@@ -36,6 +46,13 @@ pub fn use_shortcuts() -> Callback<KeyboardEvent> {
     let mut panels = use_context::<Panels>();
     let search = use_context::<SearchBox>().0;
     let mut reveal = use_context::<VolumeReveal>().0;
+    let mut typing = use_signal(|| false);
+    use_future(move || async move {
+        let mut focus = document::eval(TYPING);
+        while let Ok(now) = focus.recv::<bool>().await {
+            typing.set(now);
+        }
+    });
     use_callback(move |event: KeyboardEvent| {
         let held = event.modifiers();
         let command = held.contains(Modifiers::CONTROL) || held.contains(Modifiers::META);
@@ -49,6 +66,10 @@ pub fn use_shortcuts() -> Callback<KeyboardEvent> {
             } else {
                 panels.side.set(None);
             }
+            return;
+        }
+        // A text field keeps every other key, Ctrl+arrows included.
+        if *typing.peek() {
             return;
         }
         if held.contains(Modifiers::ALT) {

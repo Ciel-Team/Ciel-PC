@@ -119,7 +119,10 @@ pub fn DetailHeader(
                     Icon { name: "PlayFill", size: 18 }
                     span { {tr("Play")} }
                 }
-                Keep { page: page, kind }
+                // A playlist of this computer's is in the library already.
+                if !page.id.starts_with(own_library::PLAYLIST) {
+                    Keep { page: page, kind }
+                }
                 {extra}
                 if actions.is_some() {
                     div { class: "flex items-center gap-2.5 md:ml-auto", {actions} }

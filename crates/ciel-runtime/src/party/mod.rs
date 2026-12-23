@@ -127,19 +127,11 @@ impl Party {
         });
     }
 
-    /// Who joins, as version 2 makes it: a hash of the YouTube login and channel, never either.
-    pub fn identity(
-        online: &Online,
-        name: String,
-        picture: Option<String>,
-    ) -> Result<Identity, PartyError> {
+    /// Who joins, as version 2 makes it: a hash of the YouTube login and channel, never
+    /// either. Signed out, a guest on this computer, as on the phone.
+    pub fn identity(online: &Online, name: String, picture: Option<String>) -> Identity {
         let channel = online.account();
-        if channel == ANONYMOUS || online.cookies().is_none() {
-            return Err(PartyError {
-                code: "not_signed_in".into(),
-                message: "Sign in to YouTube Music to listen together.".into(),
-            });
-        }
+        let guest = channel == ANONYMOUS || online.cookies().is_none();
         let mut store = online.store();
         let kept = store
             .settings
@@ -150,12 +142,16 @@ impl Party {
             store.settings.set("partyDeviceId", json!(id));
             id
         });
-        Ok(Identity {
-            user_id: user_id(&channel),
+        let user = match guest {
+            true => user_id(&format!("guest:{device_id}")),
+            false => user_id(&channel),
+        };
+        Identity {
+            user_id: user,
             device_id,
             display_name: name,
             avatar_url: picture.filter(|p| p.starts_with("http")),
-        })
+        }
     }
 
     /// Starts a party. Asks the server, so call it off the window.

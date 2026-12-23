@@ -17,7 +17,7 @@ use crate::{
     icons::Icon,
     state::use_runtime,
     tray,
-    update::{CURRENT, Updates},
+    update::{CODE, CURRENT, Updates},
 };
 
 fn keep() -> &'static str {
@@ -200,7 +200,7 @@ fn Versions() -> Element {
         section { class: GROUP,
             div { class: "{ROW} gap-3",
                 span { class: ROW_TEXT,
-                    span { {fill("Ciel {CURRENT}", &[("CURRENT", &CURRENT)])} }
+                    span { "Ciel {CURRENT} ({CODE})" }
                     if !said().is_empty() {
                         span { class: ROW_DETAIL, "{said}" }
                     }

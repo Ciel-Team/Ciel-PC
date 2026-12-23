@@ -13,6 +13,7 @@ pub enum Route {
     Radio,
     Library,
     Studio,
+    YearByYear,
     Moods,
     Section(Library),
     Album(String),

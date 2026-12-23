@@ -9,6 +9,7 @@ use super::{
     accent::AccentPicker,
     kit::{CONTROL_ROW, Frame, GROUP, Pills, ROW, ROW_DETAIL, ROW_ICON, ROW_TEXT, Toggle},
     lyric_sources::LyricSources,
+    models::ModelRow,
     signature::ArtistSignatures,
 };
 use crate::i18n::tr;
@@ -194,9 +195,9 @@ fn Artwork(look: Look, change: Callback<Look>) -> Element {
             }
             div { class: "{ROW} gap-4",
                 span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "SquareStack", size: 18 } }
-                span { class: "flex-1", {tr("Full Screen Theme")} }
+                span { class: "flex-1", {tr("Interface Style")} }
                 Pills {
-                    label: tr("Full Screen Theme"),
+                    label: tr("Interface Style"),
                     value: look.full_screen.clone(),
                     options: &[("simple", "Simple"), ("glassy", "Glassy")],
                     onchange: {
@@ -204,6 +205,8 @@ fn Artwork(look: Look, change: Callback<Look>) -> Element {
                     },
                 }
             }
+            // Artwork sharpening.
+            ModelRow { at: 4 }
         }
     }
 }

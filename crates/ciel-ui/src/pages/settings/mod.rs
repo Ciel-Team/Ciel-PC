@@ -13,10 +13,12 @@ mod curves;
 mod desktop;
 mod discord;
 mod downloads;
+mod drive;
 pub mod kit;
 mod lab;
 mod link;
 pub mod lyric_sources;
+mod models;
 mod playback;
 mod scrobbling;
 mod signature;
@@ -86,7 +88,7 @@ pub fn Settings() -> Element {
     let content = matches("Content Preference");
     let appearance = matches("Appearance");
     let desktop = any_of(&["Desktop", "Tray", "Menu Bar"]);
-    let replay = matches("Replay");
+    let replay = matches("Wrapped");
     let rollback = any_of(&[
         "Miscellaneous",
         "Version Rollback",
@@ -207,7 +209,7 @@ pub fn Settings() -> Element {
             if replay {
                 h2 { class: HEADING, {tr("Your Data")} }
                 section { class: "{GROUP} mb-4",
-                    LinkRow { lead: lead("Waveform"), title: tr("Replay"), value: tr("Your listening history and statistics"),
+                    LinkRow { lead: lead("Waveform"), title: tr("Wrapped"), value: tr("Your listening history and statistics"),
                         onclick: move |()| nav.go(Route::Replay) }
                 }
             }

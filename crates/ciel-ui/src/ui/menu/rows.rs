@@ -4,7 +4,7 @@ use ciel_core::{
     links::{self, Preview},
     model::Track,
 };
-use ciel_runtime::player::local;
+use ciel_runtime::{own_library, player::local};
 use dioxus::prelude::*;
 
 use super::{Page, account, extras, pages, playing, rate};
@@ -41,7 +41,7 @@ fn share_link(track: &Track) -> Option<String> {
 pub(super) fn Quick(track: Track, signed: bool, liked: bool, onclose: EventHandler<()>) -> Element {
     let runtime = use_runtime();
     let toasts = use_toasts();
-    let changed = use_context::<SavedChanged>().0;
+    let mut changed = use_context::<SavedChanged>().0;
     let youtube = local::is_youtube(&track.video_id);
     let star = if liked { "StarFill" } else { "Star" };
     let address = ciel_core::youtube::web_address(&track.video_id);
@@ -53,9 +53,15 @@ pub(super) fn Quick(track: Track, signed: bool, liked: bool, onclose: EventHandl
                 icon: rsx! { Icon { name: star, size: 18 } },
                 label: tr("Like"),
                 active: liked,
-                disabled: !signed,
                 onselect: move |()| {
-                    rate(up.0.clone(), up.1.clone(), (!liked).then_some(true), toasts, changed);
+                    // Signed out, and for a song from this computer, the like stays here.
+                    match signed {
+                        true => rate(up.0.clone(), up.1.clone(), (!liked).then_some(true), toasts, changed),
+                        false => {
+                            own_library::toggle_liked(up.0.online(), up.1.clone());
+                            *changed.write() += 1;
+                        }
+                    }
                     onclose.call(());
                 },
             }
@@ -97,11 +103,16 @@ pub(super) fn Actions(
     let changed = use_context::<SavedChanged>().0;
     let youtube = local::is_youtube(&track.video_id);
     let downloaded = downloading::downloaded(&runtime, &track.video_id).is_some();
-    let removal = track.removal.clone().filter(|_| signed && !playing);
+    // Signed out, playlists are this computer's.
+    let own = runtime.online().cookies().is_none();
+    let removal = track
+        .removal
+        .clone()
+        .filter(|_| (signed || own) && !playing);
     let listened = track.history_token.clone().filter(|_| signed && !playing);
     let [unlisting, forgetting, radio, queue] = [(); 4].map(|()| (runtime.clone(), track.clone()));
     rsx! {
-        if signed {
+        if signed || own {
             MenuSeparator {}
             MenuItem {
                 symbol: "TextBadgePlus",
