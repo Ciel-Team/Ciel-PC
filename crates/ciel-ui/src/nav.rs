@@ -12,6 +12,7 @@ pub enum Route {
     Explore,
     Radio,
     Library,
+    Studio,
     Moods,
     Section(Library),
     Album(String),

@@ -13,7 +13,7 @@ use crate::{
     actions,
     icons::Icon,
     nav::{Route, use_nav},
-    ui::cards::{Card, PlaysRow, TrackCards},
+    ui::cards::{Card, PlaysRow, Tile, TrackCards},
 };
 
 pub const SECTION: &str = "pt-9 [content-visibility:auto] [contain-intrinsic-size:auto_280px]";
@@ -188,6 +188,34 @@ pub fn TrackShelf(
     }
 }
 
+fn see_all(shelf: &Shelf) -> Option<Route> {
+    shelf.see_all.clone().map(|link| Route::Browse {
+        id: link.browse_id,
+        params: link.params,
+        title: shelf.title.clone(),
+    })
+}
+
+/// A shelf as a grid of covers, three high, as the phone's "Listen again grid".
+#[component]
+pub fn GridShelf(shelf: Shelf) -> Element {
+    rsx! {
+        section { class: SECTION, "aria-label": "{shelf.title}",
+            ShelfTitle { title: shelf.title.clone(), to: see_all(&shelf) }
+            div { class: "group/shelf relative", "data-shelf-row": "true",
+                ul { class: "speed-dial",
+                    for (place, item) in shelf.items.clone().into_iter().enumerate() {
+                        li { key: "{item.id}-{place}",
+                            Tile { item }
+                        }
+                    }
+                }
+                ShelfArrows {}
+            }
+        }
+    }
+}
+
 #[component]
 pub fn ShelfRow(shelf: Shelf) -> Element {
     let addon = (shelf.items.first()).is_some_and(|item| item.id.starts_with(addons::MARK));
@@ -197,11 +225,7 @@ pub fn ShelfRow(shelf: Shelf) -> Element {
             (Arc::new(actions::songs(&shelf.items)), source)
         }))
     });
-    let to = shelf.see_all.clone().map(|link| Route::Browse {
-        id: link.browse_id,
-        params: link.params,
-        title: shelf.title.clone(),
-    });
+    let to = see_all(&shelf);
     if shelf.layout == Layout::Tracks {
         let source = actions::source(&shelf.title, SourceKind::Home, None);
         let tracks = actions::songs(&shelf.items);

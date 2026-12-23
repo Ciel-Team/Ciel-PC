@@ -51,9 +51,11 @@ pub struct ArtistArt {
     pub key: Option<Rgb>,
 }
 
-/// Names that differ only in case, accents or punctuation match.
-pub(super) fn plain(name: &str) -> String {
-    let apart = DecomposingNormalizerBorrowed::new_nfd().normalize(name);
+/// Names that differ only in case, accents or punctuation match ("A$AP" is "ASAP"), as on
+/// the phone.
+pub fn plain(name: &str) -> String {
+    let name = name.replace('$', "s");
+    let apart = DecomposingNormalizerBorrowed::new_nfd().normalize(&name);
     let letters = apart.chars().filter(|c| c.is_alphanumeric());
     letters.flat_map(char::to_lowercase).collect()
 }

@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use interprocess::local_socket::{
-    GenericNamespaced, Listener, ListenerOptions, Stream, ToNsName, prelude::*,
+    GenericNamespaced, Listener, ListenerOptions, Name, Stream, ToNsName, prelude::*,
 };
 
 /// Far more than any link needs, so nothing can fill Ciel's memory through here.
@@ -22,11 +22,28 @@ pub enum Copy {
 
 pub struct Waiting(Listener);
 
-pub fn open(app_id: &str, args: &[String]) -> Result<Copy> {
+/// The socket the open copy listens on.
+fn socket(app_id: &str) -> Result<Name<'static>> {
     let person = std::env::var("USERNAME")
         .or_else(|_| std::env::var("USER"))
         .unwrap_or_default();
-    let name = format!("{app_id}.{person}").to_ns_name::<GenericNamespaced>()?;
+    Ok(format!("{app_id}.{person}").to_ns_name::<GenericNamespaced>()?)
+}
+
+/// Waits, a few seconds at most, for a copy that is closing to let go.
+pub fn wait_until_closed(app_id: &str) -> Result<()> {
+    let name = socket(app_id)?;
+    for _ in 0..50 {
+        if Stream::connect(name.clone()).is_err() {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    anyhow::bail!("Ciel is still open");
+}
+
+pub fn open(app_id: &str, args: &[String]) -> Result<Copy> {
+    let name = socket(app_id)?;
     if let Ok(mut first) = Stream::connect(name.clone()) {
         #[cfg(windows)]
         crate::windows::let_others_come_forward();

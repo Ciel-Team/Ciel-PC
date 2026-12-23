@@ -78,7 +78,7 @@ the `OWN` constant there.
 | | Windows | macOS (Apple silicon, Intel) | Linux |
 | --- | --- | --- | --- |
 | Compiled and run | yes | no | no |
-| Release file | NSIS installer (built, never run) | `.dmg` (script only) | `.tar.gz` (script only) |
+| Release file | NSIS installer (run on Windows) | `.dmg` (script only) | `.tar.gz` (script only) |
 | Secrets | DPAPI | Keychain | Secret Service |
 | Music video | Media Foundation | AVFoundation | none |
 | Choose output device, exclusive output | yes (WASAPI) | no | no |
@@ -88,7 +88,7 @@ the `OWN` constant there.
 | Spotify | yes | untested | not supported |
 
 The `release` and `check` workflows name all four targets (`windows`, `ubuntu-22.04`,
-`macos-latest`, `macos-15-intel`). They have never run for this branch.
+`macos-latest`, `macos-15-intel`). On `main` the Linux build failed once and cancelled the Mac ones.
 
 ## Phone and TV apps
 
@@ -133,8 +133,14 @@ and `ANDROID_HOME`, then `gradlew.bat :app:assembleDevDebug :tv:assembleDevDebug
 --max-workers=1 --no-parallel`. Without those two flags the APK packaging step deadlocked here.
 Release signing needs the owner's key.
 Receiving is off until switched on. Audio only, up to 1 GB. The computer keeps what arrives in
-Local Music, the apps in `Music/Ciel`. The apps' internet relay stays off by default, and the
-computer never uses it.
+Local Music, the apps in `Music/Ciel`.
+
+**Away from home.** Remote control and library sync can go through a relay, off until switched
+on; files and pairing never do. The server is `relay/worker.js` (`node relay/check.mjs`), meant
+deployed to `link.ciel.party` on 2026-12-23 as the `ciel-link-relay` worker. Check it end to end
+with `cargo test -p ciel-core comes_round -- --ignored` and
+`cargo test -p ciel-runtime from_elsewhere -- --ignored`. The computer only receives through it; it
+doesn't call phones or TVs that way.
 
 ## Data, migration and rollback
 
@@ -281,7 +287,7 @@ built; *Win* = Windows only. **State** is one of *ported*, *already implemented*
 | Watching folders for new files | Q `app/src/local/local_jobs.cpp` | no | none (read when the page opens) | none | none | n/a | not ported |
 | Downloads with quality, tags, lyrics, moving art; offline play | W `app/src/pages/DownloadsPage.tsx`, `desktop/src/downloads.ts`, `mediaTags.ts`; Q `app/src/offline/` | partly | `core/downloads/`, `runtime/downloading.rs` · `ui/pages/downloads` | internet | app, unit | all | ported |
 | Moving the download folder, offline playlists | E `src/ui/move_downloads.rs`, `offline_playlists.rs` | no | none | none | none | n/a | not ported |
-| Backup file, restore, import from other players | P `ciel-app/src/screens/backup.rs` | yes | `core/backup.rs`, `backup/players.rs` · none | none | unit | all | adapted: the screen is gone (Electron has none) |
+| Backup file, restore, import from other players | P `ciel-app/src/screens/backup.rs` | yes | `core/backup.rs`, `backup/players.rs` · none | none | unit | all | ported: Settings › Desktop › Backup |
 | Google Drive, WebDAV, SMB, remote transfers | none of the sources has them | no | none | none | none | n/a | not applicable |
 | Library sync between computers, playlist export | E `src/transfer/sync.rs`, `playlist_export.rs` | no | none | a service | none | n/a | not ported |
 | Spotify transfer by forged web token | E `src/transfer/spotify.rs` | no | none (import goes through Spotify's page) | forged token | none | n/a | blocked |
@@ -318,10 +324,10 @@ built; *Win* = Windows only. **State** is one of *ported*, *already implemented*
 | Notifications, open at sign-in, single copy, clipboard, file pickers | W `desktop/src/main.ts`; P `ciel-platform` | yes | `platform/notify.rs`, `startup.rs`, `one_copy.rs`, `clipboard.rs`, `folders.rs` | system | unit, live (notification) | all | already implemented |
 | Window frame and buttons, full screen | W `app/src/shell/WindowControls.tsx` | yes | `ui/chrome.rs` | none | app; full-screen button untried | all | ported |
 | Updater and release notes | W `desktop/src/updates.ts`, `updateRelease.ts`, `UpdateDialog.tsx` | yes | `core/updates.rs` · `ui/update.rs` | public releases | unit, live (check) | all | ported |
-| Installer and uninstaller | P `installer/ciel.nsi` | yes | `xtask/src/package.rs`, `installer/ciel.nsi` | NSIS | builds; never run | Win | already implemented |
+| Installer and uninstaller | P `installer/ciel.nsi` | yes | `xtask/src/package.rs`, `installer/ciel.nsi` | NSIS | run over an existing install | Win | already implemented |
 | Song log for problems | W `app/src/playback/trackLog.ts` | yes | `runtime/player/tracklog.rs` | none | app | all | already implemented |
 | AI model downloads with checksums | P `ciel-app/src/models.rs`, `screens/ai_models.rs` | yes | `runtime/models.rs` · no settings page | a release | unit; real download untried | all | adapted: fetched when needed, the settings page is gone |
-| Studio playlist builder | P `ciel-app/src/screens/studio.rs`; E none | yes | `core/studio/`, `runtime/text_model.rs` · none | text model | unit | all | adapted: the screen is gone (Electron has none) |
+| Studio playlist builder | P `ciel-app/src/screens/studio.rs`; E none | yes | `core/studio/`, `runtime/text_model.rs` · none | text model | unit | all | ported: Library › Playlist Studio |
 | Settings, themes, palettes, accents, settings search | W `app/src/pages/*SettingsPage.tsx` | yes | `ui/pages/settings`, `ui/look.rs` | none | app | all | ported |
 | Reduced motion, high contrast, keyboard use | W styles and `app/src/lib/motion.ts` | yes | `ui/style`, `ui/look.rs` | system setting | reduced motion and contrast not tried; no screen reader test | all | ported |
 | Other languages (22) | E `src/i18n.rs`, `locales/` | no | none | translations for this UI | none | n/a | not ported: Ciel Desktop is English only |

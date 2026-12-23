@@ -1,0 +1,8 @@
+{
+  "name": "ciel-link-relay",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "link.ciel.party", "custom_domain": true }],
+  "durable_objects": { "bindings": [{ "name": "LINE", "class_name": "Line" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Line"] }]
+}

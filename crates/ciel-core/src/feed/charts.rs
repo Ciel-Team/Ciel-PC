@@ -1,13 +1,19 @@
 //! Apple's most played charts, each entry found on YouTube Music so it plays like
 //! anything else. Apple publishes no worldwide chart, so several countries' are merged.
 
-use std::{collections::HashMap, sync::LazyLock, thread, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::LazyLock,
+    thread,
+    time::Duration,
+};
 
 use anyhow::Result;
 use serde_json::Value;
 use ureq::Agent;
 
 use crate::{
+    apple::name_key,
     matching::{Title, shares_artist},
     model::Item,
     youtube::{USER_AGENT, YouTube},
@@ -115,6 +121,69 @@ fn worldwide(kind: &str) -> Vec<Vec<Entry>> {
     })
 }
 
+/// Artists for the welcome's picker, named as the phone names them: three of ListenBrainz's
+/// most played over the year for each one on the country's Apple charts.
+pub fn artist_names(country: &str) -> Vec<String> {
+    let country = country.to_lowercase();
+    thread::scope(|scope| {
+        let charts = ["albums", "songs"].map(|kind| {
+            let country = &country;
+            scope.spawn(move || fetch(country, kind))
+        });
+        let stars = listened();
+        let local: Vec<String> = charts
+            .into_iter()
+            .flat_map(|chart| ranked(&chart.join().unwrap_or_default()))
+            .collect();
+        mix(&stars, &local)
+    })
+}
+
+/// ListenBrainz's most played artists of the year.
+fn listened() -> Vec<String> {
+    let address = "https://api.listenbrainz.org/1/stats/sitewide/artists?range=year&count=100";
+    let read = AGENT
+        .get(address)
+        .call()
+        .and_then(|mut reply| reply.body_mut().read_json::<Value>());
+    let body = read.unwrap_or_default();
+    let rows = body["payload"]["artists"].as_array();
+    let name = |row: &Value| row["artist_name"].as_str().map(str::to_owned);
+    rows.into_iter().flatten().filter_map(name).collect()
+}
+
+/// A chart's lead artists, the most and highest placed first, compilations left out.
+fn ranked(chart: &[Entry]) -> Vec<String> {
+    let mut scored: Vec<(&str, usize)> = Vec::new();
+    for (rank, entry) in chart.iter().enumerate().filter(|(_, e)| e.one_artist) {
+        let points = LENGTH.saturating_sub(rank);
+        let key = name_key(entry.lead());
+        match scored.iter_mut().find(|(name, _)| name_key(name) == key) {
+            Some((_, total)) => *total += points,
+            None => scored.push((entry.lead(), points)),
+        }
+    }
+    scored.sort_by_key(|(_, score)| std::cmp::Reverse(*score));
+    scored
+        .into_iter()
+        .map(|(name, _)| name.to_owned())
+        .collect()
+}
+
+/// Three from `stars`, then one from `local`, each name once.
+fn mix(stars: &[String], local: &[String]) -> Vec<String> {
+    let mut local = local.iter();
+    let mut mixed: Vec<&String> = Vec::new();
+    for three in stars.chunks(3) {
+        mixed.extend(three);
+        mixed.extend(local.next());
+    }
+    mixed.extend(local);
+    let mut seen = HashSet::new();
+    mixed.retain(|name| seen.insert(name_key(name)));
+    mixed.into_iter().cloned().collect()
+}
+
 /// Each entry as `find` sees it on YouTube Music, a few at a time, without repeats. The
 /// first failed search ends the round, so a refusal isn't answered with more searches.
 fn look_up(
@@ -185,6 +254,13 @@ impl YouTube {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_picker_takes_three_stars_then_one_from_the_charts() {
+        let names = |all: &str| all.split(' ').map(str::to_owned).collect::<Vec<_>>();
+        let mixed = mix(&names("A B C D"), &names("x a y"));
+        assert_eq!(mixed, names("A B C x D y"));
+    }
 
     #[test]
     fn a_song_on_more_charts_ranks_higher() {

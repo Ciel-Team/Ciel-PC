@@ -55,8 +55,8 @@ pub(super) fn Bars(at: usize, count: usize, progress: f64) -> Element {
     rsx! {
         div { class: "relative mt-[6px] flex gap-1", "aria-label": "Page {at + 1} of {count}",
             for i in 0..count {
-                span { key: "{i}", class: "h-[2.5px] flex-1 overflow-hidden rounded-full bg-white/28",
-                    span { class: "block h-full rounded-full bg-white",
+                span { key: "{i}", class: "h-[2.5px] flex-1 overflow-hidden rounded-pill bg-white/28",
+                    span { class: "block h-full rounded-pill bg-white",
                         width: if i < at { "100%".to_owned() } else if i == at { format!("{}%", progress * 100.0) } else { "0%".to_owned() },
                     }
                 }

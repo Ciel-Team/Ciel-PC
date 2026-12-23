@@ -22,10 +22,16 @@ use crate::{
     },
     spotify,
     state::use_runtime,
-    ui::{cards::Card, replay_cards::ReplayCards, states::Empty},
+    ui::{
+        cards::Card,
+        dialog::{Dialog, DialogButton, FIELD},
+        replay_cards::ReplayCards,
+        states::Empty,
+    },
 };
 
-const LINKS: [(&str, &str); 7] = [
+const LINKS: [(&str, &str); 9] = [
+    ("Liked Songs", "HeartFill"),
     ("Playlists", "MusicNoteList"),
     ("Albums", "Opticaldisc"),
     ("Artists", "Person2"),
@@ -33,16 +39,21 @@ const LINKS: [(&str, &str); 7] = [
     ("Recently Played", "Clock"),
     ("Downloads", "ArrowDownCircle"),
     ("Local Music", "Folder"),
+    ("Playlist Studio", "Sparkles"),
 ];
 
-fn route(title: &str) -> Route {
+fn route(title: &str, signed_in: bool) -> Route {
     match title {
+        // YouTube Music's own list of what you liked; signed out, this computer's.
+        "Liked Songs" if signed_in => Route::Playlist("VLLM".to_owned()),
+        "Liked Songs" => Route::Section(Part::Songs),
         "Playlists" => Route::Section(Part::Playlists),
         "Albums" => Route::Section(Part::Albums),
         "Artists" => Route::Section(Part::Artists),
         "Songs" => Route::Section(Part::Songs),
         "Recently Played" => Route::Section(Part::Recent),
         "Downloads" => Route::Downloads,
+        "Playlist Studio" => Route::Studio,
         "Local Music" => Route::LocalMusic,
         _ => Route::Spotify,
     }
@@ -65,8 +76,10 @@ pub fn Library() -> Element {
         }
     };
     let empty = kept.is_empty();
+    // Signed out, "Songs" would be the liked ones again.
     let rows = LINKS
         .into_iter()
+        .filter(move |(title, _)| signed_in || *title != "Songs")
         .chain(spotify.then_some(("Spotify Playlists", "MusicNoteList")));
     rsx! {
         Header { title: "Library" }
@@ -79,15 +92,15 @@ pub fn Library() -> Element {
             }
             nav { "aria-label": "Library sections", class: "ciel-library-sections",
                 for (title, icon) in rows {
-                    a {
+                    Row {
                         key: "{title}",
-                        class: "ciel-library-row flex cursor-pointer items-center gap-3 px-4 py-3.5 text-primary",
-                        tabindex: "0",
-                        onclick: move |_| nav.go(route(title)),
-                        Icon { name: icon, size: 23, class: "text-secondary" }
-                        span { class: "flex-1 type-body", "{title}" }
-                        Icon { name: "ChevronRight", size: 17, class: "text-secondary" }
+                        title,
+                        icon,
+                        onclick: move |()| nav.go(route(title, signed_in)),
                     }
+                }
+                if signed_in {
+                    NewPlaylist {}
                 }
             }
             if signed_in {
@@ -99,6 +112,85 @@ pub fn Library() -> Element {
             if !signed_in && empty {
                 p { class: "mt-6 text-secondary",
                     "Like, save and follow to fill your library. Downloads are always here."
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn Row(title: &'static str, icon: &'static str, onclick: EventHandler<()>) -> Element {
+    rsx! {
+        a {
+            class: "ciel-library-row flex cursor-pointer items-center gap-3 px-4 py-3.5 text-primary",
+            tabindex: "0",
+            onclick: move |_| onclick.call(()),
+            Icon { name: icon, size: 23, class: "text-secondary" }
+            span { class: "flex-1 type-body", "{title}" }
+            Icon { name: "ChevronRight", size: 17, class: "text-secondary" }
+        }
+    }
+}
+
+/// Makes a private YouTube Music playlist and opens it.
+#[component]
+fn NewPlaylist() -> Element {
+    let runtime = use_runtime();
+    let nav = use_nav();
+    let mut open = use_signal(|| false);
+    let mut name = use_signal(String::new);
+    let mut busy = use_signal(|| false);
+    let mut problem = use_signal(String::new);
+    let create = use_callback(move |()| {
+        let title = name.peek().trim().to_owned();
+        if title.is_empty() || *busy.peek() {
+            return;
+        }
+        busy.set(true);
+        let online = runtime.online().clone();
+        spawn(async move {
+            let made = tokio::task::spawn_blocking(move || {
+                online.youtube()?.create_playlist(&title, "", &[])
+            });
+            let made = made.await;
+            busy.set(false);
+            match made {
+                Ok(Ok(id)) => {
+                    open.set(false);
+                    name.set(String::new());
+                    nav.go(Route::Playlist(format!("VL{id}")));
+                }
+                Ok(Err(e)) => problem.set(format!("{e:#}")),
+                Err(e) => problem.set(e.to_string()),
+            }
+        });
+    });
+    rsx! {
+        Row { title: "New Playlist", icon: "Plus", onclick: move |()| open.set(true) }
+        if open() {
+            Dialog {
+                title: "New playlist",
+                description: if problem().is_empty() { "Saved to YouTube Music, private.".to_owned() } else { problem() },
+                onclose: move |()| open.set(false),
+                actions: rsx! {
+                    DialogButton { onclick: move |()| open.set(false), "Cancel" }
+                    DialogButton {
+                        primary: true,
+                        disabled: busy() || name().trim().is_empty(),
+                        onclick: move |()| create.call(()),
+                        "Create"
+                    }
+                },
+                input {
+                    class: FIELD,
+                    placeholder: "Playlist name",
+                    value: "{name}",
+                    oninput: move |event| name.set(event.value()),
+                    onkeydown: move |event| {
+                        if event.key() == Key::Named(NamedKey::Enter) {
+                            create.call(());
+                        }
+                    },
                 }
             }
         }
@@ -236,9 +328,14 @@ pub fn Section(section: Part) -> Element {
             };
         }
     };
+    // Signed out, the songs here are the ones liked on this computer.
+    let title = match section {
+        Part::Songs => "Liked Songs",
+        _ => section.title(),
+    };
     if grid.is_empty() && tracks.is_empty() {
         return rsx! {
-            Header { title: section.title(), back: true }
+            Header { title, back: true }
             Empty {
                 title: "Nothing here yet",
                 detail: "Songs you like and things you save or follow show here.",
@@ -250,7 +347,7 @@ pub fn Section(section: Part) -> Element {
         tracks,
         ..BrowsePage::default()
     };
-    rsx! { Parts { title: section.title(), first: Arc::new(page), next: None::<String> } }
+    rsx! { Parts { title, first: Arc::new(page), next: None::<String> } }
 }
 
 #[component]

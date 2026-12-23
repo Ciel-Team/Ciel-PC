@@ -9,10 +9,7 @@ use dioxus::{
     prelude::*,
 };
 
-use crate::{
-    app_icon, icons::Icon, look::Looks, pages::settings::credit::Makers, state::use_runtime,
-    ui::ribbon,
-};
+use crate::{app_icon, icons::Icon, look::Looks, state::use_runtime, ui::ribbon};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Step {
@@ -88,7 +85,6 @@ pub fn Welcome(ondone: EventHandler<()>) -> Element {
                     }
                 },
             }
-            div { class: "ciel-welcome-footer", Makers {} }
         }
     }
 }

@@ -15,7 +15,7 @@ use serde_json::Value;
 use ureq::Agent;
 use url::Url;
 
-pub use artist::ArtistArt;
+pub use artist::{ArtistArt, plain as name_key};
 pub use motion::{Motion, Quality};
 use motion::{Wanted, variants};
 

@@ -47,7 +47,7 @@ fn Out(
 
 /// "Ciel made by haze & 0synix", each a link.
 #[component]
-pub fn Makers() -> Element {
+fn Makers() -> Element {
     rsx! {
         Out { to: "https://github.com/diimhaze/Ciel-Desktop", "Ciel" }
         " made by "
@@ -77,7 +77,7 @@ pub fn CommunityLinks(#[props(default)] onopen: Option<EventHandler<()>>) -> Ele
                 Out {
                     key: "{label}",
                     to,
-                    class: "cursor-pointer rounded-full bg-quinary px-3.5 py-1.5 type-callout-emphasized text-primary hover:bg-quaternary",
+                    class: "cursor-pointer rounded-pill bg-quinary px-3.5 py-1.5 type-callout-emphasized text-primary hover:bg-quaternary",
                     onopen,
                     "{label}"
                 }

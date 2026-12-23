@@ -268,7 +268,7 @@ pub fn Row(
             span { class: "min-w-0 flex-1",
                 span { class: "block truncate type-callout {strong} text-primary", "{title}" }
                 if !subtitle.is_empty() {
-                    span { class: "block truncate type-footnote text-secondary", "{subtitle}" }
+                    span { class: "block type-footnote text-secondary", "{subtitle}" }
                 }
             }
             if !badge.is_empty() {

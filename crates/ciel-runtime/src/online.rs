@@ -180,7 +180,6 @@ impl Online {
     }
 
     /// Right after signing in: as the channel YouTube Music itself would use.
-    #[cfg(any(windows, target_os = "macos"))]
     pub fn sign_in_first(&self, cookies: Cookies) -> Result<()> {
         use anyhow::Context;
 

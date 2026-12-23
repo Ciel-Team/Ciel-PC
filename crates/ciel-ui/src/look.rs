@@ -58,16 +58,6 @@ fn channels(hex: &str) -> [u8; 3] {
     })
 }
 
-/// Mixes `hex` toward `toward` by `amount`.
-fn mix(hex: &str, toward: u8, amount: f64) -> String {
-    let [r, g, b] = channels(hex).map(|from| {
-        let to = f64::from(from) + (f64::from(toward) - f64::from(from)) * amount;
-        // Fits in a byte: it lies between two byte values.
-        to.round() as u8
-    });
-    format!("#{r:02x}{g:02x}{b:02x}")
-}
-
 #[derive(Clone, PartialEq)]
 pub struct Look {
     /// "system", "light" or "dark".
@@ -147,7 +137,7 @@ impl Look {
         online.keep("look", all);
     }
 
-    /// What fills accent buttons and switches. Gradient and mesh are the phone's moving
+    /// What fills accent buttons and switches. All but one colour are the phone's moving
     /// pictures.
     pub fn accent_fill(&self) -> String {
         let base = match self.accent.as_str() {
@@ -158,14 +148,8 @@ impl Look {
             "gradient" => accent_art::gradient(channels(base), self.reduce_motion),
             "mesh" => accent_art::mesh(channels(base), self.reduce_motion),
             "multi" => {
-                let mut colours = self.multi.clone();
-                colours.extend(self.multi.first().cloned());
-                format!(
-                    "radial-gradient(circle at 30% 20%, {}55, transparent 60%), \
-                     linear-gradient(90deg, {})",
-                    mix(base, 255, 0.75),
-                    colours.join(", ")
-                )
+                let colours: Vec<[u8; 3]> = self.multi.iter().map(|c| channels(c)).collect();
+                accent_art::multi(&colours, channels(base), self.reduce_motion)
             }
             _ => "none".into(),
         }
@@ -224,7 +208,7 @@ mod tests {
     fn gradient_and_mesh_are_pictures_and_one_colour_has_none() {
         let filled =
             |style| Look::from(&json!({ "accent": "#8E8E93", "accentStyle": style })).accent_fill();
-        for style in ["gradient", "mesh"] {
+        for style in ["gradient", "mesh", "multi"] {
             assert!(filled(style).starts_with("url(\"data:image/svg+xml,"));
         }
         assert_eq!(filled("single"), "none");

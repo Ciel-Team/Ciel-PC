@@ -37,11 +37,7 @@ pub fn Explore() -> Element {
     let (own, _) = use_page("personal".into(), move |online| {
         feeds::personal(online, &replay)
     });
-    let key = use_hook(|| {
-        let addons = runtime.online().addons();
-        let ids = addons.iter().filter(|a| a.enabled).map(|a| a.id.as_str());
-        format!("addons explore {}", ids.collect::<Vec<_>>().join(" "))
-    });
+    let key = use_hook(|| feeds::addon_key(runtime.online(), "explore"));
     let replay = runtime.replay().clone();
     let (addons, _) = use_page(key, move |online| {
         anyhow::Ok(feeds::addon_explore(online, &replay))

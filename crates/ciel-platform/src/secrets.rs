@@ -188,6 +188,11 @@ mod tests {
 
     #[test]
     fn secrets_survive_a_restart_and_nothing_else_opens_them() {
+        // A build server has no desktop keyring to keep the key in.
+        #[cfg(target_os = "linux")]
+        if keyring::Entry::store_status().is_err() {
+            return;
+        }
         let (mine, other) = (folder("mine"), folder("other"));
         let sealed = Secrets::open(&mine).unwrap().seal("secret 🎧").unwrap();
         let reopened = Secrets::open(&mine).unwrap();

@@ -1,11 +1,12 @@
 //! Ciel Link: how Ciel on Android and Android TV pair with each other and with a
 //! computer. A six-digit code and a P-256 key exchange create a shared key, which signs
 //! HTTP calls on the local network and encrypts a WebSocket the computer keeps open to
-//! the phone or TV.
+//! the phone or TV. Away from that network the same signed calls can go through a relay.
 
 pub mod auth;
 pub mod http;
 pub mod pair;
+pub mod relay;
 pub mod socket;
 #[cfg(test)]
 mod tests;

@@ -198,7 +198,7 @@ fn follow_icon(tray: &DioxusTray) {
     use_effect(move || {
         let id = icon();
         let window = window();
-        window.set_window_icon(app_icon::window_icon(id));
+        app_icon::show_on_window(&window.window, id);
         if let Err(problem) = tray.set_icon(app_icon::tray_icon(id, window.scale_factor())) {
             eprintln!("tray icon: {problem}");
         }

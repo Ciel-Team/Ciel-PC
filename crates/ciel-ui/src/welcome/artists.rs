@@ -2,16 +2,19 @@
 
 use std::{collections::HashSet, time::Duration};
 
+use anyhow::Result;
 use ciel_core::{
+    apple::name_key,
     choices,
+    feed::charts,
     model::{Item, Kind},
     pictures::sized,
 };
 use ciel_platform::locale;
-use ciel_runtime::{online::Online, radio};
+use ciel_runtime::online::Online;
 use dioxus::prelude::*;
 use serde_json::{Value, json};
-use tokio::task::spawn_blocking;
+use tokio::task::{JoinSet, spawn_blocking};
 
 use super::Back;
 use crate::{icons::Icon, state::use_runtime, ui::artist_actions::follow, ui::toast::use_toasts};
@@ -20,12 +23,11 @@ use crate::{icons::Icon, state::use_runtime, ui::artist_actions::follow, ui::toa
 pub const START: usize = 30;
 const FEWEST: usize = 3;
 const MOST: usize = 12;
-const MORE_PER_PICK: usize = 3;
+const MORE_PER_PICK: usize = 6;
 const RELATED_PER_PICK: usize = 6;
 const LOOKUPS_AT_ONCE: usize = 12;
-const CHART_WAIT: Duration = Duration::from_secs(6);
 const SEARCH_WAIT: Duration = Duration::from_millis(300);
-/// Used when the charts are slow or unavailable, so the grid is still full (the phone's
+/// Looked up after the charts' names, or alone when those are unavailable (the phone's
 /// list).
 const STARS: [&str; 38] = [
     "Taylor Swift",
@@ -74,29 +76,12 @@ pub struct Pool {
     finished: bool,
 }
 
-/// The first credited name of a chart entry ("A & B", "A feat. C", "A, B").
-fn lead(credit: &str) -> String {
-    let before = credit.split([',', '&']).next().unwrap_or_default();
-    let joins = ["feat", "feat.", "ft", "ft.", "x", "with"];
-    before
-        .split_whitespace()
-        .take_while(|word| !joins.contains(&word.to_lowercase().as_str()))
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// shortcut: accents must match too; version 2 ignored them.
-fn plain(name: &str) -> String {
-    let words: Vec<&str> = name.split_whitespace().collect();
-    words.join(" ").to_lowercase()
-}
-
-/// The YouTube Music artist answering to exactly this name, with their picture.
-fn find(online: &Online, name: &str) -> Option<Item> {
-    let found = online.youtube().ok()?.search(name).ok()?;
-    let wanted = plain(name);
-    let mut all = found.top.into_iter().chain(found.artists);
-    all.find(|item| item.kind == Kind::Artist && plain(&item.title) == wanted)
+/// The YouTube Music artist answering to exactly this name, with their picture. An error
+/// means the search was not answered.
+fn find(online: &Online, name: &str) -> Result<Option<Item>> {
+    let wanted = name_key(name);
+    let found = online.youtube()?.search_artists(name)?;
+    Ok(found.into_iter().find(|a| name_key(&a.title) == wanted))
 }
 
 /// "Fans might also like", from their page.
@@ -114,7 +99,13 @@ fn similar(online: &Online, id: &str) -> Vec<Item> {
         .collect()
 }
 
-/// Looks artists up until there are as many as `wanted`, each showing as it's found.
+fn add(mut pool: Signal<Pool>, artist: Item) {
+    if !pool.peek().artists.iter().any(|a| a.id == artist.id) {
+        pool.write().artists.push(artist);
+    }
+}
+
+/// Looks artists up as the phone does, until there are as many as `wanted`.
 pub fn use_pool(wanted: Signal<usize>) -> Signal<Pool> {
     let runtime = use_runtime();
     let mut pool = use_signal(Pool::default);
@@ -123,38 +114,42 @@ pub fn use_pool(wanted: Signal<usize>) -> Signal<Pool> {
         async move {
             let country = choices::feed_countries().into_iter().next();
             let country = country.or_else(|| locale::country().map(|(code, _)| code));
-            let chart = spawn_blocking({
-                let online = online.clone();
-                move || radio::charts(&online.youtube()?, country.as_deref().unwrap_or("US"))
-            });
-            let chart = match tokio::time::timeout(CHART_WAIT, chart).await {
-                Ok(Ok(Ok(songs))) => songs,
-                _ => Vec::new(),
-            };
+            let charted =
+                spawn_blocking(move || charts::artist_names(country.as_deref().unwrap_or("US")));
             let mut seen = HashSet::new();
-            let names: Vec<String> = chart
-                .iter()
-                .map(|song| lead(&song.artist))
+            let names: Vec<String> = (charted.await.unwrap_or_default().into_iter())
                 .chain(STARS.map(str::to_owned))
-                .filter(|name| !name.is_empty() && seen.insert(plain(name)))
+                .filter(|name| seen.insert(name_key(name)))
                 .collect();
             for some in names.chunks(LOOKUPS_AT_ONCE) {
                 while pool.peek().artists.len() >= *wanted.peek() {
                     tokio::time::sleep(SEARCH_WAIT).await;
                 }
-                let looking: Vec<_> = some
-                    .iter()
-                    .map(|name| {
-                        let (online, name) = (online.clone(), name.clone());
-                        spawn_blocking(move || find(&online, &name))
-                    })
-                    .collect();
-                for one in looking {
-                    if let Ok(Some(found)) = one.await
-                        && !pool.peek().artists.iter().any(|a| a.id == found.id)
-                    {
-                        pool.write().artists.push(found);
+                let mut looking = JoinSet::new();
+                for name in some {
+                    let (online, name) = (online.clone(), name.clone());
+                    looking.spawn_blocking(move || find(&online, &name));
+                }
+                // Each shows as soon as it's found, so a slow search holds nothing back.
+                let mut unanswered = 0;
+                while let Some(one) = looking.join_next().await {
+                    match one {
+                        Ok(Ok(Some(found))) => add(pool, found),
+                        Ok(Err(_)) => unanswered += 1,
+                        _ => {}
                     }
+                }
+                // YouTube Music is turning searches away, and asking on only makes that
+                // last longer. Its own chart of artists is one other request.
+                if unanswered == some.len() {
+                    let top = spawn_blocking({
+                        let online = online.clone();
+                        move || online.youtube()?.top_artists()
+                    });
+                    if let Ok(Ok(top)) = top.await {
+                        top.into_iter().for_each(|artist| add(pool, artist));
+                    }
+                    break;
                 }
             }
             pool.write().finished = true;
@@ -189,10 +184,10 @@ pub fn Artists(
                 tokio::time::sleep(SEARCH_WAIT).await;
                 let found = spawn_blocking({
                     let asked = asked.clone();
-                    move || online.youtube()?.search(&asked)
+                    move || online.youtube()?.search_artists(&asked)
                 });
                 let artists = match found.await {
-                    Ok(Ok(found)) => found.artists,
+                    Ok(Ok(found)) => found,
                     _ => Vec::new(),
                 };
                 Some((asked, artists))
@@ -317,23 +312,6 @@ pub fn Artists(
             }
             button { class: "ciel-enter", r#type: "button", disabled: count < FEWEST, onclick: start, "Start listening" }
             button { class: "ciel-later", r#type: "button", onclick: move |_| ondone.call(()), "Not now" }
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn a_chart_credit_leads_with_its_first_name() {
-        for (credit, first) in [
-            ("Drake & Future", "Drake"),
-            ("SZA feat. Kendrick Lamar", "SZA"),
-            ("Tiësto x Ava Max", "Tiësto"),
-            ("Jessie Ware, Sampha", "Jessie Ware"),
-            ("Lil Nas X", "Lil Nas"),
-            ("Dexys", "Dexys"),
-        ] {
-            assert_eq!(super::lead(credit), first);
         }
     }
 }

@@ -1,7 +1,7 @@
 //! Ciel Link: pairs this computer with Ciel on Android and Android TV. They can control
 //! it, browse its library and send it audio files if allowed; it can control them and
 //! send them files. Everything goes directly between devices (network or Bluetooth),
-//! never through a server.
+//! except that, if switched on, they may control it from elsewhere through ciel.party.
 
 mod actions;
 mod bond;
@@ -44,11 +44,14 @@ const ID: &str = "linkId";
 const DEVICES: &str = "linkDevices";
 const RECEIVE: &str = "linkReceive";
 const SHARE: &str = "linkShare";
+const RELAY: &str = "linkRelay";
+const RELAY_SECRET: &str = "linkRelaySecret";
 
 #[derive(Default)]
 struct Settings {
     receive: bool,
     share: bool,
+    relay: bool,
 }
 
 #[derive(Default)]
@@ -61,6 +64,8 @@ struct State {
     /// On the port a typed address assumes, while a code is shown.
     pairing: Option<http::Server>,
     lines: HashMap<String, Arc<AtomicBool>>,
+    /// Stops the line to the relay, while one is held.
+    relay: Option<Arc<AtomicBool>>,
     up: HashMap<String, bool>,
     bluetooth: Option<bluetooth::Listener>,
     verifier: auth::Verifier,
@@ -99,6 +104,7 @@ impl Link {
         let settings = Settings {
             receive: on(RECEIVE),
             share: on(SHARE),
+            relay: on(RELAY),
         };
         let held = online.secret(DEVICES);
         let id = online.store().settings.get(ID).cloned();
@@ -184,12 +190,13 @@ impl Inner {
             };
             state.devices.iter().map(shown).collect()
         };
-        let (receive, share) = {
+        let (receive, share, relay) = {
             let settings = lock(&self.view_settings);
-            (settings.receive, settings.share)
+            (settings.receive, settings.share, settings.relay)
         };
         self.publish(|view| {
-            (view.devices, view.receive, view.share) = (devices, receive, share);
+            view.devices = devices;
+            (view.receive, view.share, view.relay) = (receive, share, relay);
         });
     }
 
@@ -228,7 +235,10 @@ impl Inner {
 
     /// Makes what is listening match who is paired and what is allowed.
     fn open(self: &Arc<Self>) {
-        let receive = lock(&self.view_settings).receive;
+        let (receive, relay) = {
+            let settings = lock(&self.view_settings);
+            (settings.receive, settings.relay)
+        };
         let (wanted, showing) = {
             let state = lock(&self.state);
             (!state.devices.is_empty(), state.code.is_some())
@@ -255,6 +265,7 @@ impl Inner {
         }
         self.open_bluetooth(receive || showing);
         self.open_lines();
+        self.open_relay(relay && wanted);
         self.refresh();
     }
 
@@ -338,7 +349,7 @@ impl Inner {
 impl Drop for Inner {
     fn drop(&mut self) {
         let state = self.state.get_mut().unwrap_or_else(PoisonError::into_inner);
-        for stop in state.lines.values() {
+        for stop in state.lines.values().chain(&state.relay) {
             stop.store(true, Relaxed);
         }
     }

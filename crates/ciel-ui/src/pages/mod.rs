@@ -14,6 +14,7 @@ pub mod replay;
 mod search;
 pub mod settings;
 mod spotify;
+mod studio;
 
 use dioxus::prelude::*;
 
@@ -32,6 +33,7 @@ pub fn Page(route: Route) -> Element {
         Route::Playlist(id) => rsx! { list::Playlist { id } },
         Route::Artist(id) => rsx! { artist::Artist { id } },
         Route::Library => rsx! { library::Library {} },
+        Route::Studio => rsx! { studio::Studio {} },
         Route::Section(section) => rsx! { library::Section { section } },
         Route::LocalMusic => rsx! { local::LocalMusic {} },
         Route::Downloads => rsx! { downloads::Downloads {} },

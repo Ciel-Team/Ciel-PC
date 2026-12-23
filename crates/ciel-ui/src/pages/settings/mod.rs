@@ -4,6 +4,7 @@ pub mod accent;
 mod account;
 mod addons;
 mod appearance;
+mod backup;
 mod brand;
 mod connect;
 mod content;
@@ -24,6 +25,7 @@ mod tone;
 use dioxus::prelude::*;
 
 use crate::{
+    fresh::ResetRow,
     icons::Icon,
     nav::{Route, use_nav},
     state::use_runtime,
@@ -79,6 +81,14 @@ pub fn Settings() -> Element {
     let appearance = matches("Appearance");
     let desktop = any_of(&["Desktop", "Tray", "Menu Bar"]);
     let replay = matches("Replay");
+    let rollback = any_of(&[
+        "Miscellaneous",
+        "Version Rollback",
+        "Previous version",
+        "Downgrade",
+    ]);
+    let reset = any_of(&["Miscellaneous", "Reset Ciel"]);
+    let misc = rollback || reset;
     let accounts = account || together || connect;
     let general = sources || downloads || playback || audio || content || appearance || desktop;
 
@@ -193,7 +203,18 @@ pub fn Settings() -> Element {
                         onclick: move |()| nav.go(Route::Replay) }
                 }
             }
-            if !q.is_empty() && !accounts && !general && !replay {
+            if misc {
+                h2 { class: HEADING, "Miscellaneous" }
+                section { class: "{GROUP} mb-4",
+                    if rollback {
+                        desktop::Rollback {}
+                    }
+                    if reset {
+                        ResetRow {}
+                    }
+                }
+            }
+            if !q.is_empty() && !accounts && !general && !replay && !misc {
                 p { class: "py-10 text-center type-body text-secondary", "No settings match “{query().trim()}”" }
             }
             if q.is_empty() {

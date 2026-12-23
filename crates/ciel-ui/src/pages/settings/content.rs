@@ -49,6 +49,18 @@ pub fn Content() -> Element {
                     detail: "No mood buttons on Home.",
                     icon: "DotRadiowavesLeftAndRight",
                 }
+                Stored {
+                    name: "hideHomeChips",
+                    label: "Hide the category buttons",
+                    detail: "No filter buttons above Home.",
+                    icon: "ListBullet",
+                }
+                Stored {
+                    name: "homeSpeedDial",
+                    label: "Listen again grid",
+                    detail: "Put YouTube’s Listen again in a grid at the top of Home.",
+                    icon: "SquareGrid2x2Fill",
+                }
                 button {
                     r#type: "button",
                     class: "{CONTROL_ROW} w-full text-start",

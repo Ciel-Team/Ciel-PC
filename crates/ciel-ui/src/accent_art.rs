@@ -1,4 +1,4 @@
-//! The phone app's gradient and mesh accents (its `ui/theme/Accent.kt`), drawn as an SVG
+//! The phone app's gradient, mesh and multi-colour accents (its `ui/theme/Accent.kt`), drawn as an SVG
 //! that animates itself, so a button of any size gets the same moving picture.
 
 use std::f64::consts::TAU;
@@ -110,6 +110,28 @@ pub fn gradient(base: [u8; 3], still: bool) -> String {
     picture(&(line + &shine(base, still)), "", &["f", "s"])
 }
 
+/// Your colours on a slanted line that slides along, mirrored so the loop has no seam.
+pub fn multi(colours: &[[u8; 3]], base: [u8; 3], still: bool) -> String {
+    // The phone's line runs two widths long and travels that far each loop.
+    let ends = [
+        moving(still, "x1", &[0.0, -200.0], -25.0, LOOP),
+        moving(still, "x2", &[200.0, 0.0], 175.0, LOOP),
+    ];
+    let (at, animate): (Vec<_>, Vec<_>) = ends.into_iter().unzip();
+    let last = (colours.len().max(2) - 1) as f64;
+    let stops: String = colours
+        .iter()
+        .enumerate()
+        .map(|(place, colour)| stop(place as f64 / last, *colour, 1.0))
+        .collect();
+    let line = format!(
+        "<linearGradient id='f' gradientUnits='userSpaceOnUse' spreadMethod='reflect' y1='0%' y2='100%' {}>{}{stops}</linearGradient>",
+        at.join(" "),
+        animate.concat(),
+    );
+    picture(&(line + &shine(base, still)), "", &["f", "s"])
+}
+
 /// Three soft blobs drifting over a near-black shade.
 pub fn mesh(base: [u8; 3], still: bool) -> String {
     let [_, base_, light, mid] = shades(base);
@@ -209,5 +231,8 @@ mod tests {
             assert!(!draw([43, 69, 216], true).contains("%3Canimate"));
         }
         assert!(gradient([1, 2, 3], true).contains("spreadMethod='reflect'"));
+        let two = [[255, 0, 0], [0, 0, 255]];
+        assert!(multi(&two, [1, 2, 3], false).contains("%3Canimate"));
+        assert!(!multi(&two, [1, 2, 3], true).contains("%3Canimate"));
     }
 }

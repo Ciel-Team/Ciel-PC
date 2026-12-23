@@ -28,6 +28,17 @@ fn no(status: u16, why: impl ToString) -> Answer {
 }
 
 impl Inner {
+    /// A call that came over the internet: remote control and library only, never pairing
+    /// or files. `answer` still checks its signature.
+    pub(super) fn answer_relayed(self: &Arc<Self>, request: &http::Request) -> Answer {
+        match request.path() {
+            "/now" | "/control" | "/play" | "/next" | "/queue" | "/library.json" | "/library" => {
+                self.answer(request, None)
+            }
+            _ => no(403, "only on the same network"),
+        }
+    }
+
     /// `from` is the caller's address, when the call came over the network.
     pub(super) fn answer(
         self: &Arc<Self>,

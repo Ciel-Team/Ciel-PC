@@ -1,5 +1,7 @@
 //! Every request made to YouTube Music.
 
+use std::collections::HashSet;
+
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 
@@ -8,6 +10,7 @@ use super::{
     read::{find, find_all},
     regions::Feed,
 };
+use crate::apple::name_key;
 use crate::model::{
     ArtistPage, BrowsePage, CategoryGroup, Item, Kind, Link, ListPage, Radio, SearchResults,
     Suggestions, Track,
@@ -113,12 +116,14 @@ impl YouTube {
         Ok(pages::search(&reply))
     }
 
-    /// Artists only, for the welcome screen's picker.
+    /// Real artists only, one for each name, for the welcome screen's picker.
     pub fn search_artists(&self, query: &str) -> Result<Vec<Item>> {
         let reply = self.call("search", json!({ "query": query, "params": ONLY_ARTISTS }))?;
+        let mut seen = HashSet::new();
         Ok(pages::found_items(&reply)
             .into_iter()
-            .filter(|item| item.kind == Kind::Artist)
+            .filter(|item| item.kind == Kind::Artist && established(&item.subtitle))
+            .filter(|item| seen.insert(name_key(&item.title)))
             .collect())
     }
 
@@ -291,5 +296,41 @@ fn part(reply: &Value) -> Part<BrowsePage> {
     Part {
         data,
         next: pages::next_browse(reply).filter(|_| !empty),
+    }
+}
+
+/// As the phone tells them apart: an official artist page shows a monthly audience, a
+/// channel named after a star a handful of subscribers.
+fn established(subtitle: &str) -> bool {
+    let text = subtitle.to_lowercase();
+    if text.contains("monthly audience") {
+        return true;
+    }
+    let Some((before, _)) = text.split_once(" subscriber") else {
+        return false;
+    };
+    let count = before.split_whitespace().next_back().unwrap_or_default();
+    let scale = match count.chars().last() {
+        Some('k') => 1e3,
+        Some('m') => 1e6,
+        Some('b') => 1e9,
+        _ => 1.0,
+    };
+    let number = count.trim_end_matches(['k', 'm', 'b']).parse::<f64>();
+    number.is_ok_and(|number| number * scale >= 100_000.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::established;
+
+    #[test]
+    fn a_fan_channel_is_not_an_artist() {
+        assert!(established("Artist • 93.1M monthly audience"));
+        assert!(established("Artist • 2.4M subscribers"));
+        assert!(established("100K subscribers"));
+        assert!(!established("Artist • 812 subscribers"));
+        assert!(!established("Artist • 99.9K subscribers"));
+        assert!(!established("Artist"));
     }
 }
