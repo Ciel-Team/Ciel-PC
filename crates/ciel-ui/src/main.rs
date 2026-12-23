@@ -8,6 +8,7 @@ mod announce;
 mod app;
 mod app_icon;
 mod chrome;
+mod fresh;
 mod ico;
 mod icons;
 mod keys;
@@ -62,6 +63,7 @@ fn run() -> Result<()> {
     let exe = env::current_exe()?;
     let identity = Identity::new(&args, Identity::installed(&exe));
 
+    fresh::wipe_if_asked(&identity)?;
     let waiting = match one_copy::open(&identity.app_id, &args)? {
         Copy::First(waiting) => waiting,
         Copy::Second => return Ok(()),

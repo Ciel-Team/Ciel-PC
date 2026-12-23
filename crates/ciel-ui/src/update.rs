@@ -15,7 +15,11 @@ use ciel_core::updates::{self, Asset, RELEASES_PAGE, Update};
 use ciel_platform::open;
 use dioxus::{core::spawn_forever, desktop::window, prelude::*};
 
-use crate::{state::use_runtime, tray};
+use crate::{
+    state::use_runtime,
+    tray,
+    ui::dialog::{Dialog, DialogButton},
+};
 
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 const FIRST_CHECK: Duration = Duration::from_secs(10);
@@ -167,7 +171,15 @@ pub fn use_update_checks() {
 
 /// GitHub's release notes without pictures or heading marks.
 fn plain(markdown: &str) -> String {
-    let lines = markdown
+    // Releases end with a hidden note for the phone app.
+    let mut shown = markdown.to_owned();
+    while let Some(from) = shown.find("<!--") {
+        let to = shown[from..]
+            .find("-->")
+            .map_or(shown.len(), |at| from + at + 3);
+        shown.replace_range(from..to, "");
+    }
+    let lines = shown
         .lines()
         .filter(|line| !line.trim_start().starts_with("!["))
         .map(|line| line.trim_start_matches('#').trim_end().replace("**", ""));
@@ -192,71 +204,64 @@ pub fn UpdateDialog() -> Element {
         false => format!("Ciel {version} is available"),
     };
     let notes = notes.map(|n| plain(&n)).filter(|n| !n.is_empty());
+    let downloading = matches!(offer.stage, Stage::Downloading(..));
     rsx! {
-        div { class: "dialog-back" }
-        div {
-            class: "dialog", role: "dialog", "aria-modal": "true", "aria-label": "{title}", tabindex: "-1",
-            onmounted: move |event| async move {
-                let _ = event.set_focus(true).await;
-            },
-            onkeydown: move |event| {
-                event.stop_propagation();
-                if event.key() == Key::Named(NamedKey::Escape) {
-                    updates.hide();
+        Dialog {
+            title,
+            description: "You have {CURRENT}.",
+            onclose: move |()| updates.hide(),
+            actions: rsx! {
+                // Version 2's releases are elsewhere, so there is no page to open for one.
+                if !older {
+                    DialogButton { onclick: move |()| { let _ = open::link(RELEASES_PAGE); }, "Release page" }
                 }
-            },
-            h2 { "{title}" }
-            p { class: "secondary callout", "You have {CURRENT}." }
-            if let Some(notes) = notes {
-                div { class: "notes", "{notes}" }
-            }
-            match &offer.stage {
-                Stage::Downloading(part, _) => rsx! {
-                    progress { max: "1", value: part.map(|p| p.to_string()), "aria-label": "Downloading" }
-                },
-                Stage::Failed(why) => rsx! { p { class: "problem", role: "alert", "{why}" } },
-                _ => rsx! {},
-            }
-            div { class: "dialog-actions",
-                button { class: "link", onclick: move |_| {
-                        let _ = open::link(RELEASES_PAGE);
-                    },
-                    "Release page"
-                }
-                button { class: "pill-button", onclick: move |_| {
+                DialogButton {
+                    focused: true,
+                    onclick: move |()| {
                         if let Some(Offer { stage: Stage::Downloading(_, cancel), .. }) = &*updates.0.peek() {
                             cancel.store(true, Relaxed);
                         }
                         updates.stage(Stage::Offered);
                         updates.hide();
                     },
-                    if matches!(offer.stage, Stage::Downloading(..)) { "Cancel" } else { "Later" }
+                    if downloading { "Cancel" } else { "Later" }
                 }
-                match (offer.stage, asset) {
+                match (offer.stage.clone(), asset) {
                     (Stage::Offered | Stage::Failed(_), Some(asset)) => rsx! {
-                        button { class: "pill-button", onclick: move |_| updates.download(asset.clone(), folder.clone()),
+                        DialogButton {
+                            primary: true,
+                            onclick: move |()| updates.download(asset.clone(), folder.clone()),
                             "Download"
                         }
                     },
                     (Stage::Ready(file), _) => rsx! {
-                        button { class: "pill-button", onclick: move |_| {
-                                match updates::install(&file) {
-                                    // Ciel then closes as usual, saving its place, before
-                                    // it is replaced.
-                                    Ok(()) => {
-                                        tray::set_close_to_tray(false);
-                                        window().close();
-                                    }
-                                    Err(problem) => updates.stage(Stage::Failed(
-                                        format!("The installer didn’t start: {problem}"),
-                                    )),
+                        DialogButton {
+                            primary: true,
+                            onclick: move |()| match updates::install(&file) {
+                                // Ciel then closes as usual, saving its place, before it is replaced.
+                                Ok(()) => {
+                                    tray::set_close_to_tray(false);
+                                    window().close();
                                 }
+                                Err(problem) => updates.stage(Stage::Failed(
+                                    format!("The installer didn’t start: {problem}"),
+                                )),
                             },
                             "Install Now"
                         }
                     },
                     _ => rsx! {},
                 }
+            },
+            if let Some(notes) = notes {
+                div { class: "max-h-64 overflow-y-auto type-callout text-secondary whitespace-pre-line", "{notes}" }
+            }
+            match &offer.stage {
+                Stage::Downloading(part, _) => rsx! {
+                    progress { class: "w-full", max: "1", value: part.map(|p| p.to_string()), "aria-label": "Downloading" }
+                },
+                Stage::Failed(why) => rsx! { p { class: "type-callout text-red", role: "alert", "{why}" } },
+                _ => rsx! {},
             }
         }
     }
@@ -269,7 +274,7 @@ mod tests {
     #[test]
     fn notes_lose_their_pictures_and_marks() {
         assert_eq!(
-            plain("## What’s new\n- **Faster**\n![shot](a.png)"),
+            plain("## What’s new\n- **Faster**\n![shot](a.png)\n<!-- ciel-release\n{} -->"),
             " What’s new\n- Faster".trim()
         );
     }

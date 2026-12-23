@@ -5,6 +5,7 @@ mod compiled;
 
 pub use compiled::MINI;
 mod lyrics;
+mod utilities;
 
 use std::sync::LazyLock;
 
@@ -89,6 +90,7 @@ pub fn sheet() -> String {
         compiled::LIVE_PICKS,
         compiled::FULL_SCREEN,
         compiled::REPLAY_STORY,
+        utilities::CSS,
         OWN,
         lyrics::CSS,
     ]

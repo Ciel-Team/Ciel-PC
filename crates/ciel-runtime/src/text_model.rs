@@ -3,7 +3,11 @@
 //! split the BERT way: lower case, no accents, punctuation separated, then the longest
 //! known pieces.
 
-use std::{collections::HashMap, fs, sync::OnceLock};
+use std::{
+    collections::HashMap,
+    fs,
+    sync::{OnceLock, atomic::AtomicBool},
+};
 
 use anyhow::{Context, Result};
 use ciel_audio::ort::{self, value::Tensor};
@@ -112,6 +116,21 @@ fn embed(text: &str) -> Result<Vec<f32>> {
         let length = mean.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-9);
         Ok(mean.into_iter().map(|v| v / length).collect())
     })
+}
+
+/// Gets the model once. Without it Studio still ranks, only less closely.
+pub fn fetch() {
+    let Some(folder) = models::installed_folder() else {
+        return;
+    };
+    for file in [&TEXT.file, &WORDS] {
+        if !models::is_present(folder, file)
+            && let Err(problem) = models::fetch(folder, file, &AtomicBool::new(false), |_| {})
+        {
+            eprintln!("studio: text model: {problem:#}");
+            return;
+        }
+    }
 }
 
 /// How close in meaning each text is to the prompt, 0 to 1; None without the model.

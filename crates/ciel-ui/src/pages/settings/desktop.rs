@@ -5,13 +5,15 @@ use ciel_core::updates::{self, Update};
 use ciel_platform::startup;
 use dioxus::prelude::*;
 
+use super::backup::Backup;
 use super::kit::{
-    FOOTER, Frame, GROUP, HEADING, ROW, ROW_DETAIL, ROW_TEXT, SECONDARY_BUTTON, Toggle,
+    FOOTER, Frame, GROUP, HEADING, LinkRow, ROW, ROW_DETAIL, ROW_TEXT, SECONDARY_BUTTON, Toggle,
 };
 #[cfg(windows)]
 use crate::player::{TASKBAR, TaskbarOn};
 use crate::{
     announce::ANNOUNCE,
+    icons::Icon,
     state::use_runtime,
     tray,
     update::{CURRENT, Updates},
@@ -91,6 +93,7 @@ pub fn Desktop() -> Element {
             if let Some(problem) = problem() {
                 p { class: FOOTER, role: "alert", "{problem}" }
             }
+            Backup {}
             Versions {}
         }
     }
@@ -117,6 +120,46 @@ fn TaskbarRow() -> Element {
     }
     #[cfg(not(windows))]
     rsx! {}
+}
+
+/// One press to the newest version older than this one, as the phone's Version rollback.
+#[component]
+pub fn Rollback() -> Element {
+    let offers = use_context::<Updates>();
+    let mut said = use_signal(|| "Install a previous version of Ciel".to_owned());
+    let mut asking = use_signal(|| false);
+    let find = use_callback(move |()| {
+        if *asking.peek() {
+            return;
+        }
+        asking.set(true);
+        said.set("Looking…".to_owned());
+        spawn(async move {
+            match tokio::task::spawn_blocking(|| updates::versions(CURRENT)).await {
+                Ok(Ok(all)) => {
+                    let mut older = all.into_iter();
+                    match older.find(|one| updates::is_newer(CURRENT, &one.version)) {
+                        Some(one) => {
+                            said.set(format!("Previous: Ciel {}", one.version));
+                            offers.offer(one, true);
+                        }
+                        None => said.set("No older version for this computer".to_owned()),
+                    }
+                }
+                Ok(Err(_)) => said.set("GitHub couldn’t be reached".to_owned()),
+                Err(_) => said.set("That stopped unexpectedly".to_owned()),
+            }
+            asking.set(false);
+        });
+    });
+    rsx! {
+        LinkRow {
+            lead: rsx! { Icon { name: "ArrowUturnBackward", size: 20 } },
+            title: "Version Rollback",
+            value: said(),
+            onclick: move |()| find.call(()),
+        }
+    }
 }
 
 /// Releases with an installer for this computer, to switch to any of them.

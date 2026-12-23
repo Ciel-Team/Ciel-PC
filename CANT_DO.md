@@ -72,6 +72,18 @@ Almost nothing is copied twice and no other languages are left. But three files 
 function or class (`PlaybackService` about 8,500 lines, `CielApp` 4,900, `SettingsScreen`
 2,500). Splitting them safely means retesting every screen, so I didn't.
 
+## Library and other screens, compared with the phone
+
+The phone has these and the computer doesn't:
+
+- Library: Subscriptions and Podcasts, Cached songs, WebDAV and SMB folders, pinning playlists.
+- Offline playlists, so signed out you can't make a playlist or save a Studio draft.
+- Importing a Spotify playlist from Library itself (Library › Spotify Playlists can import one).
+- Studio: More like this, Less like this, and the new-to-you, underground and energy controls.
+- Google Drive backup. A backup file can be saved and restored in Settings › Desktop.
+- Song recognition, lyrics translation, volume normalisation and skipping silence.
+- Reset Ciel doesn't delete your YouTube Music watch history; the phone's reset does.
+
 ## Not ported from the Electron screen
 
 - **Link chips in descriptions** (`DescriptionText.tsx`): web links in an artist's or album's
@@ -82,8 +94,6 @@ function or class (`PlaybackService` about 8,500 lines, `CielApp` 4,900, `Settin
 You asked for the Electron app's UI, and it has none of these. The code underneath is still
 there, so each can get a screen again.
 
-- Backup export, restore, and import from other music players
-- Studio (describe a playlist and get one)
 - The AI Models page (models now download when first needed)
 - Speed, pitch and keep-pitch controls (a value saved earlier still applies)
 - The visualizer

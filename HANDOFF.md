@@ -287,7 +287,7 @@ built; *Win* = Windows only. **State** is one of *ported*, *already implemented*
 | Watching folders for new files | Q `app/src/local/local_jobs.cpp` | no | none (read when the page opens) | none | none | n/a | not ported |
 | Downloads with quality, tags, lyrics, moving art; offline play | W `app/src/pages/DownloadsPage.tsx`, `desktop/src/downloads.ts`, `mediaTags.ts`; Q `app/src/offline/` | partly | `core/downloads/`, `runtime/downloading.rs` · `ui/pages/downloads` | internet | app, unit | all | ported |
 | Moving the download folder, offline playlists | E `src/ui/move_downloads.rs`, `offline_playlists.rs` | no | none | none | none | n/a | not ported |
-| Backup file, restore, import from other players | P `ciel-app/src/screens/backup.rs` | yes | `core/backup.rs`, `backup/players.rs` · none | none | unit | all | adapted: the screen is gone (Electron has none) |
+| Backup file, restore, import from other players | P `ciel-app/src/screens/backup.rs` | yes | `core/backup.rs`, `backup/players.rs` · none | none | unit | all | ported: Settings › Desktop › Backup |
 | Google Drive, WebDAV, SMB, remote transfers | none of the sources has them | no | none | none | none | n/a | not applicable |
 | Library sync between computers, playlist export | E `src/transfer/sync.rs`, `playlist_export.rs` | no | none | a service | none | n/a | not ported |
 | Spotify transfer by forged web token | E `src/transfer/spotify.rs` | no | none (import goes through Spotify's page) | forged token | none | n/a | blocked |
@@ -327,7 +327,7 @@ built; *Win* = Windows only. **State** is one of *ported*, *already implemented*
 | Installer and uninstaller | P `installer/ciel.nsi` | yes | `xtask/src/package.rs`, `installer/ciel.nsi` | NSIS | run over an existing install | Win | already implemented |
 | Song log for problems | W `app/src/playback/trackLog.ts` | yes | `runtime/player/tracklog.rs` | none | app | all | already implemented |
 | AI model downloads with checksums | P `ciel-app/src/models.rs`, `screens/ai_models.rs` | yes | `runtime/models.rs` · no settings page | a release | unit; real download untried | all | adapted: fetched when needed, the settings page is gone |
-| Studio playlist builder | P `ciel-app/src/screens/studio.rs`; E none | yes | `core/studio/`, `runtime/text_model.rs` · none | text model | unit | all | adapted: the screen is gone (Electron has none) |
+| Studio playlist builder | P `ciel-app/src/screens/studio.rs`; E none | yes | `core/studio/`, `runtime/text_model.rs` · none | text model | unit | all | ported: Library › Playlist Studio |
 | Settings, themes, palettes, accents, settings search | W `app/src/pages/*SettingsPage.tsx` | yes | `ui/pages/settings`, `ui/look.rs` | none | app | all | ported |
 | Reduced motion, high contrast, keyboard use | W styles and `app/src/lib/motion.ts` | yes | `ui/style`, `ui/look.rs` | system setting | reduced motion and contrast not tried; no screen reader test | all | ported |
 | Other languages (22) | E `src/i18n.rs`, `locales/` | no | none | translations for this UI | none | n/a | not ported: Ciel Desktop is English only |
