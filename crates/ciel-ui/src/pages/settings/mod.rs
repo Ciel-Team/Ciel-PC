@@ -32,7 +32,7 @@ use crate::{
     icons::Icon,
     nav::{Route, use_nav},
     state::use_runtime,
-    ui::devices::Phones,
+    ui::{devices::Phones, search_bar::ScrollSearchBar},
 };
 use kit::{FIRST_HEADING, Frame, GROUP, HEADING, LinkRow};
 
@@ -127,7 +127,7 @@ pub fn Settings() -> Element {
 
     rsx! {
         Frame { title: tr("Settings"), back: false,
-            div { class: "relative mb-3",
+            ScrollSearchBar { in_page: true,
                 form {
                     class: "relative flex items-center",
                     role: "search",

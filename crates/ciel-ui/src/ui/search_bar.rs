@@ -14,10 +14,16 @@ pub const SCRIPT: &str = r#"document.addEventListener('scroll', (e) => {
 }, true);"#;
 
 #[component]
-pub fn ScrollSearchBar(children: Element) -> Element {
+pub fn ScrollSearchBar(
+    /// For a bar that sits under a page's title rather than at its top.
+    #[props(default)]
+    in_page: bool,
+    children: Element,
+) -> Element {
+    let extra = if in_page { " ciel-in-page" } else { "" };
     rsx! {
         div {
-            class: "ciel-scroll-search",
+            class: "ciel-scroll-search{extra}",
             "data-variant": "default",
             "data-floating": "false",
             div { class: "ciel-scroll-search-inner", {children} }
