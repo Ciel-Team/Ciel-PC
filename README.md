@@ -1,52 +1,131 @@
-# Ciel
+# Ciel Desktop
 
-A music player for Windows, macOS and Linux, written in Rust. It is the desktop companion of
-[Ciel for Android and Android TV](https://github.com/diimhaze/Ciel).
+A desktop music player for Windows, macOS and Linux, written in Rust.
 
-- Home, Explore, Radio, Search and your Library, with or without a YouTube Music sign-in.
-- Lyrics, karaoke, mixes between songs and audio effects.
-- Playlist Studio and the Year by Year game.
-- AI music marked with a badge, by its label, its name or its sound, and hidden if you like.
-- Downloads and your own music files.
-- Wrapped: what you listened to, as stories and cards, to share as a picture or a GIF.
+- Browse Home, Explore, Radio, Search and your Library.
+- Listen to music with lyrics, karaoke, mixes and audio effects.
+- Create mixes in Playlist Studio and play the Year by Year game.
+- Find music, manage downloads and play your own local files.
+- See your listening year in Wrapped stories and cards.
 - Listen Together with friends using a party code.
-- Pair with the phone: control either one from the other and send files between them.
-- Bring in Spotify playlists and libraries from other players.
-- Back up to a file or to Google Drive.
+- Pair with a phone or TV to control playback and transfer files.
+- Import playlists and libraries from other music players.
+- Back up your data to a file or Google Drive.
 
-It is tested on Windows. The macOS (Apple silicon and Intel) and Linux versions are built from
-the same code but have not been tried on real machines yet. What is missing compared with the
-phone app is listed in [CANT_DO.md](CANT_DO.md).
+Ciel is still being developed. Windows 11 is the platform currently verified on a real machine;
+the macOS and Linux builds have not yet received the same hands-on testing. See
+[known limitations](CANT_DO.md) before relying on a feature or platform.
 
-## Get Ciel
+## Download
 
-Download the file for your system from [Releases](https://github.com/diimhaze/Ciel-PC/releases).
+Get the build for your system from [GitHub Releases](https://github.com/diimhaze/Ciel-PC/releases).
+
+Check the release notes for platform availability and known issues.
 
 ## Build from source
 
-You need the latest stable Rust.
+You need the latest stable Rust toolchain and a C compiler suitable for your platform.
+
+Clone the repository and start the desktop app:
 
 ```sh
 git clone https://github.com/diimhaze/Ciel-PC.git
 cd Ciel-PC
-cargo run --release -p ciel-ui   # build and start
-cargo xtask check                # formatting, lints and tests
-cargo xtask package              # the installer, in target/dist
+cargo run -p ciel-ui
 ```
 
-On Linux, install these first:
+### Platform dependencies
+
+**Windows**
+
+- Install the Microsoft C++ Build Tools (MSVC).
+- Windows 11 includes the WebView2 runtime used by the desktop UI.
+- Install [NSIS](https://nsis.sourceforge.io/) to build the Windows installer.
+
+**Linux**
+
+Install the development libraries used by the desktop UI and audio backends. On Debian or Ubuntu:
 
 ```sh
-sudo apt-get install libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libasound2-dev libxkbcommon-dev libwayland-dev
+sudo apt-get update
+sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev \
+  libayatana-appindicator3-dev librsvg2-dev libssl-dev libasound2-dev \
+  libxkbcommon-dev libwayland-dev
 ```
 
-On Windows, packaging also needs [NSIS](https://nsis.sourceforge.io/).
+**macOS**
 
-Some services need keys of your own, set as environment variables when building:
-`LASTFM_API_KEY` and `LASTFM_SECRET` for Last.fm, `CIEL_GOOGLE_CLIENT_ID` and
-`CIEL_GOOGLE_CLIENT_SECRET` for the Google Drive backup. Without them Ciel asks for the keys in
-Settings.
+Install the Xcode command-line tools:
+
+```sh
+xcode-select --install
+```
+
+### Check, test and package
+
+Run the project's complete local check:
+
+```sh
+cargo xtask check
+```
+
+The underlying checks can also be run separately:
+
+```sh
+cargo fmt --all --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+```
+
+Create distributable packages in `target/dist`:
+
+```sh
+cargo xtask package
+```
+
+Stop any running copy of Ciel before packaging on Windows, because the operating system may
+lock the executable. If NSIS is not installed in its usual location, set `MAKENSIS` to the
+path of `makensis.exe`.
+
+## Optional service credentials
+
+Some integrations can use credentials supplied at build time:
+
+| Environment variable | Used for |
+| --- | --- |
+| `LASTFM_API_KEY` | Last.fm integration |
+| `LASTFM_SECRET` | Last.fm integration |
+| `CIEL_GOOGLE_CLIENT_ID` | Google Drive backup |
+| `CIEL_GOOGLE_CLIENT_SECRET` | Google Drive backup |
+
+These are optional for building and running the app. When they are not supplied, Ciel can ask
+for the relevant credentials in Settings. Never commit real keys, OAuth secrets, signing keys
+or personal configuration files.
+
+## Project layout
+
+The Rust workspace is split into focused crates:
+
+| Path | Responsibility |
+| --- | --- |
+| `crates/ciel-ui` | Desktop interface and application entry point |
+| `crates/ciel-runtime` | Playback runtime, sessions, downloads and device coordination |
+| `crates/ciel-core` | Music sources, library data, lyrics, settings and protocols |
+| `crates/ciel-audio` | Audio decoding, mixing, analysis and effects |
+| `crates/ciel-platform` | Operating-system integrations and device capabilities |
+| `xtask` | Development checks and packaging tasks |
+| `installer` | Platform installer resources |
+
+## Project documentation
+
+- [Known limitations](CANT_DO.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Support](SUPPORT.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+- [Code of conduct](CODE_OF_CONDUCT.md)
 
 ## License
 
-[GNU GPL version 3](LICENSE).
+Ciel is licensed under the [GNU General Public License v3.0](LICENSE). Third-party components
+and assets may have additional terms; see [third-party notices](THIRD_PARTY_NOTICES.md).
