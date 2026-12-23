@@ -143,6 +143,7 @@ pub fn artist(id: &str, reply: &Value) -> ArtistPage {
         description: description(&header["description"]),
         hero_image: artwork(header),
         audience: audience(header),
+        subscribed: header["subscriptionButton"]["subscribeButtonRenderer"]["subscribed"] == true,
         top_songs: tracks(&top["contents"]),
         top_songs_see_all: see_all(top),
         shelves: shelves(&reply["contents"]),
@@ -155,7 +156,7 @@ fn audience(header: &Value) -> Option<String> {
         .or_else(|| filled(text(&subscribers["subscriberCountText"])))
 }
 
-/// YouTube sends the best match, then every kind mixed together. This groups them by kind.
+/// YouTube sends the best match, then all kinds mixed. This groups them by kind.
 pub fn search(reply: &Value) -> SearchResults {
     let mut results = SearchResults::default();
     let sections = find(&reply["contents"], "sectionListRenderer");

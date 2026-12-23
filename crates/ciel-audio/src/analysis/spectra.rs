@@ -1,6 +1,6 @@
-//! What the two models hear: Beat This!'s log-mel spectrogram and open-unmix's linear
-//! one, from Ciel Android's `mel_spectrogram.cpp` and `vocal_spectrogram.cpp`. Every
-//! constant is the networks' training data's, so none may change.
+//! Turns sound into what the two models read: a log-mel spectrogram for Beat This! and a
+//! linear one for open-unmix. The constants match the models' training data, so do not
+//! change them.
 //
 // Ported from Orchard (https://github.com/SFG5453/Orchard) by way of Ciel Android.
 // Copyright (C) 2026 SFG545 (original Orchard implementation)
@@ -39,7 +39,7 @@ impl Complex {
     }
 }
 
-/// Radix-2 and in place, as the native code, so the numbers round the same way.
+/// The same method as the original code, so the numbers round the same way.
 pub(crate) fn fft(values: &mut [Complex]) {
     let size = values.len();
     let mut swapped = 0;
@@ -81,14 +81,14 @@ pub(crate) fn fft(values: &mut [Complex]) {
     }
 }
 
-/// Periodic, as `torch.hann_window`.
+/// The same window as `torch.hann_window`.
 fn hann(size: usize) -> Vec<f64> {
     (0..size)
         .map(|i| 0.5 - 0.5 * (2.0 * PI * i as f64 / size as f64).cos())
         .collect()
 }
 
-/// `torch.stft(center=True, pad_mode="reflect")`.
+/// The same as `torch.stft(center=True, pad_mode="reflect")`.
 fn reflect(samples: &[f32], pad: usize) -> Vec<f32> {
     let mut out = Vec::with_capacity(samples.len() + 2 * pad);
     out.extend((1..=pad).rev().map(|i| samples[i]));
@@ -97,7 +97,7 @@ fn reflect(samples: &[f32], pad: usize) -> Vec<f32> {
     out
 }
 
-/// Each frame's spectrum's sizes, frame after frame.
+/// How loud each frequency is, one frame after another.
 fn frames(samples: &[f32], size: usize, hop: usize, mut each: impl FnMut(usize, &[f64])) -> usize {
     let pad = size / 2;
     if samples.len() <= pad + 1 {
@@ -200,13 +200,12 @@ pub fn beat_spectrogram(samples: &[f32]) -> (Vec<f32>, usize) {
     (values, count)
 }
 
-/// Sizes laid out `[channel][bin][frame]`, as the vocal model takes them, from stereo
-/// at 44.1 kHz.
+/// Laid out `[channel][bin][frame]`, as the vocal model takes them, from 44.1 kHz stereo.
 pub fn vocal_spectrogram(left: &[f32], right: &[f32]) -> (Vec<f32>, usize) {
     if left.len() != right.len() || left.len() <= VOCAL_FFT / 2 + 1 {
         return (Vec::new(), 0);
     }
-    // The padded length less one window is the length itself.
+    // Padding adds one window, so the frame count depends only on the length.
     let count = left.len() / VOCAL_HOP + 1;
     let mut values = vec![0f32; 2 * VOCAL_BINS * count];
     for (channel, samples) in [left, right].into_iter().enumerate() {

@@ -9,7 +9,7 @@ use std::{
 use anyhow::{Context, Result};
 use serde_json::{Map, Value};
 
-/// How 2.x lays a file out, kept so a file changes only where a value did.
+/// Version 2's file layout, so the file only changes where a value did.
 #[derive(Clone, Copy)]
 pub enum Layout {
     Pretty,
@@ -24,7 +24,8 @@ pub struct JsonFile {
 }
 
 impl JsonFile {
-    /// A missing file is empty. A damaged one is set aside as `<name>.damaged`, not lost.
+    /// A missing file reads as empty. A damaged one is renamed to `<name>.damaged`, not
+    /// deleted.
     pub fn open(path: PathBuf, layout: Layout) -> Result<Self> {
         let values = match fs::read(&path) {
             Ok(bytes) => match serde_json::from_slice(&bytes) {

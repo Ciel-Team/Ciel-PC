@@ -1,8 +1,8 @@
-//! The genres and moods Studio knows, and how lively each mood is: the phone's `Lexicon.kt`.
+//! The genres and moods Studio knows, and how lively each mood is. Matches the phone app.
 
 use std::sync::LazyLock;
 
-const GENRES: &[&str] = &[
+pub(crate) const GENRES: &[&str] = &[
     "alternative r&b",
     "alternative rnb",
     "alt r&b",

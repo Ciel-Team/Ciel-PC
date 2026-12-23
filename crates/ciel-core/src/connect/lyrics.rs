@@ -1,5 +1,4 @@
-//! Lyrics asked of the phone, as 2.x asks them (`askPhoneForLyrics`): its own lookup,
-//! finished or in flight, saves the computer one of its own.
+//! Asks the phone for lyrics, which saves this computer its own search.
 
 use serde::{Deserialize, Serialize};
 
@@ -38,7 +37,7 @@ pub struct WireLine {
     pub alignment: String,
 }
 
-/// The phone's names for the sources, in [`Source::ALL`]'s order (`LanConnect.kt`).
+/// The phone's names for the sources, in [`Source::ALL`]'s order.
 const NAMES: [&str; 11] = [
     "lrc-red",
     "bini",

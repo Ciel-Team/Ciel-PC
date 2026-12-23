@@ -1,4 +1,4 @@
-//! 2.x's own cases, so both versions agree on what is the same song.
+//! Version 2's test cases, so both versions agree on what counts as the same song.
 
 use super::*;
 

@@ -1,5 +1,4 @@
-//! What the feed's countries change about the moods, as today's livePicks.ts: the season,
-//! and which of a mood's shelves is the country's own.
+//! How the feed's countries change the moods: the season, and each country's own shelves.
 
 use super::When;
 
@@ -11,8 +10,8 @@ const NORTHERN: &[&str] = &[
     "IN", "PK", "BD", "MX",
 ];
 
-/// Whether it is summer in `countries` (the feed's, else this computer's), when they all
-/// share a half of the world, as today's isSummer.
+/// Whether it is summer in `countries` (the feed's, or this computer's), when they are
+/// all in the same half of the world.
 pub fn is_summer(now: When, countries: &[String]) -> bool {
     let all = |side: &[&str]| {
         !countries.is_empty() && countries.iter().all(|c| side.contains(&c.as_str()))
@@ -21,7 +20,7 @@ pub fn is_summer(now: When, countries: &[String]) -> bool {
         || (all(NORTHERN) && (6..=8).contains(&now.month))
 }
 
-/// Words in a shelf's title that make it the country's own, as today's moodRegionHints.
+/// Words in a shelf's title that make it the country's own, as the web app does.
 pub(super) fn regional_words(country: &str) -> &'static [&'static str] {
     match country {
         "IN" => &["bollywood", "indian", "hindi", "punjabi", "desi"],

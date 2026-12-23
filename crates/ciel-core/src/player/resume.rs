@@ -1,4 +1,4 @@
-//! Picks up where the listener left off, from the same `playback.json` as 2.x.
+//! Picks up where the listener left off, from the same `playback.json` as version 2.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -8,7 +8,7 @@ use crate::{model::Track, store::JsonFile};
 
 /// How many earlier songs are remembered.
 const RECENT: usize = 12;
-/// What 2.x calls the account when nobody is signed in.
+/// What version 2 calls the account when nobody is signed in.
 pub const ANONYMOUS: &str = "anonymous";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -62,7 +62,7 @@ impl Resume {
             self.recent_video_ids = recent;
             self.last_yt_video_id = self.last_yt_video_id.or(before.last_yt_video_id);
         }
-        self.saved_at = crate::youtube::now() * 1000;
+        self.saved_at = crate::unix_ms();
         for key in ["aliasVideoIds", "recentVideoIds"] {
             file.remove(key);
         }

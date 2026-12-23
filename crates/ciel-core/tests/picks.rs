@@ -1,4 +1,4 @@
-//! Home's Picked for you, built as today's app builds it.
+//! Home's "Picked for you", built the way the web app builds it.
 
 use ciel_core::{
     model::{ArtistPage, Item, Kind, Layout, Named, Shelf, Track},
@@ -33,6 +33,7 @@ fn artist(id: &str, name: &str, albums: Vec<Item>) -> ArtistPage {
         description: None,
         hero_image: None,
         audience: None,
+        subscribed: false,
         top_songs: vec![Track {
             video_id: format!("{id}-song"),
             ..Default::default()

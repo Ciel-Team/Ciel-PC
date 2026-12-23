@@ -44,7 +44,7 @@ pub(super) fn average(values: &[f64], start: usize, end: usize) -> f64 {
     values[start..end].iter().sum::<f64>() / (end - start) as f64
 }
 
-/// Root-mean-square levels over windows. The squares are single precision, as there.
+/// Loudness (RMS) over short windows. Single precision, to match the original.
 pub(super) fn levels(samples: &[f32], size: usize) -> Vec<f64> {
     samples
         .chunks(size)
@@ -155,7 +155,7 @@ pub(super) fn envelope(samples: &[f32], rate: f64, duration: f64) -> Envelope {
     result
 }
 
-/// Where the song drops away before a last gap of silence: the energy cliff.
+/// Where the song drops away before a final silence.
 pub(super) fn mix_out_time(samples: &[f32], rate: f64, duration: f64, envelope: &Envelope) -> f64 {
     const WINDOW: f64 = 0.05;
     let levels = levels(samples, 1usize.max((rate * WINDOW) as usize));

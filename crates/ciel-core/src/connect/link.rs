@@ -1,6 +1,6 @@
-//! One connection to a phone, as 2.x's `link.ts`: this computer dials, the phone
-//! listens. Hello both ways, then either the pairing (a code on both screens) or a
-//! sealed Ready that proves a key both kept; after that every frame is sealed.
+//! One connection to a phone: this computer connects, the phone listens. Both say hello,
+//! then either pair (a code on both screens) or prove they already share a key. Every
+//! message after that is encrypted.
 
 use std::{
     net::TcpStream,
@@ -212,7 +212,8 @@ impl Greeting {
         }
     }
 
-    /// A new phone: `code` is told the six digits both screens show; the key to keep comes back with the link.
+    /// A new phone: `code` is told the six digits both screens show; the key to keep
+    /// comes back with the link.
     pub fn pair(
         mut self,
         own: &Own,

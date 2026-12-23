@@ -1,4 +1,4 @@
-//! A description read into a brief by rules: the phone's `RuleIntentParser`.
+//! Turns a description into a brief using rules, like the phone app.
 
 use std::sync::LazyLock;
 

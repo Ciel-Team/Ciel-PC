@@ -150,7 +150,7 @@ pub fn lrc_red(web: &Web, query: &Query) -> Option<Vec<Line>> {
     (known.as_ref() != Some(&url)).then(|| read(&url))?
 }
 
-// BiniLyrics: names the recording, and points at the same files.
+// BiniLyrics identifies the recording and links to the same files.
 
 pub fn identify(web: &Web, query: &Query) -> Option<Hit> {
     #[derive(Deserialize)]
@@ -178,7 +178,7 @@ pub fn bini(web: &Web, query: &Query, known: Option<Hit>) -> Option<Vec<Line>> {
     Some(ttml::read(&web.file(&hit.file?)?))
 }
 
-// BetterLyrics: Apple's timings, or QQ Music's with `qq/`.
+// BetterLyrics: Apple's timings, or QQ Music's when the id starts with `qq/`.
 
 pub fn better_lyrics(web: &Web, query: &Query, from: &str) -> Option<Vec<Line>> {
     let asked = [

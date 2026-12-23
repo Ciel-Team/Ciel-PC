@@ -1,5 +1,5 @@
-//! The backup beat finder, Ciel Android's `tempo_analysis.cpp`: spectral flux, its
-//! autocorrelation for the tempo, then a tracker that follows the beats it predicts.
+//! A backup beat finder for when the model cannot run: find where the energy rises, work
+//! out the tempo, then follow the beats. Matches Ciel Android.
 //
 // Ported from Orchard (https://github.com/SFG5453/Orchard) by way of Ciel Android.
 // Copyright (C) 2026 SFG545 (original Orchard implementation)
@@ -10,6 +10,9 @@
 use std::f64::consts::PI;
 
 use super::spectra::{Complex, fft};
+
+mod beats;
+use beats::beat_grid;
 
 const MAX_ENVELOPE_SECONDS: f64 = 1200.0;
 const MAX_TEMPO_SEARCH_SECONDS: f64 = 180.0;
@@ -51,7 +54,7 @@ fn normalize(envelope: &mut [f64], frames_per_second: f64) {
     }
 }
 
-/// Rising spectral energy, all of it and under 150 Hz, 344 frames a second at 44.1 kHz.
+/// Rises in energy, overall and below 150 Hz, 344 frames a second at 44.1 kHz.
 fn onsets(samples: &[f32], rate: f64) -> (Vec<f64>, Vec<f64>) {
     let most = samples.len().min((rate * MAX_ENVELOPE_SECONDS) as usize);
     if most < FRAME {
@@ -124,7 +127,7 @@ fn metrical_prior(bpm: f64) -> f64 {
     (-0.5 * octaves * octaves).exp()
 }
 
-/// The vertex of a parabola through three neighbours, half a step at most either way.
+/// The peak of a curve through three points, at most half a step either way.
 fn vertex(left: f64, centre: f64, right: f64) -> f64 {
     let denominator = left - 2.0 * centre + right;
     if denominator.abs() > 1e-9 {
@@ -134,72 +137,93 @@ fn vertex(left: f64, centre: f64, right: f64) -> f64 {
     }
 }
 
-/// The best of the first `lag` frames to count beats from, and how strong it is.
-fn phase(envelope: &[f64], lag: f64, limit: usize) -> (i64, f64) {
-    let count = 1i64.max(lag.round() as i64);
-    let end = limit.min(envelope.len()) as f64;
-    let (mut best, mut best_score) = (0, -1.0);
-    for phase in 0..count {
-        let (mut score, mut beats) = (0.0, 0);
-        let mut position = phase as f64;
-        while position < end {
-            score += sample(envelope, position);
-            beats += 1;
-            position += lag;
-        }
-        score /= f64::from(1.max(beats));
-        if score > best_score {
-            (best_score, best) = (score, phase);
-        }
-    }
-    (best, best_score)
+/// How well each beat length, in frames, fits the onsets.
+struct Lags {
+    shortest: i64,
+    longest: i64,
+    scores: Vec<f64>,
+    best: i64,
+    /// `best`, placed between frames.
+    refined: f64,
 }
 
-/// Beats in frames from `first`, each following the strongest onset near where it was
-/// expected, and the intervals it settled on.
-fn track(envelope: &[f64], first: f64, start_lag: f64, last_frame: f64) -> (Vec<f64>, Vec<f64>) {
-    const PHASE_GAIN: f64 = 0.20;
-    const INTERVAL_GAIN: f64 = 0.01;
-    let (radius, drift) = (start_lag * 0.25, start_lag * 0.03);
-    let end = envelope.len() as f64 - 1.0;
-    let (mut beats, mut intervals) = (Vec::new(), Vec::new());
-    let (mut position, mut interval) = (first, start_lag);
-    while position <= last_frame + 1e-6 {
-        beats.push(position.max(0.0));
-        let predicted = position + interval;
-        if predicted > last_frame + 1e-6 {
-            break;
+fn strongest_lag(envelope: &[f64], frames_per_second: f64) -> Lags {
+    let limit = envelope
+        .len()
+        .min((frames_per_second * MAX_TEMPO_SEARCH_SECONDS) as usize);
+    let shortest = 2i64.max((frames_per_second * 60.0 / 200.0).floor() as i64);
+    let longest = (frames_per_second * 60.0 / 70.0).ceil() as i64;
+    let mut scores = vec![0.0; longest as usize + 1];
+    let mut best = shortest;
+    for lag in shortest..=longest {
+        let bpm = frames_per_second * 60.0 / lag as f64;
+        let prior = (-((bpm - 118.0) / 75.0).powi(2)).exp();
+        scores[lag as usize] = correlation(envelope, lag, limit)
+            + 0.42 * correlation(envelope, lag * 2, limit)
+            + 0.08 * prior;
+        if scores[lag as usize] > scores[best as usize] {
+            best = lag;
         }
-        if predicted + radius < end {
-            let (mut best_value, mut best_offset) = (-1.0, 0.0);
-            let (low, high) = (
-                (predicted - radius).floor() as i64,
-                (predicted + radius).ceil() as i64,
-            );
-            let mut frame = low.max(0);
-            while frame <= high && frame < envelope.len() as i64 {
-                if envelope[frame as usize] > best_value {
-                    (best_value, best_offset) = (envelope[frame as usize], frame as f64);
-                }
-                frame += 1;
-            }
-            if best_value > 0.15 {
-                let index = best_offset as usize;
-                if index > 0 && index + 1 < envelope.len() {
-                    best_offset +=
-                        vertex(envelope[index - 1], envelope[index], envelope[index + 1]);
-                }
-                let error = best_offset - predicted;
-                position = predicted + PHASE_GAIN * error;
-                interval =
-                    (interval + INTERVAL_GAIN * error).clamp(start_lag - drift, start_lag + drift);
-                intervals.push(interval);
-                continue;
-            }
-        }
-        position = predicted;
     }
-    (beats, intervals)
+    // Half or double the best tempo may be what a listener would tap.
+    let (mut best_metrical, mut metrical_lag) = (-1.0, best);
+    for ratio in [0.5, 1.0, 2.0] {
+        let candidate = (best as f64 * ratio).round() as i64;
+        if candidate < shortest || candidate > longest {
+            continue;
+        }
+        let bpm = frames_per_second * 60.0 / candidate as f64;
+        let score = correlation(envelope, candidate, limit) * metrical_prior(bpm);
+        if score > best_metrical {
+            (best_metrical, metrical_lag) = (score, candidate);
+        }
+    }
+    let best = metrical_lag;
+    let mut refined = best as f64;
+    if best > shortest && best < longest {
+        let [left, centre, right] = [-1, 0, 1].map(|d| correlation(envelope, best + d, limit));
+        refined += vertex(left, centre, right);
+    }
+    Lags {
+        shortest,
+        longest,
+        scores,
+        best,
+        refined,
+    }
+}
+
+impl Lags {
+    /// Confident when the fit is strong, on the beat, and well ahead of the next best.
+    fn confidence(&self, phase_score: f64) -> f64 {
+        let mut runner_up = 0.0f64;
+        for lag in self.shortest..=self.longest {
+            if (lag - self.best).abs() > 2 {
+                runner_up = runner_up.max(self.scores[lag as usize]);
+            }
+        }
+        let best = self.scores[self.best as usize];
+        let separation = (best - runner_up) / best.max(0.05);
+        (0.35 * best + 0.35 * phase_score + 0.3 * separation.max(0.0)).clamp(0.0, 1.0)
+    }
+}
+
+/// Which of every four beats starts the bar: the one with the most bass.
+fn downbeat_offset(beats: &[f64], envelope: &[f64], low: &[f64], frames_per_second: f64) -> usize {
+    let (mut best_offset, mut best_score) = (0, -1.0);
+    for offset in 0..4 {
+        let (mut low_score, mut full_score, mut count) = (0.0, 0.0, 0);
+        for beat in beats.iter().take(256).skip(offset).step_by(4) {
+            low_score += sample(low, beat * frames_per_second);
+            full_score += sample(envelope, beat * frames_per_second);
+            count += 1;
+        }
+        let score = (low_score + 0.4 * full_score) / f64::from(1.max(count));
+        if score > best_score {
+            (best_score, best_offset) = (score, offset);
+        }
+    }
+    best_offset
 }
 
 /// The tempo and beats of mono sound, or nothing when none is between 60 and 220 BPM.
@@ -209,118 +233,35 @@ pub fn tempo(samples: &[f32], rate: f64, duration: f64, audible_start: f64) -> O
         return None;
     }
     let frames_per_second = rate / HOP as f64;
-    let limit = envelope
-        .len()
-        .min((frames_per_second * MAX_TEMPO_SEARCH_SECONDS) as usize);
-    let shortest = 2i64.max((frames_per_second * 60.0 / 200.0).floor() as i64);
-    let longest = (frames_per_second * 60.0 / 70.0).ceil() as i64;
-    let mut scores = vec![0.0; longest as usize + 1];
-    let mut best_lag = shortest;
-    for lag in shortest..=longest {
-        let bpm = frames_per_second * 60.0 / lag as f64;
-        let prior = (-((bpm - 118.0) / 75.0).powi(2)).exp();
-        scores[lag as usize] = correlation(&envelope, lag, limit)
-            + 0.42 * correlation(&envelope, lag * 2, limit)
-            + 0.08 * prior;
-        if scores[lag as usize] > scores[best_lag as usize] {
-            best_lag = lag;
-        }
-    }
-    let (mut best_metrical, mut metrical_lag) = (-1.0, best_lag);
-    for ratio in [0.5, 1.0, 2.0] {
-        let candidate = (best_lag as f64 * ratio).round() as i64;
-        if candidate < shortest || candidate > longest {
-            continue;
-        }
-        let bpm = frames_per_second * 60.0 / candidate as f64;
-        let score = correlation(&envelope, candidate, limit) * metrical_prior(bpm);
-        if score > best_metrical {
-            (best_metrical, metrical_lag) = (score, candidate);
-        }
-    }
-    best_lag = metrical_lag;
-    let mut lag = best_lag as f64;
-    if best_lag > shortest && best_lag < longest {
-        let [left, centre, right] = [-1, 0, 1].map(|d| correlation(&envelope, best_lag + d, limit));
-        lag += vertex(left, centre, right);
-    }
-    let anchor = |phase: i64, lag: f64| {
-        let interval = lag / frames_per_second;
-        let mut first = phase as f64 / frames_per_second;
-        while first + interval < audible_start - 0.15 {
-            first += interval;
-        }
-        while first > audible_start + interval {
-            first -= interval;
-        }
-        first.max(0.0)
-    };
-    let (mut best_phase, mut phase_score) = phase(
+    let lags = strongest_lag(&envelope, frames_per_second);
+    let grid = beat_grid(
         &envelope,
-        lag,
-        (frames_per_second * PHASE_SEARCH_SECONDS) as usize,
+        lags.refined,
+        frames_per_second,
+        duration,
+        audible_start,
     );
-    let mut first_beat = anchor(best_phase, lag);
-    let last_frame = duration * frames_per_second;
-    let learning = track(&envelope, first_beat * frames_per_second, lag, last_frame);
-    let mut beats = learning.0;
-    if learning.1.len() >= 8 {
-        let mut sorted = learning.1;
-        let middle = sorted.len() / 2;
-        let locked = *sorted.select_nth_unstable_by(middle, f64::total_cmp).1;
-        if locked > 0.0 {
-            lag = locked;
-        }
-        (best_phase, phase_score) = phase(&envelope, lag, envelope.len());
-        first_beat = anchor(best_phase, lag);
-        beats = track(&envelope, first_beat * frames_per_second, lag, last_frame).0;
+    let bpm = frames_per_second * 60.0 / grid.lag;
+    if !bpm.is_finite() || !(60.0..=220.0).contains(&bpm) {
+        return None;
     }
-    let mut beats: Vec<f64> = beats
+    let mut beats: Vec<f64> = grid
+        .beats
         .iter()
         .map(|frame| frame / frames_per_second)
         .collect();
-    let bpm = frames_per_second * 60.0 / lag;
-    let (mut downbeat_offset, mut downbeat_score) = (0, -1.0);
-    for offset in 0..4 {
-        let (mut low_score, mut full_score, mut count) = (0.0, 0.0, 0);
-        for beat in beats.iter().take(256).skip(offset).step_by(4) {
-            low_score += sample(&low, beat * frames_per_second);
-            full_score += sample(&envelope, beat * frames_per_second);
-            count += 1;
-        }
-        let score = (low_score + 0.4 * full_score) / f64::from(1.max(count));
-        if score > downbeat_score {
-            (downbeat_score, downbeat_offset) = (score, offset);
-        }
-    }
-    // Each frame is heard at its middle.
+    let offset = downbeat_offset(&beats, &envelope, &low, frames_per_second);
+    // Each frame counts at its middle.
     let centre = FRAME as f64 / (2.0 * rate);
     for beat in &mut beats {
         *beat += centre;
     }
-    let downbeats = beats
-        .iter()
-        .skip(downbeat_offset)
-        .step_by(4)
-        .copied()
-        .collect();
-    let mut runner_up = 0.0f64;
-    for lag in shortest..=longest {
-        if (lag - best_lag).abs() > 2 {
-            runner_up = runner_up.max(scores[lag as usize]);
-        }
-    }
-    let best = scores[best_lag as usize];
-    let separation = (best - runner_up) / best.max(0.05);
-    let confidence = (0.35 * best + 0.35 * phase_score + 0.3 * separation.max(0.0)).clamp(0.0, 1.0);
-    if !bpm.is_finite() || !(60.0..=220.0).contains(&bpm) {
-        return None;
-    }
+    let downbeats = beats.iter().skip(offset).step_by(4).copied().collect();
     Some(Tempo {
         bpm,
         beat_interval: 60.0 / bpm,
-        first_beat: first_beat + centre,
-        confidence,
+        first_beat: grid.first_beat + centre,
+        confidence: lags.confidence(grid.phase_score),
         beats,
         downbeats,
     })

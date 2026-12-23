@@ -1,5 +1,5 @@
-//! Finds a song's lyrics. Every provider is asked at the same moment, and their answers are
-//! taken in the chosen order, so a quick one never beats a better one.
+//! Finds a song's lyrics. All providers are asked at once, but answers are taken in the
+//! chosen order, so a fast answer never beats a better one.
 
 mod by_line;
 mod envelope;
@@ -76,7 +76,7 @@ pub struct Finder {
 }
 
 impl Finder {
-    /// Takes seconds, so call it away from the window.
+    /// Takes seconds, so call it off the interface thread.
     pub fn find(
         &self,
         youtube: Option<&YouTube>,

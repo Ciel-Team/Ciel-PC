@@ -1,8 +1,8 @@
-//! Add-ons: servers the person adds themselves, which search and play songs. Each answers
-//! `/manifest.json`, `/search?q=` and `/stream/{id}` with JSON. Ciel comes with none.
+//! Add-ons: servers the user adds, which search for and play songs. Each answers
+//! `/manifest.json`, `/search?q=` and `/stream/{id}` with JSON. Ciel ships with none.
 //!
-//! shortcut: songs sent in pieces (HLS, DASH) don't play, and add-ons that ask for Ciel's
-//! verification are refused. Build either once somebody's own server needs it.
+//! shortcut: song files are requested without Ciel's headers. Add them if a server needs
+//! them.
 
 use std::{
     collections::HashMap,
@@ -13,30 +13,45 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use ureq::{Agent, http::Response};
+use ureq::Agent;
 use url::Url;
 
 use crate::model::{Named, Track};
 
-/// A song's id is this, its add-on's id, `::`, and what the add-on calls it.
+mod fetch;
+mod file;
+mod format;
+mod health;
+mod manifest;
+mod takeover;
+pub mod verify;
+
+pub use fetch::{RELAY, Relay, relayed_by};
+pub use file::File;
+pub use file::File as CopyFile;
+pub use format::Format;
+pub use health::{Checked, Health};
+pub use takeover::{Choices, Found};
+
+/// A song id is this, the add-on's id, `::`, and the add-on's own id for it.
 pub const MARK: &str = "src:";
 /// An add-on may take half a minute before it answers at all.
 const PATIENCE: Duration = Duration::from_secs(45);
 /// A word most catalogues have, to try a server that doesn't describe itself.
 const COMMON: &str = "music";
 
-/// As 2.x saves it.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// In version 2's saved format.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Addon {
     pub id: String,
     #[serde(default)]
     pub label: String,
-    /// May hold a private token, so it is saved sealed and never shown whole.
+    /// May contain a private token, so it is stored encrypted and never shown in full.
     pub base_url: String,
     #[serde(default = "yes")]
     pub enabled: bool,
-    /// What 2.x knows and this doesn't use.
+    /// Fields version 2 saves that this app does not use.
     #[serde(flatten)]
     pub other: Map<String, Value>,
 }
@@ -67,7 +82,9 @@ pub fn parts(id: &str) -> Option<(&str, &str)> {
 
 pub struct Addons {
     agent: Agent,
-    /// What every question to a server carries, by its address.
+    /// Ciel's device verification, for servers that require it.
+    pub verify: verify::Verify,
+    /// The headers every request to a server carries, by address.
     settings: Mutex<HashMap<String, Vec<(String, String)>>>,
     /// Songs whose search result already said where they are.
     places: Mutex<HashMap<String, String>>,
@@ -81,6 +98,7 @@ impl Default for Addons {
             .http_status_as_error(false);
         Self {
             agent: agent.build().into(),
+            verify: verify::Verify::default(),
             settings: Mutex::default(),
             places: Mutex::default(),
         }
@@ -117,7 +135,7 @@ impl Addons {
             }
             Err(problem) => problem,
         };
-        // Some servers don't describe themselves, but still answer.
+        // Some servers do not describe themselves but still work.
         let tried = self.ask(&address(&base, &["search"], &[("q", COMMON)]));
         match tried.is_ok_and(|answer| answer["tracks"].is_array()) {
             true => Ok(addon(String::new())),
@@ -126,37 +144,75 @@ impl Addons {
     }
 
     pub fn search(&self, addon: &Addon, words: &str) -> Result<Vec<Track>> {
-        let base = tidy(&addon.base_url)?;
-        let settings = self.settings(&base);
-        let mut asked: Vec<_> = settings.iter().map(|(a, b)| (&**a, &**b)).collect();
-        asked.push(("q", words));
-        let answer = self.ask(&address(&base, &["search"], &asked))?;
-        let rows = answer["tracks"].as_array();
-        let rows = rows.context("The addon sent something unreadable")?;
-        let mut places = self.places.lock().unwrap_or_else(PoisonError::into_inner);
-        let songs = rows.iter().filter_map(|row| {
-            let song = track(addon, row)?;
-            if let Some(place) = filled(&row["streamURL"]) {
-                places.insert(song.video_id.clone(), place);
-            }
-            Some(song)
-        });
-        Ok(songs.collect())
+        let rows = self.rows(addon, words)?;
+        Ok(rows.iter().filter_map(|row| track(addon, row)).collect())
     }
 
-    /// The sound of a song from [`Addons::search`].
+    /// The raw answer to a search. Rows that include a sound address are remembered.
+    fn rows(&self, addon: &Addon, words: &str) -> Result<Vec<Value>> {
+        let base = tidy(&addon.base_url)?;
+        let settings = self.params(addon, &base);
+        let mut asked: Vec<_> = settings.iter().map(|(a, b)| (&**a, &**b)).collect();
+        asked.push(("q", words));
+        let mut answer = self.ask(&address(&base, &["search"], &asked))?;
+        let Value::Array(rows) = answer["tracks"].take() else {
+            bail!("The addon sent something unreadable");
+        };
+        let mut places = self.places.lock().unwrap_or_else(PoisonError::into_inner);
+        for row in &rows {
+            if let (Some(song), Some(place)) = (track(addon, row), filled(&row["streamURL"])) {
+                places.insert(song.video_id, place);
+            }
+        }
+        drop(places);
+        Ok(rows)
+    }
+
+    /// The sound for a song from [`Addons::search`].
     pub fn open(&self, addon: &Addon, id: &str) -> Result<File> {
+        let (mut file, _) = self.stream(addon, id)?;
+        file.ready()?;
+        Ok(file)
+    }
+
+    /// The same, plus what the add-on says about its quality.
+    fn stream(&self, addon: &Addon, id: &str) -> Result<(File, Format)> {
         let (_, own) = parts(id).context("not an addon’s song")?;
         let base = tidy(&addon.base_url)?;
-        let settings = self.settings(&base);
+        let settings = self.params(addon, &base);
         let asked: Vec<_> = settings.iter().map(|(a, b)| (&**a, &**b)).collect();
         let found = self
             .ask(&address(&base, &["stream", own], &asked))
-            .and_then(|answer| place(&answer));
+            .and_then(|answer| {
+                let place = place(&answer)?;
+                let format = Format::read(&answer, &place);
+                let pieces = manifest::kind(&answer, &place);
+                Ok((place, format, pieces))
+            });
         let places = self.places.lock().unwrap_or_else(PoisonError::into_inner);
         let known = places.get(id).cloned();
         drop(places);
-        File::open(self.agent.clone(), found.or_else(|why| known.ok_or(why))?)
+        let (place, format, pieces) = found.or_else(|why| {
+            let place = known.ok_or(why)?;
+            let format = Format::read(&Value::Null, &place);
+            let pieces = manifest::kind(&Value::Null, &place);
+            Ok::<_, anyhow::Error>((place, format, pieces))
+        })?;
+        let file = match pieces {
+            Some(kind) => File::in_pieces(self.agent.clone(), place, kind),
+            None => File::open(self.agent.clone(), place)?,
+        };
+        Ok((file, format))
+    }
+
+    /// The add-on's settings, with the quality picked for it.
+    fn params(&self, addon: &Addon, base: &Url) -> Vec<(String, String)> {
+        let mut settings = self.settings(base);
+        if let Some(picked) = addon.other.get("pickedQuality").and_then(Value::as_str) {
+            settings.retain(|(key, _)| key != "quality");
+            settings.push(("quality".into(), picked.into()));
+        }
+        settings
     }
 
     /// The add-on's own defaults, and its best quality.
@@ -165,7 +221,7 @@ impl Addons {
         if let Some(known) = lock().get(base.as_str()) {
             return known.clone();
         }
-        // A server that can't describe itself right now may still search.
+        // A server that cannot describe itself right now may still be able to search.
         let manifest = self.ask(&address(base, &["manifest.json"], &[]));
         let settings = defaults(manifest.as_ref().unwrap_or(&Value::Null));
         if manifest.is_ok() {
@@ -173,121 +229,9 @@ impl Addons {
         }
         settings
     }
-
-    /// Problems never name the address, which may hold a token.
-    fn ask(&self, address: &Url) -> Result<Value> {
-        let asked = self
-            .agent
-            .get(address.as_str())
-            .header("Accept", "application/json")
-            .call();
-        let refused = asked.as_ref().map_or(true, |a| {
-            matches!(a.status().as_u16(), 401 | 403 | 429 | 500..)
-        });
-        // What the server won't answer here, a connected phone with the same addon may fetch.
-        if refused
-            && let Some((200..=299, body)) = RELAY.get().and_then(|relay| relay(address.as_str()))
-        {
-            return serde_json::from_str(&body)
-                .map_err(|_| anyhow!("The addon sent something unreadable"));
-        }
-        let mut answer = asked.map_err(|_| anyhow!("The addon didn’t answer"))?;
-        match answer.status().as_u16() {
-            200..=299 => answer
-                .body_mut()
-                .read_json()
-                .map_err(|_| anyhow!("The addon sent something unreadable")),
-            401 | 403 => bail!("This addon asks for a sign-in, which Ciel can’t give it"),
-            404 => bail!("The addon has nothing at that address"),
-            429 => bail!("The addon is busy. Try again in a moment"),
-            status => bail!("The addon answered with error {status}"),
-        }
-    }
 }
 
-/// Fetches an addon address through a connected phone: its status and body, if one could.
-pub type Relay = Box<dyn Fn(&str) -> Option<(u16, String)> + Send + Sync>;
-pub static RELAY: std::sync::OnceLock<Relay> = std::sync::OnceLock::new();
-
-/// Only an address of the phone's own addon goes to it (`matchesAddonRelayUrl`).
-pub fn relayed_by(address: &str, base: &str) -> bool {
-    let (Ok(url), Ok(root)) = (Url::parse(address), Url::parse(base)) else {
-        return false;
-    };
-    if url.scheme() != "https"
-        || url.origin() != root.origin()
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
-        return false;
-    }
-    let pairs: Vec<(String, String)> = url.query_pairs().into_owned().collect();
-    if !root
-        .query_pairs()
-        .into_owned()
-        .all(|pair| pairs.contains(&pair))
-    {
-        return false;
-    }
-    let prefix = root.path().trim_end_matches('/');
-    let Some(rest) = url
-        .path()
-        .strip_prefix(prefix)
-        .and_then(|r| r.strip_prefix('/'))
-    else {
-        return false;
-    };
-    rest == "manifest.json"
-        || rest == "search"
-        || rest
-            .strip_prefix("stream/")
-            .is_some_and(|id| !id.is_empty() && !id.contains('/'))
-}
-
-/// A song's file on somebody's server, read a stretch at a time.
-pub struct File {
-    agent: Agent,
-    address: String,
-    pub bytes: u64,
-}
-
-impl File {
-    fn open(agent: Agent, address: String) -> Result<Self> {
-        let bytes = 0;
-        let mut file = Self {
-            agent,
-            address,
-            bytes,
-        };
-        let answer = file.fetch(0, 1)?;
-        let range = answer.headers().get("Content-Range");
-        let whole = range.and_then(|range| range.to_str().ok()?.rsplit('/').next()?.parse().ok());
-        file.bytes = whole.context("The addon didn’t say how long the song is")?;
-        Ok(file)
-    }
-
-    /// The bytes from one place up to, but not including, another.
-    pub fn read(&self, from: u64, to: u64) -> Result<Vec<u8>> {
-        let mut answer = self.fetch(from, to)?;
-        let body = answer.body_mut().with_config().limit(to - from);
-        body.read_to_vec()
-            .map_err(|_| anyhow!("The song stopped arriving"))
-    }
-
-    fn fetch(&self, from: u64, to: u64) -> Result<Response<ureq::Body>> {
-        let request = self.agent.get(&self.address);
-        let range = format!("bytes={from}-{}", to.saturating_sub(1));
-        let answer = request.header("Range", range).call();
-        let answer = answer.map_err(|_| anyhow!("The song’s server didn’t answer"))?;
-        match answer.status().as_u16() {
-            206 => Ok(answer),
-            200 => bail!("The song’s server only sends whole files"),
-            status => bail!("The song’s server answered with error {status}"),
-        }
-    }
-}
-
-/// The add-on's own address, from that or the address of its manifest.
+/// The add-on's base address, given that or its manifest's address.
 fn tidy(typed: &str) -> Result<Url> {
     let typed = Url::parse(typed.trim()).ok();
     let mut url = typed
@@ -305,8 +249,8 @@ fn tidy(typed: &str) -> Result<Url> {
     Ok(url)
 }
 
-/// A song's name is one part of the path, so it can't change what is asked. What the
-/// address already carries stays, since that is how some add-ons are set up.
+/// The song id is a single path segment, so it cannot change the request. Any query
+/// already in the address is kept, since some add-ons rely on it.
 fn address(base: &Url, path: &[&str], asked: &[(&str, &str)]) -> Url {
     let mut url = base.clone();
     if let Ok(mut parts) = url.path_segments_mut() {
@@ -369,7 +313,7 @@ fn track(addon: &Addon, row: &Value) -> Option<Track> {
     })
 }
 
-/// Where the sound is, if it is one plain file.
+/// Where the sound is, or the list of its pieces.
 fn place(answer: &Value) -> Result<String> {
     let Some(url) = filled(&answer["url"]) else {
         let why = filled(&answer["error"]);
@@ -379,15 +323,11 @@ fn place(answer: &Value) -> Result<String> {
     if !matches!(&*locked, "" | "false" | "none") {
         bail!("This song is locked by its owner");
     }
-    let kinds = ["manifest", "mediaType", "format"].map(|key| text(&answer[key]).to_lowercase());
-    let pieces = ["hls", "m3u8", "mpegurl", "dash", "mpd"];
-    if kinds
-        .iter()
-        .any(|kind| pieces.iter().any(|piece| kind.contains(piece)))
-    {
-        bail!("The addon sends this song in pieces, which Ciel can’t play yet");
-    }
-    let web = Url::parse(&url).is_ok_and(|url| matches!(url.scheme(), "https" | "http"));
+    let web = Url::parse(&url).is_ok_and(|url| {
+        // The list of pieces may be written inside the address itself.
+        matches!(url.scheme(), "https" | "http")
+            || url.scheme() == "data" && manifest::kind(answer, url.as_str()).is_some()
+    });
     web.then_some(url)
         .context("The addon sent something unreadable")
 }

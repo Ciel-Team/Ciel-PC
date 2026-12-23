@@ -27,7 +27,7 @@ const NAMES: [&str; 12] = [
     "C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B",
 ];
 
-/// The key from a pitch-class profile, and per-frame bass and voice for the curves.
+/// The key, from how strong each note is. Also bass and voice for each frame.
 pub(super) fn key_and_timbre(
     samples: &[f32],
     rate: f64,
@@ -127,7 +127,7 @@ pub(super) fn key_and_timbre(
             ]
         })
         .collect();
-    // Highest first; equal scores by name, highest first, as `std::greater` on pairs.
+    // Highest score first; ties go by name, also highest first, to match the original.
     candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
     if chroma_weight > 0.0 {
         song.key.clone_from(&candidates[0].1);

@@ -1,5 +1,6 @@
 //! Everything that depends on the computer Ciel runs on.
 
+pub mod bluetooth;
 #[cfg(windows)]
 #[allow(unsafe_code)] // The clipboard is only reachable through it.
 pub mod clipboard;
@@ -16,6 +17,7 @@ pub mod media;
 pub mod notify;
 pub mod one_copy;
 pub mod open;
+pub mod outputs;
 pub mod remux;
 #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 #[allow(unsafe_code)] // Windows is only reachable through it.
@@ -35,7 +37,7 @@ pub mod video;
 #[allow(unsafe_code)] // Windows is only reachable through it.
 pub mod windows;
 
-/// Tells the person why Ciel can't open, when there is no window to show it in.
+/// Tells the user why Ciel cannot open, when there is no window to show it in.
 pub fn show_problem(text: &str) {
     eprintln!("{text}");
     #[cfg(windows)]

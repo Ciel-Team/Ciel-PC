@@ -1,7 +1,7 @@
-//! Another music player's library, as the phone's `PlayerImport.kt` reads it: the SQLite
-//! file (or a backup zip holding one) of Metrolist, InnerTune, OuterTune, ViMusic, RiMusic
-//! and their kin, which all keep YouTube Music ids. Plays become Replay's, and the
-//! playlists and liked songs come back as lists of ids.
+//! Imports another music player's library: the SQLite file (or a backup zip holding one)
+//! of Metrolist, InnerTune, OuterTune, ViMusic, RiMusic and similar apps, which all store
+//! YouTube Music ids. Plays go into the listening history; playlists and liked songs come
+//! back as lists of ids.
 
 use std::{collections::HashMap, io::Read, path::Path};
 
@@ -32,8 +32,9 @@ pub fn read(bytes: &[u8], scratch: &Path) -> Result<Library> {
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
         let name = zip
             .file_names()
+            .filter_map(Result::ok)
             .find(|name| name.to_lowercase().ends_with(".db"))
-            .map(str::to_owned)
+            .map(|name| name.into_owned())
             .context("there’s no music library in that backup")?;
         let mut inner = Vec::new();
         zip.by_name(&name)?.read_to_end(&mut inner)?;

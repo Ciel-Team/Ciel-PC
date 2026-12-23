@@ -1,0 +1,166 @@
+//! Settings › Desktop, plus other computer options: notifications, start at sign-in and
+//! versions.
+
+use ciel_core::updates::{self, Update};
+use ciel_platform::startup;
+use dioxus::prelude::*;
+
+use super::kit::{
+    FOOTER, Frame, GROUP, HEADING, ROW, ROW_DETAIL, ROW_TEXT, SECONDARY_BUTTON, Toggle,
+};
+#[cfg(windows)]
+use crate::player::{TASKBAR, TaskbarOn};
+use crate::{
+    announce::ANNOUNCE,
+    state::use_runtime,
+    tray,
+    update::{CURRENT, Updates},
+};
+
+const KEEP: &str = if cfg!(target_os = "macos") {
+    "Keep in Menu Bar When Closed"
+} else {
+    "Keep in System Tray When Closed"
+};
+const KEEP_DETAIL: &str = if cfg!(target_os = "macos") {
+    "Closing the window keeps the music playing. Quit from the menu bar icon or with ⌘Q."
+} else {
+    "Closing the window keeps the music playing. Quit from the tray icon."
+};
+
+#[component]
+pub fn Desktop() -> Element {
+    let runtime = use_runtime();
+    let app_id = runtime.online().app_id();
+    let mut hides = use_signal({
+        let runtime = runtime.clone();
+        move || tray::closes_to_tray(runtime.online())
+    });
+    let mut on = use_signal({
+        let app_id = app_id.clone();
+        move || startup::opens_at_sign_in(&app_id)
+    });
+    let mut announces = use_signal({
+        let runtime = runtime.clone();
+        move || {
+            let store = runtime.online().store();
+            store.settings.get(ANNOUNCE).and_then(|v| v.as_bool()) == Some(true)
+        }
+    });
+    let mut problem = use_signal(|| None::<String>);
+    let kept = runtime.clone();
+    rsx! {
+        Frame { title: "Desktop",
+            section { class: GROUP,
+                if cfg!(windows) {
+                    TaskbarRow {}
+                }
+                Toggle {
+                    label: KEEP,
+                    detail: KEEP_DETAIL,
+                    icon: "Desktopcomputer",
+                    checked: hides(),
+                    onchange: move |on| {
+                        runtime.online().keep_desktop_switch(tray::CLOSE_TO_TRAY, on);
+                        tray::set_close_to_tray(on);
+                        hides.set(on);
+                    },
+                }
+                Toggle {
+                    label: "Notify on a new song",
+                    detail: "A notification with its name while Ciel is in the background.",
+                    icon: "Sparkles",
+                    checked: announces(),
+                    onchange: move |on| {
+                        kept.online().keep(ANNOUNCE, serde_json::json!(on));
+                        announces.set(on);
+                    },
+                }
+                Toggle {
+                    label: "Open at sign-in",
+                    detail: "Start Ciel when you sign in to this computer.",
+                    icon: "RectanglePortraitAndArrowRight",
+                    checked: on(),
+                    onchange: move |to| {
+                        let done = startup::set_opens_at_sign_in(&app_id, to);
+                        problem.set(done.err().map(|p| format!("That couldn’t be changed: {p:#}")));
+                        on.set(startup::opens_at_sign_in(&app_id));
+                    },
+                }
+            }
+            if let Some(problem) = problem() {
+                p { class: FOOTER, role: "alert", "{problem}" }
+            }
+            Versions {}
+        }
+    }
+}
+
+#[component]
+fn TaskbarRow() -> Element {
+    #[cfg(windows)]
+    {
+        let runtime = use_runtime();
+        let TaskbarOn(mut shown) = use_context();
+        rsx! {
+            Toggle {
+                label: "Taskbar Player",
+                detail: "Show playback controls directly on the Windows taskbar.",
+                icon: "Macwindow",
+                checked: shown(),
+                onchange: move |on| {
+                    runtime.online().keep_desktop_switch(TASKBAR, on);
+                    shown.set(on);
+                },
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    rsx! {}
+}
+
+/// Releases with an installer for this computer, to switch to any of them.
+#[component]
+fn Versions() -> Element {
+    let offers = use_context::<Updates>();
+    let mut found = use_signal(Vec::<Update>::new);
+    let mut said = use_signal(String::new);
+    let mut asking = use_signal(|| false);
+    let list = move |_| async move {
+        asking.set(true);
+        said.set(String::new());
+        match tokio::task::spawn_blocking(|| updates::versions(CURRENT)).await {
+            Ok(Ok(versions)) => {
+                if versions.is_empty() {
+                    said.set("No other versions have an installer for this computer.".into());
+                }
+                found.set(versions);
+            }
+            Ok(Err(problem)) => said.set(format!("GitHub couldn’t be reached: {problem}")),
+            Err(_) => said.set("That stopped unexpectedly.".into()),
+        }
+        asking.set(false);
+    };
+    rsx! {
+        h2 { class: HEADING, "Versions" }
+        section { class: GROUP,
+            div { class: "{ROW} gap-3",
+                span { class: ROW_TEXT,
+                    span { "Ciel {CURRENT}" }
+                    if !said().is_empty() {
+                        span { class: ROW_DETAIL, "{said}" }
+                    }
+                }
+                button { class: SECONDARY_BUTTON, disabled: asking(), onclick: list, "Show Versions" }
+            }
+            for update in found() {
+                div { key: "{update.version}", class: "{ROW} gap-3",
+                    span { "{update.version}" }
+                    button { class: SECONDARY_BUTTON, onclick: move |_| offers.offer(update.clone(), true),
+                        if updates::is_newer(CURRENT, &update.version) { "Go back" } else { "Update" }
+                    }
+                }
+            }
+        }
+    }
+}

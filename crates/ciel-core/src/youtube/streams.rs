@@ -1,5 +1,5 @@
-//! Finds where a song's sound is, always as a signed-out visitor: YouTube refuses
-//! the player that gives open links any request that carries an account.
+//! Finds where a song's audio is. Always signed out, because YouTube refuses open links
+//! to requests that carry an account.
 
 use std::{
     collections::HashMap,
@@ -9,6 +9,10 @@ use std::{
 
 use serde_json::{Value, json};
 use thiserror::Error;
+
+mod video;
+
+pub use video::{Picture, VIDEO_HEIGHT};
 
 use super::{
     YouTube,
@@ -20,25 +24,11 @@ use super::{
 const WANTED: [u64; 2] = [251, 140];
 /// With YouTube Premium Audio: the ~256 kbps Opus a Premium account is given first.
 const PREMIUM: [u64; 3] = [774, 251, 140];
-/// The pictures of a music video in H.264, which Windows decodes itself, by height: 4K, 2K,
-/// FullHD (and at 60 fps), HD (and at 60 fps), 480p and 360p.
-const PICTURES: [(u32, u64); 8] = [
-    (2160, 266),
-    (1440, 264),
-    (1080, 137),
-    (1080, 299),
-    (720, 136),
-    (720, 298),
-    (480, 135),
-    (360, 134),
-];
-/// The height a video plays at until another is chosen, as before there was a choice.
-pub const VIDEO_HEIGHT: u32 = 720;
 /// YouTube slows down a single request much bigger than this.
 const PART: u64 = 4 << 20;
 /// A refusal that is about the song itself isn't asked about again for this long.
 const REMEMBERED: Duration = Duration::from_secs(10 * 60);
-/// About two in five new visitors are refused too, so this many in a row rarely are.
+/// About 2 in 5 new visitors are refused too, so this many refusals in a row is rare.
 const RENEWALS: usize = 5;
 
 /// The sound of one song, on YouTube's servers.
@@ -92,44 +82,17 @@ impl YouTube {
         })
     }
 
-    /// Where a video's picture is, without its sound: the tallest up to `most`, or the
-    /// shortest above it when the video has none that small.
-    pub fn video(&self, id: &str, most: u32) -> Result<Stream, Refusal> {
-        let (under, over): (Vec<_>, Vec<_>) = PICTURES.iter().partition(|(h, _)| *h <= most);
-        let wanted: Vec<u64> = under
-            .iter()
-            .chain(over.iter().rev())
-            .map(|(_, itag)| *itag)
-            .collect();
-        self.find(id, &wanted).map_err(|_| Refusal {
-            reason: "This song has no video.".into(),
-            settled: true,
-        })
-    }
-
-    /// The heights a video's picture comes in, tallest first.
-    // shortcut: asks YouTube again rather than keep what `video` was told, one more request per video; share the answer if videos start slowly.
-    pub fn video_heights(&self, id: &str) -> Vec<u32> {
-        let Ok(answer) = self.ask_player(id) else {
-            return Vec::new();
-        };
-        heights(&answer["streamingData"]["adaptiveFormats"])
-    }
-
-    /// Saves a video's picture to a file, part by part, as Ciel fetches sound.
-    pub fn save_video(&self, id: &str, most: u32, file: &std::path::Path) -> anyhow::Result<()> {
-        let stream = self.video(id, most)?;
-        Ok(std::fs::write(file, self.read_all(&stream, |_| true)?)?)
-    }
-
-    /// Where the song is as AAC in an M4A file, the kind 2.x saves.
-    pub fn m4a(&self, id: &str) -> Result<Stream, Refusal> {
-        self.find(id, &WANTED[1..])
+    /// The address of the song as AAC in an M4A file, the format saved downloads use.
+    /// With `best`, the higher Premium quality is used when available.
+    pub fn m4a(&self, id: &str, best: bool) -> Result<Stream, Refusal> {
+        let premium = best && crate::choices::on(&crate::choices::PREMIUM_AUDIO);
+        let wanted: &[u64] = if premium { &[141, 140] } else { &[140] };
+        self.find(id, wanted)
     }
 
     /// The whole song as M4A, for a download.
     pub fn read_m4a(&self, id: &str) -> anyhow::Result<Vec<u8>> {
-        self.read_all(&self.m4a(id)?, |_| true)
+        self.read_all(&self.m4a(id, false)?, |_| true)
     }
 
     /// The whole file, part by part. `going` hears how far it got, from 0 to 1, and
@@ -146,16 +109,7 @@ impl YouTube {
                 anyhow::bail!("stopped");
             }
             let to = (from + PART).min(stream.bytes);
-            let range = format!("bytes={from}-{}", to - 1);
-            let part = persist(|| {
-                let request = self.agent.get(&stream.url).header("Range", &range);
-                request
-                    .call()?
-                    .body_mut()
-                    .with_config()
-                    .limit(PART)
-                    .read_to_vec()
-            })?;
+            let part = self.part(stream, from, to)?;
             anyhow::ensure!(!part.is_empty(), "the file stopped arriving");
             all.extend(part);
         }
@@ -163,8 +117,23 @@ impl YouTube {
         Ok(all)
     }
 
-    /// YouTube refuses some visitors all but the start of every song, and asking again
-    /// never helps, so an address whose end is refused is asked for as a new visitor.
+    /// The bytes from `from` up to, but not including, `to`; no more than a part at once.
+    pub fn part(&self, stream: &Stream, from: u64, to: u64) -> anyhow::Result<Vec<u8>> {
+        let to = to.min(from + PART);
+        let range = format!("bytes={from}-{}", to.saturating_sub(1));
+        Ok(persist(|| {
+            let request = self.agent.get(&stream.url).header("Range", &range);
+            request
+                .call()?
+                .body_mut()
+                .with_config()
+                .limit(PART)
+                .read_to_vec()
+        })?)
+    }
+
+    /// YouTube lets some visitors have only the start of each song. Retrying does not
+    /// help, so if the end of a file is refused, start over as a new visitor.
     fn find(&self, id: &str, wanted: &[u64]) -> Result<Stream, Refusal> {
         let unreachable = |error: &dyn std::fmt::Display| Refusal {
             reason: format!("YouTube can’t be reached: {error}"),
@@ -229,18 +198,22 @@ impl Download {
 
     /// The bytes from one place up to, but not including, another.
     pub fn read(&mut self, from: u64, to: u64) -> Result<Vec<u8>, Refusal> {
-        let problem = match self.fetch(from, to) {
-            // Links stop working after some hours, so ask for a new one, once.
-            Err(ureq::Error::StatusCode(403 | 410)) => {
-                let new = self.youtube.stream(&self.id)?;
-                if new.bytes == self.stream.bytes {
-                    self.stream = new;
-                }
-                self.fetch(from, to)
-            }
-            done => done,
+        let mut done = self.fetch(from, to);
+        // Links stop working after some hours, and one can start answering with nothing:
+        // either way, ask for a new one, once.
+        let spent = match &done {
+            Err(ureq::Error::StatusCode(403 | 410)) => true,
+            Ok(bytes) => bytes.is_empty(),
+            Err(_) => false,
         };
-        problem.map_err(|error| Refusal {
+        if spent {
+            let new = self.youtube.stream(&self.id)?;
+            if new.bytes == self.stream.bytes {
+                self.stream = new;
+            }
+            done = self.fetch(from, to);
+        }
+        done.map_err(|error| Refusal {
             reason: match error {
                 ureq::Error::StatusCode(403) if from > 0 => {
                     "Right now, YouTube only lets Ciel play the start of songs.".into()
@@ -259,17 +232,6 @@ impl Download {
             answer.body_mut().read_to_vec()
         })
     }
-}
-
-fn heights(formats: &Value) -> Vec<u32> {
-    let offered = |itag: u64| list(formats).iter().any(|format| format["itag"] == itag);
-    let mut heights: Vec<u32> = PICTURES
-        .iter()
-        .filter(|(_, itag)| offered(*itag))
-        .map(|(height, _)| *height)
-        .collect();
-    heights.dedup();
-    heights
 }
 
 fn read_stream(answer: &Value, wanted: &[u64]) -> Result<Stream, Refusal> {
@@ -297,7 +259,8 @@ fn read_stream(answer: &Value, wanted: &[u64]) -> Result<Stream, Refusal> {
     })
 }
 
-/// Puts YouTube's reason in Ciel's words, and tells whether it is about the song itself.
+/// Turns YouTube's reason into a plain message, and says whether the problem is the song
+/// itself.
 fn refusal(said: &str, is_error: bool) -> Refusal {
     let lower = said.to_lowercase();
     let says = |words: &[&str]| words.iter().any(|word| lower.contains(word));
@@ -333,7 +296,7 @@ fn refusal(said: &str, is_error: bool) -> Refusal {
     }
 }
 
-/// A format in Ciel Desktop's words for it (`describeStream`).
+/// A format written the way version 2 showed it.
 fn about(format: &Value) -> String {
     let mime = format["mimeType"].as_str().unwrap_or_default();
     let codec = mime
@@ -361,7 +324,7 @@ fn about(format: &Value) -> String {
         bits.map(|b| format!("{} kbps", (b as f64 / 1000.0).round())),
         channels,
         format["itag"].as_u64().map(|i| format!("itag {i}")),
-        // The client asked, as 2.x names it: YouTube (its client).
+        // The client asked, as version 2 names it: YouTube (its client).
         Some("YouTube (visionOS)".to_owned()),
     ]
     .into_iter()

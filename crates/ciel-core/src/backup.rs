@@ -1,6 +1,7 @@
-//! Ciel's backup file, the same JSON the phone writes (`Backup.kt`), so either app reads the
-//! other's: Replay's history month by month, and the settings. The desktop's settings go in
-//! as `desktop.<file>.<key>`, which the phone keeps but doesn't use; sign-ins never go in.
+//! Ciel's backup file, in the same JSON format as the phone app, so either can read the
+//! other's: listening history by month, and settings. Desktop settings are stored as
+//! `desktop.<file>.<key>`, which the phone keeps but does not use. Sign-ins are never
+//! included.
 
 pub mod players;
 
@@ -29,8 +30,8 @@ const APPS: [&str; 7] = [
 /// Never in a backup: a key with any of these in its name, at any depth.
 const SECRET: [&str; 6] = ["token", "secret", "cookie", "password", "auth", "session"];
 const PREFIX: &str = "desktop.";
-/// The ids that name this one computer to the Ciel server and Listen Together; another
-/// computer taking them would pass for this one.
+/// The ids that identify this computer to the Ciel server and Listen Together. Another
+/// computer that copied them would pass for this one.
 const THIS_COMPUTER: [&str; 2] = ["presenceId", "partyDeviceId"];
 
 /// `ciel-backup-2026-12-21.json`, as the phone names it.

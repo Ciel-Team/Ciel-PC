@@ -1,6 +1,6 @@
-//! Secrets that only this person's account can read. On Windows they are sealed the way
-//! 2.x seals them, so either app opens what the other saved; on a Mac the key is kept in
-//! the Keychain, and on Linux in the desktop's keyring (the Secret Service).
+//! Secrets only this user account can read. Windows encrypts them the same way version 2
+//! did, so each app can open what the other saved. macOS keeps the key in the Keychain;
+//! Linux in the desktop keyring (Secret Service).
 
 use std::path::Path;
 
@@ -83,7 +83,8 @@ fn key(profile: &Path) -> Result<Vec<u8>> {
     use security_framework::passwords::{get_generic_password, set_generic_password};
 
     const SERVICE: &str = "Ciel Secrets";
-    /// The Keychain's "no such item": only then is a new key made, never over one it refused.
+    /// The Keychain's "no such item". Only then is a new key made; an existing key it
+    /// refused to give is never replaced.
     const NOT_THERE: i32 = -25300;
     let account = profile.to_string_lossy();
     match get_generic_password(SERVICE, &account) {
@@ -105,7 +106,8 @@ fn key(profile: &Path) -> Result<Vec<u8>> {
         keyring::Entry::new("Ciel Secrets", &account).context("there is no keyring here")?;
     match entry.get_secret() {
         Ok(key) => Ok(key),
-        // Only when there is none is a new one made, never over one it refused to give.
+        // Make a new key only when there is none, never over one the keyring refused to
+        // give.
         Err(keyring::Error::NoEntry) => {
             let key = Key::<Aes256Gcm>::generate().to_vec();
             entry

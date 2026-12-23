@@ -1,5 +1,4 @@
-//! Wide stage (Widen, Crossfeed, Speakers) and 8D, as 2.x's `spatialAudioGraph` and
-//! the orbit in `audioLabGraph`.
+//! Wide stage (Widen, Crossfeed, Speakers) and 8D, as in version 2.
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
@@ -77,7 +76,7 @@ fn paths(s: &Settings) -> Vec<Path> {
             paths
         }
         Spatial::Speakers => {
-            // A head 17.5 cm wide in air, between two speakers.
+            // For a head 17.5 cm wide between two speakers.
             let (radius, speed) = (0.0875, 343.0);
             let (w0, k) = (speed / radius, 2.0 * fs);
             let mut found = Vec::new();
@@ -188,7 +187,7 @@ impl Orbit {
         if on < 1e-5 && self.on.goal == 0.0 {
             return frame;
         }
-        // 2.x shapes a sine through quarter circles: one side fades as the other rises.
+        // One side fades as the other rises, along quarter circles.
         let swing = depth * (TAU * self.phase).sin();
         let angle = (swing.clamp(-1.0, 1.0) + 1.0) / 2.0 * FRAC_PI_2;
         let (right, left) = angle.sin_cos();
@@ -215,7 +214,8 @@ mod tests {
                 ..Settings::default()
             });
             let [left, right] = settled(&mut stage, [0.5, 0.5]);
-            // Crossfeed keeps a centred low hum; Widen sums its sides back to it too.
+            // Crossfeed keeps a low hum in the centre; Widen adds its two sides back into
+            // it too.
             assert!(
                 (left - 0.5).abs() < 0.01 && (right - 0.5).abs() < 0.01,
                 "{mode:?} {left}"

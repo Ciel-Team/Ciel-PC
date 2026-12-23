@@ -1,4 +1,4 @@
-//! Which searches to run for a brief: the phone's `QueryPlanner`.
+//! Which searches to run for a brief, like the phone app.
 
 use std::collections::HashSet;
 

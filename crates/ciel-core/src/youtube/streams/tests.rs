@@ -8,7 +8,7 @@ fn refused(status: &str, reason: &str) -> Refusal {
 #[test]
 fn a_video_lists_each_height_once_tallest_first() {
     let formats = json!([{ "itag": 134 }, { "itag": 299 }, { "itag": 137 }, { "itag": 251 }]);
-    assert_eq!(heights(&formats), [1080, 360]);
+    assert_eq!(video::heights(&formats), [1080, 360]);
 }
 
 #[test]

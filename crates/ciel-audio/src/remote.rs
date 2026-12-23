@@ -1,4 +1,4 @@
-//! A file somewhere else, fetched piece by piece and readable like any other.
+//! A file on a server, downloaded piece by piece and read like a local one.
 
 use std::io::{self, Read, Seek, SeekFrom};
 
@@ -42,9 +42,13 @@ impl Read for RemoteFile {
         if !held.contains(&self.position) {
             let end = (self.position + PIECE).min(self.length);
             self.piece = (self.fetch)(self.position, end)?;
+            // A server that answers with nothing often answers the second time.
+            if self.piece.is_empty() {
+                self.piece = (self.fetch)(self.position, end)?;
+            }
             self.piece_start = self.position;
             if self.piece.is_empty() {
-                return Err(io::ErrorKind::UnexpectedEof.into());
+                return Err(io::Error::other("The song stopped arriving"));
             }
         }
         let from = (self.position - self.piece_start) as usize;
@@ -80,6 +84,22 @@ impl MediaSource for RemoteFile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_answer_is_asked_for_again() {
+        let mut asked = 0;
+        let mut file = RemoteFile::new(4, move |_, _| {
+            asked += 1;
+            Ok(if asked == 1 { Vec::new() } else { vec![7; 4] })
+        });
+        let mut read = Vec::new();
+        file.read_to_end(&mut read).unwrap();
+        assert_eq!(read, [7; 4]);
+
+        let mut silent = RemoteFile::new(4, |_, _| Ok(Vec::new()));
+        let problem = silent.read_to_end(&mut read).unwrap_err();
+        assert_eq!(problem.to_string(), "The song stopped arriving");
+    }
 
     #[test]
     fn reads_like_the_whole_file() {

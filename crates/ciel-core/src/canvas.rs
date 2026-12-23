@@ -29,6 +29,17 @@ fn places(track: &Track) -> Vec<String> {
         .collect()
 }
 
+/// A moving cover at an address of its own, such as Spotify's Canvas.
+pub fn at(address: &str) -> Result<Vec<u8>> {
+    if !address.starts_with("https://") {
+        return Err(anyhow!("a moving cover only comes over HTTPS"));
+    }
+    let config = Agent::config_builder().timeout_global(Some(PATIENCE));
+    let agent: Agent = config.build().into();
+    let mut answer = agent.get(address).call()?;
+    Ok(answer.body_mut().with_config().limit(MOST).read_to_vec()?)
+}
+
 /// The clip for a song as an MP4, if Ciel has one.
 pub fn clip(track: &Track) -> Result<Option<Vec<u8>>> {
     let config = Agent::config_builder().timeout_global(Some(PATIENCE));

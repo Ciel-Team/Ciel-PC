@@ -1,4 +1,5 @@
-//! Decides what the speakers get: the song in front, a fade into the next one, the volume.
+//! Decides what the speakers play: the current song, a fade into the next, and the
+//! volume.
 
 use std::{
     f32::consts::FRAC_PI_2,
@@ -26,7 +27,7 @@ const SILENT: f32 = 0.0001;
 pub struct Voice {
     pub(crate) frames: Receiver<Frame>,
     pub(crate) heard: Arc<Heard>,
-    /// Where in its song it starts, in frames: what Karaoke finds its masks by.
+    /// Where in its song it starts, in frames. Karaoke uses this to find its masks.
     pub(crate) start: u64,
 }
 
@@ -35,7 +36,7 @@ pub struct Voice {
 pub(crate) struct Heard {
     pub frames: AtomicU64,
     pub ended: AtomicBool,
-    /// The speakers want sound that hasn't arrived yet.
+    /// The speakers want sound that has not arrived yet.
     pub waiting: AtomicBool,
 }
 
@@ -61,11 +62,11 @@ impl Voice {
 }
 
 pub(crate) enum Order {
-    /// Straight away, ending any fade.
+    /// Switch immediately, ending any fade.
     Play(Voice),
     /// Over this many seconds.
     Fade(Voice, f32),
-    /// Starts the moment the song in front runs out; `None` takes it back.
+    /// Starts the moment the current song ends; `None` cancels that.
     Then(Option<Voice>),
     Stop,
     Pause(bool),
@@ -77,8 +78,7 @@ pub(crate) enum Order {
     Mix(Box<Mix>),
 }
 
-/// What plays in front: a song, or a song through a deck that's still stretching it
-/// after a mix.
+/// What is playing: a song, or a song still on a deck after a mix.
 pub(crate) enum Source {
     Voice(Voice),
     Deck(Box<Deck>),
@@ -211,7 +211,7 @@ impl Mixer {
         if self.paused && self.level < SILENT {
             return [0.0; 2];
         }
-        // where the song in front is, for Karaoke: a deck's place in its song isn't known
+        // Where the current song is, for Karaoke. A deck's position is not known.
         let at = match &self.front {
             Some(Source::Voice(voice)) => Some(voice.start + voice.heard.frames.load(Relaxed)),
             _ => None,
@@ -240,7 +240,8 @@ impl Mixer {
         };
         if let Some(leaving) = &mut self.leaving {
             let old = leaving.voice.next();
-            // Equal power: the two together stay level all the way through.
+            // Equal power: the two together stay at the same loudness all the way
+            // through.
             let angle = leaving.done as f32 / leaving.length as f32 * FRAC_PI_2;
             let (rising, falling) = angle.sin_cos();
             frame = [0, 1].map(|side| frame[side] * rising + old[side] * falling);
@@ -256,8 +257,8 @@ impl Mixer {
     }
 }
 
-/// Leaves sound below 0.9 alone and bends louder peaks smoothly under 1.0, so a full-scale
-/// song's resampled overshoot (and an EQ boost) rounds off instead of clipping hard.
+/// Leaves sound below 0.9 alone and smoothly rounds off louder peaks to stay under 1.0,
+/// so loud songs and EQ boosts do not clip harshly.
 fn soft_clip(sample: f32) -> f32 {
     const KNEE: f32 = 0.9;
     let size = sample.abs();
@@ -357,7 +358,8 @@ mod tests {
         hear(&mut mixer, 10);
         orders.send(Order::Fade(new, 0.5)).unwrap();
         let heard = hear(&mut mixer, RATE as usize / 2);
-        // Two unlike songs add up as power, so equal ones rise to 1.41 times in the middle.
+        // Two different songs add up as power, so equal ones peak at 1.41 times in the
+        // middle.
         assert!((heard[heard.len() / 2] - 0.5 * 2.0_f32.sqrt()).abs() < 0.001);
         assert!((heard[0] - 0.5).abs() < 0.001);
         assert!(mixer.leaving.is_none());

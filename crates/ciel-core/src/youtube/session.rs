@@ -60,7 +60,7 @@ impl Cookies {
     }
 }
 
-/// Google's request signature, as 2.x makes it.
+/// Google's request signature, as version 2 makes it.
 pub(super) fn signature(seconds: u64, secret: &str, origin: &str) -> String {
     let digest = Sha1::digest(format!("{seconds} {secret} {origin}"));
     let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
@@ -87,7 +87,7 @@ impl Login {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Channel {
-    /// `<login>:<page or own>`, as 2.x saves the choice.
+    /// `<login>:<page or own>`, as version 2 saves the choice.
     pub id: String,
     pub name: String,
     pub handle: Option<String>,

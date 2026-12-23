@@ -30,7 +30,7 @@ fn refuses_what_it_cant_play() {
     assert!(place(&json!({ "url": "https://a.example/a.flac", "encrypted": "none" })).is_ok());
     for answer in [
         json!({ "url": "https://a.example/a.flac", "encrypted": true }),
-        json!({ "url": "https://a.example/a.mpd", "manifest": "dash" }),
+        json!({ "url": "data:text/plain,hello" }),
         json!({ "url": "file:///C:/a.flac" }),
     ] {
         assert!(place(&answer).is_err(), "{answer}");
@@ -39,7 +39,7 @@ fn refuses_what_it_cant_play() {
     assert_eq!(why.to_string(), "gone");
 }
 
-/// Answers like an add-on that keeps one song of ten bytes.
+/// A fake add-on with one ten-byte song.
 fn serve() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let home = format!("http://{}", listener.local_addr().unwrap());
@@ -110,6 +110,12 @@ fn keeps_what_2x_saved() {
 
 #[test]
 fn only_the_phones_own_addon_is_relayed() {
+    // Any relaying phone may be asked for signatures, but nothing else at that service.
+    let signatures = "https://signature.ciel.party";
+    let asked = format!("{signatures}/v1/signatures?artist=a");
+    assert!(super::relayed_by(&asked, signatures));
+    let other = format!("{signatures}/other");
+    assert!(!super::relayed_by(&other, signatures));
     let base = "https://addon.example/u/tok?key=1";
     assert!(super::relayed_by(
         "https://addon.example/u/tok/search?q=x&key=1",

@@ -1,4 +1,4 @@
-//! Audio Lab's settings, under 2.x's names and within 2.x's limits.
+//! Audio Lab's settings, with version 2's names and limits.
 
 use serde::{Deserialize, Serialize};
 
@@ -95,7 +95,7 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// Brings every value inside its limits, as 2.x does when it reads them.
+    /// Limits every value to its range, as version 2 does when reading them.
     pub fn normalized(mut self) -> Self {
         let defaults = Self::default();
         let limit = |value: &mut f32, low: f32, high: f32, default: f32| {
@@ -164,7 +164,7 @@ impl Settings {
     }
 }
 
-/// The equaliser's ready-made band settings, as in 2.x: 60 Hz to 12 kHz.
+/// Ready-made equaliser settings from version 2, for 60 Hz to 12 kHz.
 pub const PRESETS: [(&str, [f32; 5]); 9] = [
     ("Flat", [0.0, 0.0, 0.0, 0.0, 0.0]),
     ("Bass Boost", [6.0, 4.0, 0.0, 0.0, 1.0]),

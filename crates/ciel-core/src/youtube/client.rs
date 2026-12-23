@@ -89,8 +89,8 @@ impl YouTube {
             .clone()
     }
 
-    /// Becomes a new signed-out visitor, for every copy: YouTube refuses some visitors
-    /// all but the start of every song, and only a new one helps.
+    /// Start as a new visitor, for every copy. YouTube sometimes allows a visitor only
+    /// the start of each song, and only a new visitor fixes that.
     pub(super) fn renew_visitor(&self) -> Result<()> {
         let (visitor, _) = new_visitor(&self.agent)?;
         *self.visitor.lock().unwrap_or_else(PoisonError::into_inner) = visitor;
@@ -161,7 +161,10 @@ impl YouTube {
             return Vec::new();
         };
         let mut headers = vec![
-            ("Authorization", signature(super::now(), secret, MUSIC)),
+            (
+                "Authorization",
+                signature(crate::unix_ms() / 1000, secret, MUSIC),
+            ),
             ("Cookie", cookies.header()),
             ("X-Origin", MUSIC.to_owned()),
             ("X-Goog-AuthUser", session.login.auth_user.clone()),

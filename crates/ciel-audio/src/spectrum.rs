@@ -1,4 +1,4 @@
-//! What the visualizer draws: how loud each stretch of pitches is right now.
+//! The visualizer's data: how loud each pitch range is right now.
 
 use std::{
     f64::consts::TAU,
@@ -13,13 +13,13 @@ use crate::{
 pub const BARS: usize = 32;
 /// Samples looked at together: about 21 ms.
 const SIZE: usize = 1024;
-/// The bars are spread evenly by ear between these pitches.
+/// The bars are spread between these pitches the way the ear hears them.
 const LOWEST: f64 = 40.0;
 const HIGHEST: f64 = 16_000.0;
-/// The quietest a bar still shows, in decibels below full.
+/// The quietest level a bar still shows, in decibels below full.
 const FLOOR: f64 = 60.0;
 
-/// Written where the sound is mixed, read where it is drawn. There is one output.
+/// Written where sound is mixed, read where it is drawn. There is only one output.
 static NOW: [AtomicU32; BARS] = [const { AtomicU32::new(0) }; BARS];
 
 /// Each bar from 0 to 1, low pitches first.
@@ -72,7 +72,7 @@ fn measure(held: &[f32; SIZE]) -> [f32; BARS] {
         let low = edge(bar).max(1);
         let bins = &values[low..edge(bar + 1).max(low + 1)];
         let loudest = bins.iter().map(|bin| bin.size()).fold(0.0, f64::max);
-        // A full-scale tone through the fade comes to a quarter of the size.
+        // A full-volume tone during the fade measures a quarter of the size.
         let decibels = 20.0 * (loudest * 4.0 / SIZE as f64).max(1e-6).log10();
         ((decibels + FLOOR) / FLOOR).clamp(0.0, 1.0) as f32
     })

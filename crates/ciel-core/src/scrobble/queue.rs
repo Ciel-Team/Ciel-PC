@@ -1,5 +1,5 @@
-//! Plays on their way to the services. They wait on disk, so one made offline, or just
-//! before Ciel closed, is sent later.
+//! Plays waiting to be sent. They are saved to disk, so plays made offline or just before
+//! closing are sent later.
 
 use std::path::Path;
 
@@ -13,7 +13,7 @@ use crate::{
     store::{JsonFile, Layout},
 };
 
-/// The oldest make room past this many, some weeks of listening.
+/// Above this many (some weeks of listening), the oldest are dropped.
 const MOST: usize = 2000;
 const WAITING: &str = "waiting";
 
@@ -55,9 +55,9 @@ impl Queue {
         self.keep(waiting)
     }
 
-    /// Sends the oldest first, and says how many still wait. After a failure that may pass,
-    /// the rest of that service's plays wait too. One that can never work is dropped, as
-    /// is one for a service that `send` no longer knows.
+    /// Sends the oldest first and returns how many still wait. After a temporary failure,
+    /// the rest for that service wait too. A play that can never be sent is dropped, as
+    /// is one for a service that no longer exists.
     pub fn send(
         &mut self,
         mut send: impl FnMut(&str, &Session) -> Option<Result<(), Failure>>,

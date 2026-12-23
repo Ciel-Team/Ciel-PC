@@ -1,4 +1,4 @@
-//! What a song, an album or a page is. The names match the files 2.x saves.
+//! What a song, an album or a page is. The names match the files version 2 saves.
 
 use serde::{Deserialize, Serialize};
 
@@ -40,6 +40,38 @@ pub struct Item {
     pub wide: bool,
     pub duration_sec: Option<f64>,
     pub explicit: bool,
+}
+
+impl Item {
+    /// A song as a card.
+    pub fn song(track: &Track) -> Self {
+        Self {
+            kind: Kind::Song,
+            id: track.video_id.clone(),
+            title: track.title.clone(),
+            subtitle: track.artist_line(),
+            artists: track.artists.clone(),
+            album: track.album.clone(),
+            thumbnail: track.thumbnail.clone(),
+            wide: false,
+            duration_sec: track.duration_sec,
+            explicit: track.explicit,
+        }
+    }
+
+    /// The item as a song to play, if it is one.
+    pub fn track(&self) -> Option<Track> {
+        matches!(self.kind, Kind::Song | Kind::Video | Kind::Episode).then(|| Track {
+            video_id: self.id.clone(),
+            title: self.title.clone(),
+            artists: self.artists.clone(),
+            album: self.album.clone(),
+            duration_sec: self.duration_sec,
+            explicit: self.explicit,
+            thumbnail: self.thumbnail.clone(),
+            ..Track::default()
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,6 +124,17 @@ pub struct Track {
 }
 
 impl Track {
+    #[cfg(test)]
+    pub(crate) fn named(id: &str, title: &str, artist: &str) -> Self {
+        let name = artist.to_owned();
+        Self {
+            video_id: id.into(),
+            title: title.into(),
+            artists: vec![Named { name, id: None }],
+            ..Self::default()
+        }
+    }
+
     pub fn artist_line(&self) -> String {
         let names: Vec<&str> = self.artists.iter().map(|a| a.name.as_str()).collect();
         names.join(", ")
@@ -130,6 +173,27 @@ pub struct ListPage {
     pub more: Vec<Shelf>,
 }
 
+impl ListPage {
+    /// Album songs carry no artist or cover of their own, so they take the album's.
+    pub fn credit_songs(&mut self) {
+        let named = Named {
+            name: self.title.clone(),
+            id: Some(self.id.clone()),
+        };
+        for track in &mut self.tracks {
+            if track.artists.is_empty() {
+                track.artists.clone_from(&self.artists);
+            }
+            if track.thumbnail.is_none() {
+                track.thumbnail.clone_from(&self.thumbnail);
+            }
+            if track.album.is_none() {
+                track.album = Some(named.clone());
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Saved {
@@ -147,6 +211,9 @@ pub struct ArtistPage {
     /// "1.2M monthly audience", or how many subscribers.
     #[serde(default)]
     pub audience: Option<String>,
+    /// Whether the signed-in account follows them.
+    #[serde(default)]
+    pub subscribed: bool,
     pub top_songs: Vec<Track>,
     pub top_songs_see_all: Option<Link>,
     pub shelves: Vec<Shelf>,

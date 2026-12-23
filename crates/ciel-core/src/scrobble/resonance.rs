@@ -1,4 +1,4 @@
-//! Resonance, a self-hosted scrobble server. The requests match Ciel for Android's.
+//! Resonance, a self-hosted scrobble server. Requests match the Android app's.
 
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};

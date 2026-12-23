@@ -21,12 +21,12 @@ hkdf = "0.13"
 hmac = "0.13"
 icu_normalizer = "2"
 md-5 = "0.11"
-p256 = { version = "0.14", default-features = false, features = ["ecdh", "arithmetic", "std"] }
+p256 = { version = "0.14", default-features = false, features = ["ecdh", "arithmetic", "std", "ecdsa", "pem"] }
 regex.workspace = true
 roxmltree = "0.21.3"
 serde.workspace = true
 serde_json.workspace = true
-sha1 = "0.10"
+sha1 = "0.11"
 sha2 = "0.11"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 thiserror = "2"
@@ -34,8 +34,9 @@ ureq.workspace = true
 url = "2.5.9"
 # Backups: the phone's may be gzipped; other players keep their libraries in SQLite, zipped.
 flate2 = "1"
-rusqlite = { version = "0.37", features = ["bundled"] }
-zip = { version = "4", default-features = false, features = ["deflate"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+rusty-leveldb = "4.0.2"
 
 [dev-dependencies]
 

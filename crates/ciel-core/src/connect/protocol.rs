@@ -1,6 +1,8 @@
-//! The messages, field for field as `protocol.ts` and `ConnectProtocol.kt` have them.
+//! The messages, with the same field names as the phone and web apps use.
 
 use serde::{Deserialize, Serialize};
+
+use crate::addons::verify::Jwk;
 
 use crate::model::{Named, Track};
 
@@ -116,6 +118,11 @@ pub struct State {
     pub shuffle: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rate: Option<f64>,
+    /// Karaoke on or off, and how loud its vocals are (0 to 1).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub karaoke: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub karaoke_level: Option<f64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -134,7 +141,8 @@ pub struct Load {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Control {
-    /// play, pause, seek, next, previous, jump, volume, repeat, shuffle, autoplay or stop.
+    /// play, pause, seek, next, previous, jump, volume, repeat, shuffle, autoplay, karaoke
+    /// or stop.
     pub action: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub position_ms: Option<u64>,
@@ -150,6 +158,10 @@ pub struct Control {
     pub shuffle: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub autoplay: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub karaoke: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub karaoke_level: Option<f64>,
 }
 
 impl Control {
@@ -164,7 +176,7 @@ impl Control {
 /// What goes either way once the session is sealed.
 /// Anything else a phone sends is read as Other and left unanswered.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "t", rename_all = "camelCase")]
+#[serde(tag = "t", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Message {
     Ready {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -234,12 +246,34 @@ pub enum Message {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         content_type: Option<String>,
     },
+    /// The computer asking the phone to approve its key for protected addons.
+    AddonEnrollRequest {
+        id: String,
+        challenge: String,
+        public_key: Jwk,
+        signature: String,
+        child_id: String,
+    },
+    AddonEnrollResponse {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        token: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        expires_at: Option<f64>,
+    },
     /// Asks for the other side's addons; answered with [`Message::Addons`].
     AddonsRequest,
     Addons {
         addons: Vec<ConnectAddon>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         relay_version: Option<u32>,
+    },
+    /// Who each side is to Ciel Link, so that pairing once serves both. The computer says
+    /// it to a phone it has no Link pairing with, and the phone answers.
+    Link {
+        id: String,
+        name: String,
+        port: u16,
     },
     #[serde(other)]
     Other,

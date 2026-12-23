@@ -140,7 +140,7 @@ mod tests {
         assert_eq!(ids, expected);
     }
 
-    // The cases are 2.x's own, from queue.test.ts.
+    // These are version 2's test cases.
     #[test]
     fn knows_the_same_recording() {
         let same = |a: (&str, &str), b: (&str, &str)| {

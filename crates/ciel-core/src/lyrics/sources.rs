@@ -1,4 +1,4 @@
-//! Who provides lyrics, in the order they are asked by default, and what they are asked.
+//! The lyrics providers, their default order, and what each is asked.
 
 use std::sync::LazyLock;
 
@@ -74,7 +74,7 @@ impl Source {
     }
 }
 
-/// Which providers are asked, and in what order, under the names 2.x saves.
+/// Which providers are asked, and in what order, under the names version 2 saves.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -108,7 +108,7 @@ fn known<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<Source>, D::Er
 
 impl Settings {
     pub const MOST_OFFSET: f64 = 5000.0;
-    /// Where 2.x keeps them.
+    /// Where version 2 keeps them.
     pub const KEY: &str = "lyrics";
 
     pub fn read(file: &JsonFile) -> Self {

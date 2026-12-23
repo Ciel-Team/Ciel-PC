@@ -1,4 +1,4 @@
-//! What each service is sent, caught by a server on this computer, and what waits.
+//! Checks what each service is sent (using a local test server) and what stays queued.
 
 use std::{
     io::{BufRead, BufReader, Read, Write},

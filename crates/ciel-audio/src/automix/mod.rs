@@ -1,4 +1,4 @@
-//! AutoMix: DJ mixes from one song into the next. See NOTICE.md for where it comes from.
+//! AutoMix: DJ mixes from one song into the next. NOTICE.txt says where it comes from.
 
 mod blend;
 mod deck;

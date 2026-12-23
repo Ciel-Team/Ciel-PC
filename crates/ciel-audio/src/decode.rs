@@ -1,4 +1,5 @@
-//! Turns a song file (YouTube's WebM and MP4, or FLAC, MP3, WAV, AIFF, Ogg) into stereo sound at one fixed rate.
+//! Decodes a song file (WebM, MP4, FLAC, MP3, WAV, AIFF or Ogg) into stereo sound at one
+//! fixed rate.
 
 use std::io::{Seek, SeekFrom};
 
@@ -15,23 +16,23 @@ use crate::{Frame, RATE, resample::Resampler};
 
 /// The longest an Opus packet may be, 120 ms, in stereo samples.
 const LONGEST_PACKET: usize = RATE as usize * 120 / 1000 * 2;
-/// Opus needs this much sound before a jump to settle, in seconds.
+/// Opus needs this many seconds before a seek point to sound right.
 const RUN_UP: f64 = 0.08;
 
 enum Codec {
-    /// Symphonia reads WebM but has no Opus decoder of its own.
+    /// Symphonia reads WebM but cannot decode Opus, so this does.
     Opus(Box<Decoder>),
     Other(Box<dyn AudioDecoder>, usize),
 }
 
-/// What a file's sound is before Ciel makes it its own, for the Audio Pipeline.
+/// The file's original format, shown in the Audio Pipeline.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Format {
-    /// Symphonia's short name, such as `flac`, or `opus`.
+    /// Symphonia's short name, such as `flac` or `opus`.
     pub codec: String,
     pub rate: u32,
     pub channels: usize,
-    /// Only sound that keeps its samples whole has a depth of its own.
+    /// Only lossless formats have a bit depth.
     pub bits: Option<u32>,
 }
 
@@ -46,7 +47,7 @@ pub struct Sound {
     time_base: TimeBase,
     resampler: Resampler,
     samples: Vec<f32>,
-    /// After a jump, sound before this second is left out.
+    /// After a jump, sound before this second is skipped.
     from: f64,
 }
 
@@ -102,8 +103,8 @@ impl Sound {
             };
             let at = self.time_base.calc_time_saturating(packet.pts);
             let mut early = (self.from - at.as_secs_f64()) * f64::from(self.rate);
-            // Symphonia's own decoders have already cut the encoder's lead-in off, which
-            // this stamp still counts. Opus is decoded by ropus, which cuts nothing.
+            // The other decoders have already cut the encoder's silent lead-in, which
+            // this time stamp still counts. The Opus decoder cuts nothing.
             if let Codec::Other(..) = self.codec {
                 early -= packet.trim_start.get() as f64;
             }
@@ -120,7 +121,8 @@ impl Sound {
 
     pub fn seek(&mut self, seconds: f64) -> Result<()> {
         if self.ended {
-            // Symphonia 0.6.1 can't seek once it has read past the end, so start the file over.
+            // Symphonia 0.6.1 cannot seek once it has read past the end, so open the file
+            // again.
             let reader = self.reader.take().context("the song is closed")?;
             let mut stream = reader.into_inner();
             stream.seek(SeekFrom::Start(0))?;
@@ -144,8 +146,8 @@ impl Sound {
     }
 }
 
-/// Mono plays on both sides. Surround keeps its front pair and adds the centre and the
-/// back to it, turned down so the sum still fits; the bass channel is left out, as usual.
+/// Mono plays on both sides. Surround keeps its front pair and adds the centre and back
+/// to it, turned down so the total still fits. The bass channel is left out, as usual.
 fn to_stereo(sample: &[f32]) -> Frame {
     const QUIETER: f32 = std::f32::consts::FRAC_1_SQRT_2;
     match *sample {
@@ -198,7 +200,6 @@ fn open_codec(params: &AudioCodecParameters) -> Result<(Codec, Format)> {
     Ok((Codec::Other(decoder, channels), format))
 }
 
-/// A whole song at Ciel's rate, for AutoMix and karaoke to study.
 pub fn decode_all(source: impl MediaSource + 'static) -> Result<Vec<Frame>> {
     let mut sound = Sound::open(source)?;
     let mut all = Vec::new();

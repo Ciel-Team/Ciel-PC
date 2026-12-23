@@ -1,4 +1,4 @@
-//! `ciel://` and `ciel.party` links, turned into pages of the app.
+//! Turns `ciel://` and `ciel.party` links into pages of the app.
 
 use url::{Url, form_urlencoded::byte_serialize};
 
@@ -202,7 +202,7 @@ mod tests {
 
     use super::*;
 
-    /// From `shared/src/cielLinks.test.ts` in Ciel-Desktop, like the two below.
+    /// The same test cases as the desktop web app.
     #[test]
     fn shares_links_that_open_the_same_page() {
         for (kind, id, page) in [
@@ -272,7 +272,7 @@ mod tests {
         }
     }
 
-    /// From `shared/src/cielLinks.test.ts` in Ciel-Desktop.
+    /// The same test cases as the desktop web app.
     #[test]
     fn a_search_link_gives_its_words() {
         let page = resolve("https://ciel.party/search?q=hello%20world").unwrap();

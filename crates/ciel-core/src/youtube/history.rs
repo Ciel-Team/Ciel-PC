@@ -1,6 +1,6 @@
-//! Tells the account's YouTube Music history what is played, as 2.x does. One play is
-//! a "started" report, a "really listening" one a few seconds in, then one for every
-//! 30 seconds heard and a closing one. Nothing here can disturb the music.
+//! Records plays in the account's YouTube Music history, as version 2 did: one report at
+//! the start, one a few seconds in, one every 30 seconds, and one at the end. It never
+//! affects playback.
 
 use std::{thread, time::Duration};
 

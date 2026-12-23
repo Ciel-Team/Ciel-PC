@@ -1,7 +1,6 @@
-//! Replay: what was listened to on this computer, and how it adds up, as in 2.x
-//! (`replay/model.ts`, `recorder.ts`). Each song heard is one session, kept in the same
-//! shape as 2.x's so its history can be carried over; a finished one is added to the end
-//! of `replay.jsonl`, so the file never has to be written whole.
+//! Replay: what was played on this computer and the totals, as in version 2. Each listen
+//! is one record, in version 2's format so history carries over. A finished one is
+//! appended to `replay.jsonl`, so the whole file is never rewritten.
 
 use std::{
     collections::HashMap,
@@ -14,7 +13,7 @@ use anyhow::Result;
 use chrono::{DateTime, Datelike, Local, NaiveTime, TimeZone, Timelike};
 use serde::{Deserialize, Serialize};
 
-use crate::model::Track;
+use crate::model::{Named, Track};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -52,6 +51,31 @@ pub fn listened(elapsed_ms: u64, before: f64, after: f64) -> u64 {
         return 0;
     }
     (advance as u64).min(elapsed_ms).min(8000)
+}
+
+impl Session {
+    /// The song that was heard, to play it again.
+    pub fn track(&self) -> Track {
+        Track {
+            video_id: self.video_id.clone(),
+            title: self.title.clone(),
+            artists: vec![Named {
+                name: self.artist.clone(),
+                id: self.artist_id.clone(),
+            }],
+            album: self.album.clone().map(|name| Named {
+                name,
+                id: self.album_id.clone(),
+            }),
+            duration_sec: Some(self.duration_sec).filter(|seconds| *seconds > 0.0),
+            explicit: false,
+            thumbnail: self.artwork.clone(),
+            index: None,
+            plays: None,
+            removal: None,
+            history_token: None,
+        }
+    }
 }
 
 /// Follows the song playing and gives back each session once it is over.
@@ -104,7 +128,8 @@ impl Recorder {
         over
     }
 
-    /// The session so far, once something of it was heard: at the end of a song, or when Ciel closes.
+    /// The session so far, once something of it was heard: at the end of a song, or when
+    /// Ciel closes.
     pub fn finish(&mut self) -> Option<Session> {
         self.anchor = None;
         self.session
@@ -135,7 +160,8 @@ pub fn add_all(file: &Path, sessions: &[Session]) -> Result<()> {
         line.push_str(&serde_json::to_string(session)?);
         line.push('\n');
     }
-    // After a line a crash cut short, start a new one, or this session is lost with it.
+    // A crash may have left a half line: start a new line, or this record is lost with
+    // it.
     let mut opened = OpenOptions::new()
         .create(true)
         .read(true)

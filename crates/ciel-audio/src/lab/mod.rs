@@ -1,4 +1,5 @@
-//! Audio Lab: equaliser, tone, balance, wide stage, 8D and room reverb, in 2.x's order.
+//! Audio Lab: equaliser, tone, balance, wide stage, 8D and room reverb, in version 2's
+//! order.
 
 mod filters;
 mod room;
@@ -13,9 +14,9 @@ use space::{Orbit, Stage};
 
 use crate::{Frame, RATE};
 
-/// The browser works out its filters once every this many moments.
+/// The browser recalculates its filters once every this many samples.
 const BLOCK: usize = 128;
-/// After everything is turned off, the lab keeps working this long, for tails to fade.
+/// After everything is turned off, the lab keeps running this long so tails can fade out.
 const FADING: usize = RATE as usize * 2;
 
 pub struct Lab {
@@ -29,7 +30,7 @@ pub struct Lab {
     stage: Stage,
     orbit: Orbit,
     room: Room,
-    /// Moments left before the lab may stand aside.
+    /// Samples left before the lab may be skipped.
     left: usize,
     into_block: usize,
 }

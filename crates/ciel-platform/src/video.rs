@@ -158,7 +158,7 @@ impl Video {
         unsafe { Ok(self.reader.SetCurrentPosition(&GUID::zeroed(), &at)?) }
     }
 
-    /// Windows gives BGRX rows `pitch` bytes apart; Slint wants RGBA.
+    /// Windows gives BGRX rows `pitch` bytes apart; the screen wants RGBA.
     unsafe fn copy(&self, first: *mut u8, pitch: isize) -> Vec<u8> {
         let row = self.size.width as usize * 4;
         let mut pixels = Vec::with_capacity(row * self.size.height as usize);

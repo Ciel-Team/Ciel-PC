@@ -1,8 +1,7 @@
-//! What AutoMix knows about a song, and finding it out: AutoMix's `TrackAnalysis`, made as
-//! Ciel Desktop made it, with Ciel Android's analyser where Essentia was.
+//! What AutoMix knows about a song, and how it finds out.
 //
 // From AutoMix (https://github.com/heydavidf/automix), Copyright (C) 2026 David Finnegan.
-// AGPL-3.0-only: see LICENSE-AGPL and NOTICE.md in this folder.
+// AGPL-3.0-only: see LICENSE-AGPL and NOTICE.txt in this folder.
 
 use serde::{Deserialize, Serialize};
 
@@ -12,17 +11,17 @@ use crate::{
     analysis::{self, VOCAL_FPS, VOCAL_WINDOW_SEC, beats, resample::resample, tempo, vocal_curve},
 };
 
-/// 9: Android's analyser in place of Essentia (8 was Ciel Desktop's last).
+/// Version 9 uses Ciel Android's analyser.
 pub const ANALYSIS_VERSION: u32 = 9;
 /// The analyser's rate, as on the phone.
 const RATE_ANALYSED: f64 = 11025.0;
-/// The mix-in grid is fitted to this much of the opening.
+/// The mix-in grid is fitted to this much of the start.
 const HEAD_SEC: f64 = 100.0;
 /// The mix-out grid to this much of the end (a 32-bar blend at 90 BPM is 85 s).
 const TAIL_SEC: f64 = 120.0;
-/// Beat This! runs over this much of the opening and of the end: two model chunks.
+/// Beat This! runs on this much of the start and of the end: two model chunks.
 const BEAT_WINDOW_SEC: f64 = 59.0;
-/// The residual a steady beat still shows from an 11.6 ms hop.
+/// The error a steady beat still shows with 11.6 ms steps.
 const TICK_JITTER_MS: f64 = 20.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,7 +41,7 @@ pub struct LocalGrid {
     pub grid_confidence: f64,
 }
 
-/// Beat This!'s beats over one window, on the song's clock.
+/// Beat This!'s beats in one window, in song time.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BeatSide {
     pub beats: Vec<f64>,
@@ -52,7 +51,7 @@ pub struct BeatSide {
     pub confidence: f64,
 }
 
-/// The vocal curve over one window: `curve[i]` is at `start_sec + i / fps`.
+/// The voice curve over one window: `curve[i]` is at `start_sec + i / fps`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VocalWindow {
@@ -66,12 +65,12 @@ pub struct VocalWindow {
 pub struct Track {
     pub key: String,
     pub duration_sec: f64,
-    /// The grid over the opening, where the song is mixed in; `tail_grid` is where it's
-    /// mixed out. A breakdown that comes back on another phase can't break either.
+    /// The grid for the start, where the song is mixed in. `tail_grid` is for where it is
+    /// mixed out, so a break that comes back off the beat cannot spoil either.
     pub bpm: Option<f64>,
     pub beat_interval_sec: Option<f64>,
     pub first_downbeat_sec: Option<f64>,
-    /// 0 to 1; under `MIN_GRID_CONFIDENCE` a mix doesn't trust it.
+    /// 0 to 1; below `MIN_GRID_CONFIDENCE` a mix ignores it.
     pub grid_confidence: f64,
     pub camelot: Option<Camelot>,
     pub key_name: Option<String>,
@@ -80,19 +79,19 @@ pub struct Track {
     pub energy_curve: Vec<f64>,
     pub intro_end_sec: Option<f64>,
     pub outro_start_sec: Option<f64>,
-    /// `None` when the end wasn't analysed apart from the opening; `Some(None)` when no
-    /// beat was found there.
+    /// Nothing when the end was not analysed separately; `Some(None)` when no beat was
+    /// found there.
     pub tail_grid: Option<Option<LocalGrid>>,
     pub head_beats: Option<BeatSide>,
     pub tail_beats: Option<BeatSide>,
-    /// YouTube serves a music video, whose audio rarely matches the album cut's lyrics.
+    /// A music video, whose audio rarely matches the album's lyrics.
     pub music_video: bool,
     pub vocals: Vec<VocalWindow>,
     pub analysis_version: u32,
 }
 
 impl Track {
-    /// A song not analysed yet: no grid, so a mix falls back to a plain crossfade.
+    /// A song not analysed yet: no grid, so the mix is a plain crossfade.
     pub fn stub(key: &str, duration_sec: f64) -> Self {
         Self {
             key: key.to_owned(),
@@ -102,7 +101,8 @@ impl Track {
         }
     }
 
-    /// The song as the outgoing side of a mix sees it: its tail grid in place of its head's.
+    /// The song as the outgoing side of a mix sees it: with the end's grid instead of the
+    /// start's.
     pub fn as_outgoing(&self) -> Self {
         let mut out = self.clone();
         if let Some(tail) = &self.tail_grid {
@@ -117,7 +117,7 @@ impl Track {
     }
 }
 
-/// Everything about a whole song at Ciel's rate: about a second of work a minute.
+/// Analyses a whole song: about a second of work for each minute of music.
 pub fn analyse(key: &str, frames: &[Frame], music_video: bool) -> Track {
     let rate = f64::from(RATE);
     let duration = frames.len() as f64 / rate;
@@ -163,16 +163,16 @@ pub fn analyse(key: &str, frames: &[Frame], music_video: bool) -> Track {
     track
 }
 
-/// Ciel Desktop's rhythm step over [from, to): the analyser's beats there, the
-/// phase-coherence grid through them, its downbeat and how far to trust it.
+/// The beat grid over [from, to): the beats, a grid through them, its downbeat and how
+/// much to trust it.
 fn rhythm_grid(samples: &[f32], from: f64, to: f64, audible: f64) -> Option<LocalGrid> {
     let slice = &samples[((from * RATE_ANALYSED).round() as usize).min(samples.len())
         ..((to * RATE_ANALYSED).round() as usize).min(samples.len())];
     let found = tempo(slice, RATE_ANALYSED, to - from, (audible - from).max(0.0))?;
     let fit = normalize_tempo(fit_grid(&found.beats)?);
     let (downbeat, sure) = find_downbeat(slice, RATE_ANALYSED, fit.beat, fit.offset);
-    // shortcut: the analyser's confidence stands where Essentia's (over 3.5) did; the
-    // mix limits are AutoMix's. Check MIN_GRID_CONFIDENCE against real pairs if mixes fall back.
+    // shortcut: this uses the analyser's confidence where the original used another
+    // library's. Check MIN_GRID_CONFIDENCE on real songs if mixes keep falling back.
     let confidence = found.confidence.clamp(0.0, 1.0)
         * (-(fit.residual_ms - TICK_JITTER_MS).max(0.0) / 50.0).exp()
         * (0.5 + 0.5 * sure);
@@ -184,8 +184,8 @@ fn rhythm_grid(samples: &[f32], from: f64, to: f64, audible: f64) -> Option<Loca
     })
 }
 
-/// Beat This! over the opening and the end, replacing the analyser's grids wherever it
-/// finds one, and the vocal curves the loop mix reads.
+/// Replaces the analyser's grids with Beat This!'s where it finds one, and adds the voice
+/// curves the loop mix needs.
 fn models(track: &mut Track, frames: &[Frame], mono: &[f32]) {
     let rate = f64::from(RATE);
     let duration = track.duration_sec;
@@ -221,7 +221,7 @@ fn models(track: &mut Track, frames: &[Frame], mono: &[f32]) {
     if let Some(side) = &track.tail_beats {
         track.tail_grid = Some(Some(local_grid(side)));
     }
-    // The opening the incoming loop is looked for in, and the end the outgoing one is.
+    // The start the incoming loop is searched in, and the end the outgoing one is.
     let mut starts: Vec<f64> = [0.0, VOCAL_WINDOW_SEC]
         .into_iter()
         .filter(|s| s + VOCAL_WINDOW_SEC <= duration)
@@ -250,8 +250,8 @@ fn models(track: &mut Track, frames: &[Frame], mono: &[f32]) {
     }
 }
 
-/// A model's grid as AutoMix's constant grid: the phone's confidence (0.35 to 0.95,
-/// beatmatch from 0.55) mapped onto AutoMix's, so 0.55 lands at 0.33 and 0.95 at 1.
+/// Turns a model's grid into a steady grid, rescaling its confidence so 0.55 becomes 0.33
+/// and 0.95 becomes 1.
 fn local_grid(side: &BeatSide) -> LocalGrid {
     let beat = fit_grid(&side.beats).map_or(60.0 / side.bpm, |fit| normalize_tempo(fit).beat);
     LocalGrid {
@@ -280,7 +280,7 @@ pub fn energy_curve(samples: &[f32], rate: f64, window: f64) -> Vec<f64> {
     curve.into_iter().map(|v| v / peak).collect()
 }
 
-/// The quiet start and end: before and after two windows in a row at 60% of the peak.
+/// The quiet start and end: before and after two loud windows in a row (60% of the peak).
 pub fn intro_outro(curve: &[f64], window: f64, duration: f64) -> (f64, f64) {
     let full = |i: usize| curve[i] >= 0.6 && curve[i + 1] >= 0.6;
     let pairs = curve.len().saturating_sub(1);
@@ -308,7 +308,7 @@ pub fn camelot_of(key: &str) -> Option<Camelot> {
         .iter()
         .position(|n| *n == root)
         .or_else(|| FLATS.iter().position(|n| *n == root))?;
-    // C major is 8B and A minor 8A; each fifth up is one more on the wheel.
+    // C major is 8B and A minor 8A; each fifth up adds one.
     let (letter, from) = match scale {
         "major" => ('B', 0),
         "minor" => ('A', 9),
@@ -321,8 +321,7 @@ pub fn camelot_of(key: &str) -> Option<Camelot> {
     })
 }
 
-/// How well two keys go together: the same 3, a step around or across the wheel 2.5,
-/// two steps 1, otherwise 0.
+/// How well two keys mix: same key 3, one step on the wheel 2.5, two steps 1, else 0.
 pub fn camelot_score(from: Camelot, to: Camelot) -> f64 {
     let distance = |a: u8, b: u8| ((a + 12 - b) % 12).min((b + 12 - a) % 12);
     let d = distance(from.num, to.num);

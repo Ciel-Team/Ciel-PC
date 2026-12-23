@@ -63,7 +63,7 @@ impl MediaKeys {
         ))?;
         controls.PlaybackPositionChangeRequested(&TypedEventHandler::new(
             move |_, args: Ref<PlaybackPositionChangeRequestedEventArgs>| {
-                let to = args.ok()?.RequestedPlaybackPosition()?.Duration;
+                let to = args.ok()?.RequestedPlaybackPosition()?.duration;
                 pressed(Press::Seek(to as f64 / TICKS as f64));
                 Ok(())
             },
@@ -119,7 +119,7 @@ impl MediaKeys {
             shown.Update()?;
         }
         let seconds = |s: i32| TimeSpan {
-            Duration: i64::from(s) * TICKS,
+            duration: i64::from(s) * TICKS,
         };
         let time = SystemMediaTransportControlsTimelineProperties::new()?;
         time.SetMaxSeekTime(seconds(card.duration))?;

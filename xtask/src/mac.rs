@@ -1,8 +1,9 @@
-//! The Mac's release: `Ciel.app` with Snow as its icon, signed for this Mac only (ad hoc),
-//! in `Ciel-<version>-mac-<arm64|x64>.dmg` as 2.x's releases name theirs, so updates and
-//! going back to 2.x take the same kind of file.
-//! shortcut: not notarized, so the first open needs right-click > Open; notarize with an
-//! Apple Developer ID once there is one.
+//! The Mac release: `Ciel.app` signed ad hoc, packed as
+//! `Ciel-<version>-mac-<arm64|x64>.dmg` like version 2, so updating or going back uses
+//! the same file type.
+//!
+//! shortcut: not notarised, so first launch needs right-click > Open. Notarise once there
+//! is an Apple Developer ID.
 
 use std::{fs, os::unix::fs::symlink, path::Path, process::Command};
 
@@ -15,12 +16,17 @@ pub fn package(release: &Path, dist: &Path, version: &str) -> Result<()> {
     fs::create_dir_all(app.join("Contents/MacOS"))?;
     fs::create_dir_all(app.join("Contents/Resources"))?;
     fs::copy(release.join("ciel"), app.join("Contents/MacOS/ciel"))
-        .context("build ciel-app first")?;
+        .context("build ciel-ui first")?;
     fs::write(
         app.join("Contents/Info.plist"),
         crate::package::mac_info(version),
     )?;
-    let snow = fs::read("crates/ciel-app/assets/brand/snow-original.png")?;
+    let snow = fs::read("crates/ciel-ui/assets/brand/snow-original.png")?;
+    fs::copy("LICENSE", app.join("Contents/Resources/LICENSE"))?;
+    fs::copy(
+        release.join("NOTICES.txt"),
+        app.join("Contents/Resources/NOTICES.txt"),
+    )?;
     fs::write(
         app.join("Contents/Resources/ciel.icns"),
         crate::package::icns(&snow),
@@ -28,7 +34,7 @@ pub fn package(release: &Path, dist: &Path, version: &str) -> Result<()> {
     run(Command::new("codesign")
         .args(["--force", "--deep", "--sign", "-"])
         .arg(&app))?;
-    // Dragged onto Applications from the disk image, as Mac apps are.
+    // Drag to Applications from the disk image, as usual on a Mac.
     symlink("/Applications", staged.join("Applications"))?;
     let arch = if cfg!(target_arch = "aarch64") {
         "arm64"

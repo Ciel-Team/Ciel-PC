@@ -1,0 +1,220 @@
+//! Settings: the list of pages, and each page.
+
+pub mod accent;
+mod account;
+mod addons;
+mod appearance;
+mod brand;
+mod connect;
+mod content;
+pub mod credit;
+mod curves;
+mod desktop;
+mod discord;
+mod downloads;
+pub mod kit;
+mod lab;
+mod link;
+pub mod lyric_sources;
+mod playback;
+mod scrobbling;
+mod signature;
+mod tone;
+
+use dioxus::prelude::*;
+
+use crate::{
+    icons::Icon,
+    nav::{Route, use_nav},
+    state::use_runtime,
+    ui::devices::Phones,
+};
+use kit::{FIRST_HEADING, Frame, GROUP, HEADING, LinkRow};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Which {
+    Account,
+    Discord,
+    Playback,
+    Content,
+    Appearance,
+    Desktop,
+    Connect,
+    Addons,
+    Downloads,
+    AudioLab,
+}
+
+const DESKTOP_DETAIL: &str = if cfg!(target_os = "macos") {
+    "Menu bar"
+} else {
+    "System tray"
+};
+
+/// A row's icon on the list, the same size as an integration's.
+fn lead(name: &'static str) -> Option<Element> {
+    Some(rsx! { Icon { name, size: 20 } })
+}
+
+#[component]
+pub fn Settings() -> Element {
+    let nav = use_nav();
+    let runtime = use_runtime();
+    let Phones(phones) = use_context();
+    let mut query = use_signal(String::new);
+    let party = use_hook(|| runtime.party().watch().borrow().code.clone());
+    let addons = use_hook(|| runtime.online().addons());
+
+    let q = query().trim().to_lowercase();
+    let matches = |title: &str| q.is_empty() || title.to_lowercase().contains(&q);
+    let any_of = |titles: &[&str]| titles.iter().any(|title| matches(title));
+    let account = any_of(&["Accounts", "Account & Integrations"]);
+    let together = matches("Listen Together");
+    let connect = matches("Connect to Phone");
+    let sources = any_of(&["Addons", "Sources"]);
+    let downloads = matches("Downloads");
+    let audio = any_of(&["Audio Lab", "Equalizer", "Reverb", "8D audio", "Spatial"]);
+    let playback = any_of(&["Playback", "Bit-Perfect", "Bit Perfect", "DAC", "WASAPI"]);
+    let content = matches("Content Preference");
+    let appearance = matches("Appearance");
+    let desktop = any_of(&["Desktop", "Tray", "Menu Bar"]);
+    let replay = matches("Replay");
+    let accounts = account || together || connect;
+    let general = sources || downloads || playback || audio || content || appearance || desktop;
+
+    let on = addons.iter().filter(|addon| addon.enabled).count();
+    let sources_value = match on {
+        _ if addons.is_empty() => "None".to_owned(),
+        on => format!("{on} on"),
+    };
+    let view = phones();
+    let connected: Vec<&str> = view
+        .devices
+        .iter()
+        .filter(|device| device.connected)
+        .map(|device| device.name.as_str())
+        .collect();
+    let connect_value = match () {
+        () if !view.enabled => "Off".to_owned(),
+        () if !connected.is_empty() => format!("Connected to {}", connected.join(", ")),
+        () => "Play on your phone over Wi-Fi, hotspot or USB".to_owned(),
+    };
+    let party_value = party.map_or_else(
+        || "Listen in sync with friends".to_owned(),
+        |code| format!("In party {code}"),
+    );
+    let open = move |which| nav.go(Route::Setting(which));
+
+    rsx! {
+        Frame { title: "Settings", back: false,
+            div { class: "relative mb-3",
+                form {
+                    class: "relative flex items-center",
+                    role: "search",
+                    onsubmit: move |event| event.prevent_default(),
+                    Icon { name: "Magnifyingglass", size: 15, class: "pointer-events-none absolute left-2.5 text-secondary" }
+                    input {
+                        class: "h-11 w-full rounded-pill border border-search-border bg-page pr-11 pl-9 type-body text-primary placeholder:text-tertiary [&::-webkit-search-cancel-button]:hidden",
+                        r#type: "search",
+                        value: "{query}",
+                        placeholder: "Search settings",
+                        "aria-label": "Search settings",
+                        autocomplete: "off",
+                        spellcheck: "false",
+                        onkeydown: crate::keys::stay,
+                        oninput: move |event| query.set(event.value()),
+                    }
+                    if !query().is_empty() {
+                        button {
+                            r#type: "button",
+                            class: "absolute right-1 grid size-9 place-items-center rounded-full text-secondary hover:text-primary",
+                            "aria-label": "Clear",
+                            onclick: move |_| query.set(String::new()),
+                            Icon { name: "Xmark", size: 12 }
+                        }
+                    }
+                }
+            }
+            if accounts {
+                h2 { class: FIRST_HEADING, "Accounts" }
+                section { class: "{GROUP} mb-4",
+                    if account {
+                        LinkRow { lead: lead("Person"), title: "Account & Integrations",
+                            value: "YouTube Music, Spotify, Discord and more",
+                            onclick: move |()| open(Which::Account) }
+                    }
+                    if together {
+                        LinkRow { lead: lead("Person2"), title: "Listen Together", value: party_value,
+                            onclick: move |()| nav.go(Route::Party) }
+                    }
+                    if connect {
+                        LinkRow { lead: lead("Laptopcomputer"), title: "Connect to Phone", value: connect_value,
+                            onclick: move |()| open(Which::Connect) }
+                    }
+                }
+            }
+            if general {
+                h2 { class: if accounts { HEADING } else { FIRST_HEADING }, "General" }
+                section { class: "{GROUP} mb-4",
+                    if sources {
+                        LinkRow { lead: lead("Puzzlepiece"), title: "Addons", value: sources_value,
+                            onclick: move |()| open(Which::Addons) }
+                    }
+                    if downloads {
+                        LinkRow { lead: lead("ArrowDownCircle"), title: "Downloads", value: "Offline playback",
+                            onclick: move |()| open(Which::Downloads) }
+                    }
+                    if playback {
+                        LinkRow { lead: lead("PlayCircleFill"), title: "Playback", value: "Autoplay, crossfade, Automix",
+                            onclick: move |()| open(Which::Playback) }
+                    }
+                    if audio {
+                        LinkRow { lead: lead("Waveform"), title: "Audio Lab", value: "Spatial, 8D, reverb, equalizer",
+                            onclick: move |()| open(Which::AudioLab) }
+                    }
+                    if content {
+                        LinkRow { lead: lead("Video"), title: "Content Preference", value: "Music-only playback",
+                            onclick: move |()| open(Which::Content) }
+                    }
+                    if appearance {
+                        LinkRow { lead: lead("Paintpalette"), title: "Appearance", value: "Theme and artwork",
+                            onclick: move |()| open(Which::Appearance) }
+                    }
+                    if desktop {
+                        LinkRow { lead: lead("Desktopcomputer"), title: "Desktop", value: DESKTOP_DETAIL,
+                            onclick: move |()| open(Which::Desktop) }
+                    }
+                }
+            }
+            if replay {
+                h2 { class: HEADING, "Your Data" }
+                section { class: "{GROUP} mb-4",
+                    LinkRow { lead: lead("Waveform"), title: "Replay", value: "Your listening history and statistics",
+                        onclick: move |()| nav.go(Route::Replay) }
+                }
+            }
+            if !q.is_empty() && !accounts && !general && !replay {
+                p { class: "py-10 text-center type-body text-secondary", "No settings match “{query().trim()}”" }
+            }
+            if q.is_empty() {
+                credit::Credit {}
+            }
+        }
+    }
+}
+
+#[component]
+pub fn Setting(which: Which) -> Element {
+    match which {
+        Which::Account => rsx! { account::Account {} },
+        Which::Discord => rsx! { discord::Discord {} },
+        Which::Playback => rsx! { playback::Playback {} },
+        Which::Content => rsx! { content::Content {} },
+        Which::Appearance => rsx! { appearance::Appearance {} },
+        Which::Desktop => rsx! { desktop::Desktop {} },
+        Which::Connect => rsx! { connect::Connect {} },
+        Which::Addons => rsx! { addons::Addons {} },
+        Which::Downloads => rsx! { downloads::Downloads {} },
+        Which::AudioLab => rsx! { lab::Lab {} },
+    }
+}

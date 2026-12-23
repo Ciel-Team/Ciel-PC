@@ -1,5 +1,5 @@
-//! Takes a title apart: the words that make it that song, the marks of a different take,
-//! and packaging such as a film's name.
+//! Splits a title into the words that identify the song, the marks of a different
+//! version, and extras such as a film's name.
 
 use std::{collections::BTreeSet, sync::LazyLock};
 
@@ -22,7 +22,7 @@ const TAKES: &str = " remix remixes rmx refix flip bootleg mashup medley \
     カバー カラオケ リミックス ライブ アコースティック \
     インスト バージョン 歌ってみた 踊ってみた 弾いてみた \
     翻唱 现场 混音 커버 라이브 리믹스 ";
-/// Takes that are also written after the title without brackets.
+/// Versions that are also written after the title without brackets.
 const LAST_TAKES: &str = " instrumental karaoke acapella acappella remix rmx nightcore ";
 pub const NO_VOCALS: &str = " instrumental karaoke acapella acappella backing stems stem ";
 /// The plain song by another name.

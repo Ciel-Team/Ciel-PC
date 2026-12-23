@@ -1,7 +1,6 @@
-//! Software updates, as the phone (AppUpdateChecker) and Ciel Desktop (`updates.ts`,
-//! `updateRelease.ts`) do them: the latest release of Ciel's public repository is read,
-//! and when it is newer, this computer's installer is downloaded, checked against the
-//! size and SHA-256 GitHub published for it, and kept for the app to run.
+//! Software updates, the same way the phone and web desktop apps do them: read the latest
+//! release on GitHub; if it is newer, download this computer's installer, check its size
+//! and SHA-256 against what GitHub published, and keep it to run.
 
 use std::{
     fs::{self, File},
@@ -19,11 +18,11 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use ureq::Agent;
 
-/// The Rust app's own repository: its installers and AI models are published here.
+/// This app's repository: its installers and AI models are published there.
 pub const REPOSITORY: &str = "diimhaze/Ciel-PC";
 pub const RELEASES_PAGE: &str = "https://github.com/diimhaze/Ciel-PC/releases/latest";
-/// Ciel Desktop 2.x's: its installers take back the place this one took over, so going
-/// back to 2.x needs no uninstall.
+/// Version 2's repository: its installers replace this app, so you can go back without
+/// uninstalling.
 pub const ELECTRON_REPOSITORY: &str = "diimhaze/Ciel-Desktop";
 const PATIENCE: Duration = Duration::from_secs(15);
 
@@ -75,9 +74,10 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
     c_pre && !l_pre
 }
 
-/// The endings of the installers this computer takes, best first: an ARM computer takes an
-/// ARM build, then the x64 one. A Mac takes the disk image, as 2.x's releases have it too.
-/// shortcut: Linux takes none, so it is sent to the release page; give it its own when it ships.
+/// The installer file types this computer accepts, best first. An ARM computer prefers an
+/// ARM build, then x64. A Mac takes the disk image.
+///
+/// shortcut: Linux has none yet, so it is sent to the release page.
 pub const THIS_COMPUTER: &[&str] = if cfg!(target_os = "macos") {
     if cfg!(target_arch = "aarch64") {
         &["-mac-arm64.dmg", "-mac-x64.dmg"]
@@ -166,7 +166,7 @@ pub fn check(current: &str) -> Result<Option<Update>> {
 }
 
 /// Every version with an installer for this computer other than current, newest first:
-/// this app's, then 2.x's. Installing an older one goes back to it, settings and all.
+/// this app's, then version 2's. Installing an older one goes back to it, settings and all.
 pub fn versions(current: &str) -> Result<Vec<Update>> {
     let mut all = Vec::new();
     for repository in [REPOSITORY, ELECTRON_REPOSITORY] {

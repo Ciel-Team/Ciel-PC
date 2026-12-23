@@ -1,7 +1,7 @@
-//! What the overview of a mix shows: the stretch of each song in it, the beats between,
-//! and each song's sound as three bands. Ciel Desktop's `mixOverview.ts`.
+//! What the mix preview shows: the part of each song being mixed, the beats, and each
+//! song's sound in three bands.
 //
-// Ciel's, on AutoMix's grids. AGPL-3.0-only with the rest of this folder (NOTICE.md).
+// Ciel's, on AutoMix's grids. AGPL-3.0-only with the rest of this folder (NOTICE.txt).
 
 use std::f64::consts::TAU;
 
@@ -12,7 +12,7 @@ const BINS_A_SECOND: f64 = 40.0;
 const MOST_BINS: f64 = 3000.0;
 const LOW_HZ: f64 = 200.0;
 const HIGH_HZ: f64 = 2500.0;
-/// How long the filters run before the first bin, to settle.
+/// The filters run this long before the first bin, so they settle.
 const WARM_UP_SEC: f64 = 0.05;
 /// How tall each band stands at its loudest.
 const HEIGHTS: [f32; 3] = [1.0, 0.82, 0.5];
@@ -24,14 +24,15 @@ pub struct Picture {
     pub style: Style,
     pub out: (f64, f64),
     pub inn: (f64, f64),
-    /// None in a plain crossfade.
+    /// Nothing in a plain crossfade.
     pub beats: u32,
     /// Where the beats are, from 0 to 1 of the mix.
     pub marks: Vec<f64>,
 }
 
-/// The mix under way, else the loop mix that's ready, else the one that would be planned.
-/// `out` is the outgoing side of its song; a song not analysed yet is nothing.
+/// The mix in progress, else the loop mix that is ready, else the one that would be
+/// planned. `out` is the outgoing side of its song; a song not analysed yet gives
+/// nothing.
 pub fn picture(
     out: Option<&Track>,
     inn: Option<&Track>,
@@ -57,7 +58,7 @@ pub fn picture(
         }
         of(&plan)
     } else {
-        // A stand-in until both have been analysed.
+        // Stands in until both songs are analysed.
         let end = if out_seconds > 0.0 {
             out_seconds
         } else {

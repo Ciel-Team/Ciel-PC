@@ -1,0 +1,36 @@
+[package]
+name = "ciel-ui"
+description = "Ciel's screens in Dioxus, drawn as Ciel-Web draws them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "ciel"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+arboard = { version = "3.7.0", default-features = false, features = ["image-data", "wayland-data-control"] }
+base64 = "0.23.1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+fastrand = "2"
+ciel-audio = { path = "../ciel-audio" }
+ciel-core = { path = "../ciel-core" }
+ciel-platform = { path = "../ciel-platform" }
+ciel-runtime = { path = "../ciel-runtime" }
+dioxus = { version = "=0.8.0-alpha.4", features = ["desktop"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
+rfd = "0.17.2"
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+
+[target.'cfg(windows)'.build-dependencies]
+image = { version = "0.25", default-features = false, features = ["ico", "png"] }
+winresource = "0.1.34"

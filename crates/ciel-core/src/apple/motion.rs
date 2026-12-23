@@ -1,5 +1,5 @@
-//! Finds the moving cover that is surely the right one. A search returns a plausible wrong
-//! album for almost anything, and a wrong clip is worse than none. The weights are 2.x's.
+//! Finds the right moving cover. A search returns a wrong but plausible album for almost
+//! anything, and a wrong clip is worse than none. The scoring weights are from version 2.
 
 use std::sync::LazyLock;
 
@@ -22,7 +22,7 @@ const EDITIONS: [&str; 8] = [
     "mix",
     "bonus",
 ];
-/// Apple's own playlists have moving covers too, which aren't the song's.
+/// Apple's own playlists have moving covers too, which are not the song's.
 const COMPILATIONS: [&str; 8] = [
     "playlist",
     "set list",
@@ -171,7 +171,7 @@ impl Wanted<'_> {
         if !self.album.is_empty() && !album.is_empty() {
             score += compare(self.album, album, 20, 10, 0);
         }
-        // Another master often has another clip.
+        // A different master often has a different clip.
         let (title, name) = (self.title.to_lowercase(), name.to_lowercase());
         for edition in EDITIONS.iter().filter(|edition| name.contains(*edition)) {
             score += if title.contains(edition) { 5 } else { -3 };
@@ -188,7 +188,8 @@ impl Wanted<'_> {
         scored.into_iter().map(|(_, hit)| hit).collect()
     }
 
-    /// Whether a hit is it: title and artists the same, and the album where both know it.
+    /// A result matches when the title and artists are the same, and the album too if
+    /// both sides know it.
     pub fn is(&self, about: &Value, album: &Value) -> bool {
         let found = artists(text(&about["artistName"]));
         let wanted = artists(self.artist);
@@ -202,8 +203,8 @@ impl Wanted<'_> {
 }
 
 impl Quality {
-    /// shortcut: Auto takes the smallest file that is sharp at the size of Ciel's covers
-    /// where 2.x measures the connection; measure it too if slow ones have trouble.
+    /// shortcut: Auto takes the smallest file that is still sharp at Ciel's cover size,
+    /// instead of measuring the connection. Measure it if slow connections have trouble.
     pub(super) fn choose(self, sizes: &[Variant]) -> Option<&Variant> {
         const SHARP: u32 = 900;
         let weight = |one: &&Variant| one.bits;
@@ -244,7 +245,7 @@ pub(super) fn variants(base: &str, list: &str) -> Result<Vec<Variant>> {
     Ok(found)
 }
 
-/// The one file a clip's parts are in.
+/// The one file that holds all of a clip's parts.
 pub(super) fn file(base: &str, list: &str) -> Result<String> {
     let (_, rest) = list
         .split_once("#EXT-X-MAP:URI=\"")

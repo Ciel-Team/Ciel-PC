@@ -1,4 +1,5 @@
-//! What lyrics are, however a provider wrote them. Times are milliseconds into the song.
+//! The lyrics format used inside Ciel, whatever the provider sent. Times are in
+//! milliseconds from the start of the song.
 
 use std::{collections::HashMap, sync::LazyLock};
 
@@ -92,9 +93,9 @@ fn unspaced(c: char) -> bool {
         | '\u{ff00}'..='\u{ffef}' | '\u{0e00}'..='\u{0e7f}')
 }
 
-/// Glues runs into words: a run with no space after it, nor before the next one, is the
-/// front of a longer word. A line without any spaces doesn't say where words end, unless
-/// `spaced` says the provider always does.
+/// Joins pieces into words: a piece with no space after it, and none before the next, is
+/// the start of a longer word. A line with no spaces at all does not show where words
+/// end, unless `spaced` says this provider always adds them.
 pub(super) fn words(runs: &[Run], spaced: bool) -> Vec<Word> {
     let glue = spaced || runs.iter().any(|run| run.raw.contains(char::is_whitespace));
     let mut words: Vec<Word> = Vec::new();
@@ -193,8 +194,8 @@ pub(super) fn with_backing(mut line: Line) -> Line {
     line
 }
 
-/// Which lines go on the right. The side changes with the voice; lines sung together stay
-/// left, and a song nearly all on the right is turned round.
+/// Decides which lines go on the right. The side changes with the singer. Lines sung
+/// together stay left, and a song almost entirely on the right is flipped.
 pub(super) fn sides(singers: &[Option<String>], types: &HashMap<String, String>) -> Vec<bool> {
     let (mut right, mut last, mut placed) = (false, None::<&str>, 0);
     let mut sides: Vec<bool> = Vec::with_capacity(singers.len());

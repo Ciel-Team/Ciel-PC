@@ -1,15 +1,14 @@
-//! A DJ mixer channel's tone controls, as the Web Audio filters Ciel Desktop mixed with:
-//! a bass shelf at 250 Hz, a treble shelf at 4 kHz, and the filter mix's high- and
-//! low-pass sweeps (open, so unheard, the rest of the time).
+//! The tone controls of a DJ mixer: bass below 250 Hz, treble above 4 kHz, and high and
+//! low pass filters for the filter mix.
 //
 // From AutoMix (https://github.com/heydavidf/automix), Copyright (C) 2026 David Finnegan.
-// AGPL-3.0-only: see LICENSE-AGPL and NOTICE.md in this folder.
+// AGPL-3.0-only: see LICENSE-AGPL and NOTICE.txt in this folder.
 
 use std::f64::consts::{SQRT_2, TAU};
 
 use crate::{Frame, RATE};
 
-/// Filters are recalculated this often, in frames: smooth enough for a sweep.
+/// Filters are updated this often (in frames), smooth enough for a sweep.
 const STEP: u32 = 32;
 pub const OPEN_LOW_HZ: f64 = 20.0;
 pub const OPEN_HIGH_HZ: f64 = 20_000.0;
@@ -30,8 +29,8 @@ enum Kind {
 }
 
 impl Biquad {
-    /// The Web Audio API's formulas (from the Audio EQ Cookbook): shelves with a slope of
-    /// 1, passes with a Q of 0.7 dB.
+    /// The standard Web Audio filter formulas (Audio EQ Cookbook): shelf slope 1, pass Q
+    /// 0.7 dB.
     fn set(&mut self, kind: Kind, hz: f64, db: f64) {
         let w = TAU * hz / f64::from(RATE);
         let (sin, cos) = w.sin_cos();
@@ -108,7 +107,7 @@ pub struct Channel {
 }
 
 impl Channel {
-    /// `tone` is asked for only every few frames; flat costs nothing.
+    /// `tone` is only asked every few frames; a flat setting costs nothing.
     pub fn run(&mut self, frame: Frame, tone: impl FnOnce() -> Tone) -> Frame {
         if self.count.is_multiple_of(STEP) {
             let wanted = tone();
@@ -135,7 +134,7 @@ impl Channel {
     }
 }
 
-/// From `a` to `b` over [start, start + length), held either side.
+/// Moves from `a` to `b` over [start, start + length), and holds at each end.
 pub fn ramp(t: f64, start: f64, length: f64, a: f64, b: f64) -> f64 {
     let x = if length <= 0.0 {
         f64::from(u8::from(t >= start))
@@ -145,7 +144,7 @@ pub fn ramp(t: f64, start: f64, length: f64, a: f64, b: f64) -> f64 {
     a + (b - a) * x
 }
 
-/// As `ramp`, but even steps in pitch: how a filter sweep is heard.
+/// Like `ramp`, but in even pitch steps, which is how a filter sweep is heard.
 pub fn sweep(t: f64, start: f64, length: f64, a: f64, b: f64) -> f64 {
     let x = if length <= 0.0 {
         f64::from(u8::from(t >= start))

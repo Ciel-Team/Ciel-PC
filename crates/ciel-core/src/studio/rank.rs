@@ -1,5 +1,4 @@
-//! How the songs the searches find become the playlist: the phone's `PlaylistRanker`
-//! and `Sequencer`.
+//! Turns search results into the playlist, like the phone app.
 
 use std::{
     collections::{HashMap, HashSet},

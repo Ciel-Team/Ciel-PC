@@ -1,9 +1,13 @@
-//! Everything there is to ask YouTube Music for.
+//! Every request made to YouTube Music.
 
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 
-use super::{YouTube, pages, panel, read::find, regions::Feed};
+use super::{
+    YouTube, pages, panel,
+    read::{find, find_all},
+    regions::Feed,
+};
 use crate::model::{
     ArtistPage, BrowsePage, CategoryGroup, Item, Kind, Link, ListPage, Radio, SearchResults,
     Suggestions, Track,
@@ -13,6 +17,7 @@ use crate::model::{
 const TOP_SONGS: usize = 20;
 const ONLY_SONGS: &str = "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D";
 const ONLY_VIDEOS: &str = "EgWKAQIQAWoKEAkQChAFEAMQBA%3D%3D";
+const ONLY_ALBUMS: &str = "EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D";
 const ONLY_ARTISTS: &str = "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D";
 /// The same on YouTube's own site.
 const SITE_VIDEOS: &str = "EgIQAQ==";
@@ -75,6 +80,14 @@ impl YouTube {
         })
     }
 
+    /// Home through one of its filters.
+    pub fn home_chip(&self, countries: &[String], params: &str) -> Result<Feed> {
+        Feed::read(&self.countries(countries), |country| {
+            let body = json!({ "browseId": "FEmusic_home", "params": params });
+            self.in_country(country).call("browse", body)
+        })
+    }
+
     pub fn more_home(&self, feed: &Feed) -> Result<Feed> {
         feed.read_next(|country, token| self.in_country(country).next_part(token))
     }
@@ -120,6 +133,14 @@ impl YouTube {
         self.search_only(query, ONLY_SONGS)
     }
 
+    pub fn search_albums(&self, query: &str) -> Result<Vec<Item>> {
+        let reply = self.call("search", json!({ "query": query, "params": ONLY_ALBUMS }))?;
+        Ok(pages::found_items(&reply)
+            .into_iter()
+            .filter(|item| item.kind == Kind::Album)
+            .collect())
+    }
+
     pub fn search_videos(&self, query: &str) -> Result<Vec<Track>> {
         self.search_only(query, ONLY_VIDEOS)
     }
@@ -128,6 +149,14 @@ impl YouTube {
     pub fn search_site(&self, query: &str) -> Result<Vec<Track>> {
         let reply = self.ask_site("search", json!({ "query": query, "params": SITE_VIDEOS }))?;
         Ok(pages::site_videos(&reply))
+    }
+
+    /// Whether YouTube says, under "How this was made", that a video was made with AI.
+    pub fn labels_ai(&self, id: &str) -> Result<bool> {
+        let reply = self.ask_site("next", json!({ "videoId": id }))?;
+        let sections = find_all(&reply, "howThisWasMadeSectionViewModel");
+        let mut sections = sections.into_iter().map(Value::to_string);
+        Ok(sections.any(|section| section.contains("answer/15447836")))
     }
 
     fn search_only(&self, query: &str, kind: &str) -> Result<Vec<Track>> {
@@ -141,11 +170,12 @@ impl YouTube {
     }
 
     pub fn album(&self, id: &str) -> Result<ListPage> {
-        let page = pages::album(id, &self.page(id)?);
+        let mut page = pages::album(id, &self.page(id)?);
         // YouTube answers for albums it no longer has too, with nothing in it.
         if page.title.is_empty() && page.tracks.is_empty() {
             bail!("YouTube Music doesn’t have this album any more.");
         }
+        page.credit_songs();
         Ok(page)
     }
 
@@ -230,6 +260,17 @@ impl YouTube {
     /// Adds an album or a playlist to the library, or takes it out.
     pub fn set_saved(&self, playlist_id: &str, saved: bool) -> Result<()> {
         self.rate(json!({ "playlistId": playlist_id }), saved.then_some(true))
+    }
+
+    /// Subscribes to an artist's channel, which is how YouTube Music follows one.
+    pub fn set_followed(&self, channel_id: &str, followed: bool) -> Result<()> {
+        self.must_be_signed_in()?;
+        let endpoint = match followed {
+            true => "subscription/subscribe",
+            false => "subscription/unsubscribe",
+        };
+        self.call(endpoint, json!({ "channelIds": [channel_id] }))?;
+        Ok(())
     }
 
     fn rate(&self, target: Value, like: Option<bool>) -> Result<()> {

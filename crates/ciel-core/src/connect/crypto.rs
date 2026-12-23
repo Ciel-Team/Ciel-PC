@@ -1,10 +1,10 @@
-//! Ciel Connect's cryptography, byte for byte what 2.x (`desktop/src/connect/crypto.ts`)
-//! and the phone (`ConnectCrypto.kt`) do; the shared vector in the test keeps it so.
+//! Ciel Connect's encryption, byte for byte the same as version 2 and the phone app. The
+//! shared test vector checks this.
 //!
-//! Pairing is an ephemeral P-256 ECDH whose six-digit code both screens show; the
-//! pairing key comes out of the same secret. Each connection derives one AES-256-GCM key
-//! per direction from it and both hellos' nonces; a frame is an 8-byte big-endian
-//! counter, then the sealed JSON and its tag.
+//! Pairing is a P-256 key exchange that shows the same six-digit code on both screens.
+//! The pairing key comes from the same secret. Each connection makes one AES-256-GCM key
+//! per direction from it. A message is an 8-byte counter, then the encrypted JSON and its
+//! tag.
 
 use aes_gcm::{Aes256Gcm, KeyInit, aead::Aead};
 use hkdf::Hkdf;
@@ -25,6 +25,14 @@ fn secure<const N: usize>() -> [u8; N] {
     bytes
 }
 
+pub(crate) fn new_secret() -> SecretKey {
+    loop {
+        if let Ok(secret) = SecretKey::from_slice(&secure::<32>()) {
+            return secret;
+        }
+    }
+}
+
 pub fn nonce() -> [u8; NONCE_BYTES] {
     secure()
 }
@@ -37,14 +45,10 @@ pub struct KeyPair {
 
 impl KeyPair {
     pub fn generate() -> Self {
-        loop {
-            if let Ok(secret) = SecretKey::from_slice(&secure::<32>()) {
-                return Self::from(secret);
-            }
-        }
+        Self::from(new_secret())
     }
 
-    fn from(secret: SecretKey) -> Self {
+    pub(crate) fn from(secret: SecretKey) -> Self {
         let public = secret.public_key().to_sec1_point(false).as_bytes().to_vec();
         Self { secret, public }
     }
@@ -115,7 +119,8 @@ pub fn session_keys(key: &[u8], client_nonce: &[u8], server_nonce: &[u8]) -> ([u
     )
 }
 
-/// One session's two directions: seals with a rising counter, opens only frames above the last.
+/// The two directions of one session: sends with a rising counter, and only accepts
+/// messages numbered higher than the last.
 pub struct Channel {
     send: Aes256Gcm,
     receive: Aes256Gcm,

@@ -1,0 +1,135 @@
+//! Settings › Playback.
+
+mod exclusive;
+
+use dioxus::prelude::*;
+
+use super::kit::{
+    CONTROL_ROW, FOOTER, Frame, GROUP, ROW_DETAIL, ROW_ICON, ROW_TEXT, Stored, Toggle,
+};
+use crate::{
+    icons::Icon,
+    state::{Heard, use_runtime},
+    ui::{
+        automix::{TurnOn, use_turn_on_automix},
+        form::Select,
+    },
+};
+
+/// How many bars AutoMix may blend over.
+const BLENDS: [u32; 4] = [4, 8, 16, 32];
+/// Crossfade lengths to choose from, in seconds.
+const FADES: [u32; 5] = [0, 3, 6, 9, 12];
+const HELD: &str = "cursor-not-allowed opacity-50 hover:bg-transparent";
+
+#[component]
+pub fn Playback() -> Element {
+    let runtime = use_runtime();
+    let now = use_context::<Heard>().now.read().clone();
+    let TurnOn { turn_on, dialog } = use_turn_on_automix();
+    // In a Listen Together party, songs always change with a straight cut.
+    let in_party = use_hook(|| runtime.party().watch().borrow().code.is_some());
+    let held = if in_party { HELD } else { "" };
+    let fade = now.crossfade.round();
+    let choice = match now.automix {
+        true => "automix".to_owned(),
+        false => fade.to_string(),
+    };
+    let mut fades: Vec<(String, String)> = FADES
+        .iter()
+        .map(|&seconds| match seconds {
+            0 => ("0".to_owned(), "Off".to_owned()),
+            _ => (seconds.to_string(), format!("{seconds} seconds")),
+        })
+        .collect();
+    fades.push(("automix".to_owned(), "Automix".to_owned()));
+    // A crossfade length set elsewhere still shows as itself.
+    if !fades.iter().any(|(value, _)| *value == choice) {
+        fades.push((choice.clone(), format!("{fade} seconds")));
+    }
+    let bars: Vec<(String, String)> = BLENDS
+        .iter()
+        .map(|&bars| (bars.to_string(), format!("Up to {bars} bars")))
+        .collect();
+    let [endless, fading, blending] = [(); 3].map(|()| runtime.clone());
+    rsx! {
+        Frame { title: "Playback",
+            section { class: GROUP,
+                Toggle {
+                    label: "AutoPlay",
+                    detail: "When the queue ends, keep playing similar music.",
+                    icon: "MusicNoteList",
+                    checked: now.autoplay,
+                    onchange: move |_| endless.toggle_autoplay(),
+                }
+                label { class: "{CONTROL_ROW} {held}",
+                    span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "Waveform", size: 18 } }
+                    span { class: ROW_TEXT,
+                        span { "Crossfade" }
+                        if in_party {
+                            span { class: ROW_DETAIL, "Off during a Listen Together party, so everyone changes track together" }
+                        }
+                    }
+                    Select {
+                        label: "Crossfade",
+                        value: choice,
+                        options: fades,
+                        disabled: in_party,
+                        onchange: move |value: String| {
+                            if value == "automix" {
+                                turn_on.call(());
+                            } else if let Ok(seconds) = value.parse() {
+                                fading.player().set_automix(false);
+                                fading.player().set_crossfade(seconds);
+                            }
+                        },
+                    }
+                }
+                {dialog}
+                if now.automix {
+                    label { class: "{CONTROL_ROW} {held}",
+                        span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "Waveform", size: 18 } }
+                        span { class: ROW_TEXT,
+                            span { "Blend Length" }
+                            if in_party {
+                                span { class: ROW_DETAIL, "Resumes when you leave the party" }
+                            }
+                        }
+                        Select {
+                            label: "Blend Length",
+                            value: now.automix_bars.to_string(),
+                            options: bars,
+                            disabled: in_party,
+                            onchange: move |value: String| {
+                                if let Ok(bars) = value.parse() {
+                                    blending.player().set_automix_bars(bars);
+                                }
+                            },
+                        }
+                    }
+                }
+                Stored {
+                    name: "showNerdStats",
+                    label: "Show Stats for Nerds",
+                    detail: "Shows the audio format and Automix activity in the full-screen player.",
+                    icon: "GaugeWithNeedle",
+                }
+                Stored {
+                    name: "syncSong",
+                    label: "Sync Song",
+                    detail: "Sync your song across Desktop and Mobile Application logged in with same Account",
+                    icon: "Desktopcomputer",
+                    otherwise: true,
+                }
+            }
+            if now.automix {
+                p { class: "{FOOTER} {held}",
+                    "Blends songs on the beat, matching tempo and key. Based on AutoMix by David Finnegan (AGPL-3.0)."
+                }
+            }
+            if cfg!(windows) {
+                exclusive::Exclusive {}
+            }
+        }
+    }
+}

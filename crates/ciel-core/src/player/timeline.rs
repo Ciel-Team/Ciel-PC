@@ -1,5 +1,5 @@
-//! The rules for ordering a queue, as plain list edits. Every song is in one of three tiers:
-//! the list that was started, songs queued by hand, and the radio that plays on afterwards.
+//! The rules for ordering the queue. Every song is in one of three groups: the list that
+//! was started, songs queued by hand, and the radio that plays on afterwards.
 
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
@@ -247,7 +247,7 @@ mod tests {
     fn shuffling_always_changes_something_but_never_what_was_queued_by_hand() {
         for _ in 0..50 {
             let entries = queue("cuacuac");
-            let mixed = names(&shuffle(entries.clone()));
+            let mixed = names(&shuffle(entries));
             assert!(mixed.starts_with("u1 u4 c"), "{mixed}");
             assert!(mixed.ends_with("a5 a2"), "{mixed}");
             assert!(!mixed.contains("c0 c3 c6"), "{mixed}");

@@ -1,6 +1,6 @@
-//! A loop mix on the clock: its tempo beat by beat, and where each song is in itself.
+//! The timing of a loop mix: the tempo beat by beat, and where each song is.
 //
-// Ciel's, on AutoMix's grids. AGPL-3.0-only with the rest of this folder (NOTICE.md).
+// Ciel's, on AutoMix's grids. AGPL-3.0-only with the rest of this folder (NOTICE.txt).
 
 use super::{LoopPlan, SETTLE_BARS};
 
@@ -9,7 +9,7 @@ use super::{LoopPlan, SETTLE_BARS};
 pub struct LoopTimes {
     /// Beat k of the mix, in outgoing beats.
     pub beats: Vec<f64>,
-    /// Middle of the ramp: the app moves to the incoming song.
+    /// Middle of the tempo change: the app switches to the incoming song.
     pub handoff: f64,
     pub release: f64,
     /// The incoming song plays on its own from here, at `element_track_time`.
@@ -27,7 +27,7 @@ impl LoopPlan {
         (from, from + (self.ramp_bars * 4) as usize)
     }
 
-    /// The master tempo over outgoing beat `k`.
+    /// The shared tempo during outgoing beat `k`.
     pub fn tempo(&self, k: usize) -> f64 {
         let (from, to) = self.ramp();
         let target = self.in_.bpm / self.fold;
@@ -59,8 +59,8 @@ impl LoopPlan {
         }
     }
 
-    /// Where a side is in its song at `t` seconds into the mix: looping and following the
-    /// tempo; nothing where that side isn't playing from its loop.
+    /// Where a side is in its song `t` seconds into the mix, while it is looping and
+    /// following the tempo; nothing otherwise.
     pub fn position(&self, times: &LoopTimes, outgoing: bool, t: f64) -> Option<f64> {
         if t < 0.0 {
             return None;
