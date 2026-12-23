@@ -1,0 +1,63 @@
+name: Bug report
+description: Report a reproducible problem with Ciel Desktop.
+title: "bug: "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Ciel version
+      description: Include the release tag or commit, if known.
+      placeholder: "For example, v3.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS (Apple silicon)
+        - macOS (Intel)
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the smallest set of steps that reproduces the problem.
+      placeholder: |
+        1. Open Ciel.
+        2. Go to ...
+        3. Select ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Redact usernames, account data, file paths, API keys and tokens before posting.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I checked the known limitations and searched existing issues.
+          required: true
+        - label: I removed private information and credentials from this report.
+          required: true
