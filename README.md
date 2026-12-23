@@ -1,50 +1,125 @@
-# Ciel Desktop
+<!--
+  Ciel Desktop — project README
+  Keep badges and links pointed at this repository.
+-->
 
-A desktop music player for Windows, macOS and Linux, written in Rust.
+<div align="center">
+  <img src="https://raw.githubusercontent.com/diimhaze/Ciel-PC/main/crates/ciel-ui/assets/brand/ciel.png" alt="Ciel logo" width="132" />
 
-- Browse Home, Explore, Radio, Search and your Library.
-- Listen to music with lyrics, karaoke, mixes and audio effects.
-- Create mixes in Playlist Studio and play the Year by Year game.
-- Find music, manage downloads and play your own local files.
-- See your listening year in Wrapped stories and cards.
-- Listen Together with friends using a party code.
-- Pair with a phone or TV to control playback and transfer files.
-- Import playlists and libraries from other music players.
-- Back up your data to a file or Google Drive.
+  <h1>Ciel Desktop</h1>
 
-Ciel is still being developed. Windows 11 is the platform currently verified on a real machine;
-the macOS and Linux builds have not yet received the same hands-on testing. See
-[known limitations](CANT_DO.md) before relying on a feature or platform.
+  <p><strong>Your music, your way.</strong></p>
 
-## Download
+  <p>
+    A music player for Windows, macOS and Linux, built with Rust.
+    Discover music, shape your sound, manage your library and listen together.
+  </p>
 
-Get the build for your system from [GitHub Releases](https://github.com/diimhaze/Ciel-PC/releases).
+  <p>
+    <a href="https://github.com/diimhaze/Ciel-PC/releases">
+      <img alt="Releases" src="https://img.shields.io/badge/Download-GitHub%20Releases-5865F2?style=for-the-badge&logo=github&logoColor=white" />
+    </a>
+    <a href="https://github.com/diimhaze/Ciel-PC/actions/workflows/check.yml">
+      <img alt="CI" src="https://img.shields.io/github/actions/workflow/status/diimhaze/Ciel-PC/check.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=checks" />
+    </a>
+    <a href="https://github.com/diimhaze/Ciel-PC/blob/main/LICENSE">
+      <img alt="License: GPL-3.0" src="https://img.shields.io/github/license/diimhaze/Ciel-PC?style=for-the-badge&label=license" />
+    </a>
+  </p>
 
-Check the release notes for platform availability and known issues.
+  <p>
+    <img alt="Rust 2024" src="https://img.shields.io/badge/Rust-2024-orange?style=flat-square&logo=rust&logoColor=white" />
+    <img alt="Windows 11 verified" src="https://img.shields.io/badge/Windows%2011-verified-success?style=flat-square&logo=windows&logoColor=white" />
+    <img alt="macOS and Linux experimental" src="https://img.shields.io/badge/macOS%20%2F%20Linux-not%20verified-orange?style=flat-square" />
+    <a href="https://github.com/diimhaze/Ciel-PC/stargazers">
+      <img alt="GitHub stars" src="https://img.shields.io/github/stars/diimhaze/Ciel-PC?style=flat-square&logo=github" />
+    </a>
+    <a href="https://github.com/diimhaze/Ciel-PC/issues">
+      <img alt="GitHub issues" src="https://img.shields.io/github/issues/diimhaze/Ciel-PC?style=flat-square&logo=github" />
+    </a>
+    <a href="https://github.com/diimhaze/Ciel-PC/pulls">
+      <img alt="Pull requests" src="https://img.shields.io/github/issues-pr/diimhaze/Ciel-PC?style=flat-square&logo=github" />
+    </a>
+  </p>
 
-## Build from source
+  <p>
+    <a href="https://github.com/diimhaze/Ciel-PC/releases">Downloads</a>
+    ·
+    <a href="https://github.com/diimhaze/Ciel-PC/issues">Issues</a>
+    ·
+    <a href="https://github.com/diimhaze/Ciel-PC/blob/main/CONTRIBUTING.md">Contributing</a>
+    ·
+    <a href="https://github.com/diimhaze/Ciel-PC/blob/main/SECURITY.md">Security</a>
+  </p>
+</div>
 
-You need the latest stable Rust toolchain and a C compiler suitable for your platform.
+---
 
-Clone the repository and start the desktop app:
+## ✨ Features
+
+- 🎧 **Music discovery** — Browse Home, Explore, Radio, Search and your Library, with or without a YouTube Music sign-in.
+- 🎤 **Lyrics and karaoke** — Follow lyrics, separate vocals and make music your own.
+- 🎚️ **Audio tools** — Shape playback with effects, mixing and audio controls.
+- 🎛️ **Playlist Studio** — Create and experiment with mixes, and play the Year by Year game.
+- 🤖 **AI music labels** — Identify AI music through its label, name or sound, and hide it when you prefer.
+- 📥 **Your music** — Download tracks and play your own local audio files.
+- 📊 **Wrapped** — Look back on your listening with stories and cards you can share as an image or GIF.
+- 🫂 **Listen Together** — Listen with friends using a party code.
+- 📱 **Phone and TV pairing** — Connect with Ciel on Android to control playback, move queues and transfer files.
+- 🔄 **Library imports** — Bring in playlists and libraries from other music players.
+- ☁️ **Backups** — Back up your data to a file or Google Drive.
+
+Ciel Desktop is the desktop companion to [Ciel for Android and Android TV](https://github.com/diimhaze/Ciel).
+
+## 🖥️ Platforms
+
+| Platform | Status |
+| --- | --- |
+| Windows 11 | Built and tested on a real machine |
+| macOS (Apple silicon and Intel) | Build targets exist; not yet verified on real Macs |
+| Linux | Build target exists; not yet verified on a real Linux machine |
+
+The macOS and Linux versions use the same codebase, but platform support should be considered
+experimental until builds and app behaviour are tested on those systems. See
+[known limitations](CANT_DO.md) for details.
+
+## 📦 Download
+
+Get Ciel Desktop from **[GitHub Releases](https://github.com/diimhaze/Ciel-PC/releases)**.
+
+Choose the package for your operating system and architecture. Read the release notes for
+platform availability and known issues.
+
+## 🛠️ Build from source
+
+### Requirements
+
+- Latest stable Rust toolchain.
+- A native C/C++ compiler suitable for your operating system.
+- Platform-specific development libraries listed below.
+
+Clone the repository:
 
 ```sh
 git clone https://github.com/diimhaze/Ciel-PC.git
 cd Ciel-PC
+```
+
+Run the desktop app:
+
+```sh
 cargo run -p ciel-ui
 ```
 
-### Platform dependencies
-
-**Windows**
+### 🪟 Windows
 
 - Install the Microsoft C++ Build Tools (MSVC).
 - Windows 11 includes the WebView2 runtime used by the desktop UI.
 - Install [NSIS](https://nsis.sourceforge.io/) to build the Windows installer.
 
-**Linux**
+### 🐧 Linux
 
-Install the development libraries used by the desktop UI and audio backends. On Debian or Ubuntu:
+On Debian or Ubuntu, install the desktop and audio development libraries:
 
 ```sh
 sudo apt-get update
@@ -53,7 +128,9 @@ sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev \
   libxkbcommon-dev libwayland-dev
 ```
 
-**macOS**
+Other distributions may use different package names.
+
+### 🍎 macOS
 
 Install the Xcode command-line tools:
 
@@ -61,15 +138,15 @@ Install the Xcode command-line tools:
 xcode-select --install
 ```
 
-### Check, test and package
+### ✅ Check, test and package
 
-Run the project's complete local check:
+Run the project's complete check:
 
 ```sh
 cargo xtask check
 ```
 
-The underlying checks can also be run separately:
+Or run the individual checks:
 
 ```sh
 cargo fmt --all --check
@@ -83,11 +160,10 @@ Create distributable packages in `target/dist`:
 cargo xtask package
 ```
 
-Stop any running copy of Ciel before packaging on Windows, because the operating system may
-lock the executable. If NSIS is not installed in its usual location, set `MAKENSIS` to the
-path of `makensis.exe`.
+On Windows, stop any running copy of Ciel before packaging because the executable may be locked.
+If NSIS is not installed in its usual location, set `MAKENSIS` to the path of `makensis.exe`.
 
-## Optional service credentials
+## 🔑 Optional service credentials
 
 Some integrations can use credentials supplied at build time:
 
@@ -98,11 +174,12 @@ Some integrations can use credentials supplied at build time:
 | `CIEL_GOOGLE_CLIENT_ID` | Google Drive backup |
 | `CIEL_GOOGLE_CLIENT_SECRET` | Google Drive backup |
 
-These are optional for building and running the app. When they are not supplied, Ciel can ask
-for the relevant credentials in Settings. Never commit real keys, OAuth secrets, signing keys
-or personal configuration files.
+These values are optional for building and running the app. When they are not supplied, Ciel can
+ask for the relevant credentials in Settings.
 
-## Project layout
+**Never commit real API keys, OAuth secrets, signing keys or personal configuration files.**
+
+## 🧱 Project structure
 
 The Rust workspace is split into focused crates:
 
@@ -116,16 +193,24 @@ The Rust workspace is split into focused crates:
 | `xtask` | Development checks and packaging tasks |
 | `installer` | Platform installer resources |
 
-## Project documentation
+## 📚 Documentation
 
-- [Known limitations](CANT_DO.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
-- [Support](SUPPORT.md)
-- [Third-party notices](THIRD_PARTY_NOTICES.md)
-- [Code of conduct](CODE_OF_CONDUCT.md)
+- 📋 [Known limitations](CANT_DO.md)
+- 🤝 [Contributing](CONTRIBUTING.md)
+- 🛡️ [Security policy](SECURITY.md)
+- 💬 [Support](SUPPORT.md)
+- 👥 [Contributors](CONTRIBUTORS.md)
+- ❤️ [Code of Conduct](CODE_OF_CONDUCT.md)
+- 📄 [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-## License
+## 🧩 Related projects
 
-Ciel is licensed under the [GNU General Public License v3.0](LICENSE). Third-party components
-and assets may have additional terms; see [third-party notices](THIRD_PARTY_NOTICES.md).
+- [Ciel for Android and Android TV](https://github.com/diimhaze/Ciel)
+
+## 📜 License
+
+Ciel Desktop is licensed under the **[GNU General Public License v3.0](LICENSE)**.
+
+Third-party libraries, models, fonts and assets may have additional licence terms. See
+[third-party notices](THIRD_PARTY_NOTICES.md) for the notices currently documented in this
+repository.
