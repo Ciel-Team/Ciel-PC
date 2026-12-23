@@ -8,6 +8,7 @@ mod announce;
 mod app;
 mod app_icon;
 mod chrome;
+mod ico;
 mod icons;
 mod keys;
 mod launch;

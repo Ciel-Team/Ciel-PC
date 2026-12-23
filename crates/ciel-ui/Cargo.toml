@@ -24,7 +24,7 @@ ciel-core = { path = "../ciel-core" }
 ciel-platform = { path = "../ciel-platform" }
 ciel-runtime = { path = "../ciel-runtime" }
 dioxus = { version = "=0.8.0-alpha.4", features = ["desktop"] }
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+image = { version = "0.25", default-features = false, features = ["ico", "jpeg", "png", "webp"] }
 qrcode = { version = "0.15", default-features = false, features = ["std"] }
 rfd = "0.17.2"
 serde.workspace = true
