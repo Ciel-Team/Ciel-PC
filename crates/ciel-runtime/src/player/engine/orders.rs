@@ -82,9 +82,8 @@ impl Engine {
                 self.settings.sleep_minutes = (minutes.clamp(5, 240) + 2) / 5 * 5;
                 self.settings.keep(&mut self.online.store().settings);
             }
-            Order::Karaoke(on, asked_by_phone) => {
+            Order::Karaoke(on) => {
                 self.leave_mix();
-                self.karaoke.asked_by_phone = asked_by_phone;
                 (self.karaoke.on, self.karaoke.song) = (on, None);
                 self.karaoke_on_phone();
             }
@@ -93,7 +92,6 @@ impl Engine {
                 self.settings.keep(&mut self.online.store().settings);
                 self.karaoke_on_phone();
             }
-            Order::Singable(id) => self.karaoke.singable = id,
             Order::LoopPrepared(pair, prepared) => self.loop_prepared(pair, prepared),
             Order::Lab(settings) => self.set_lab(*settings),
             Order::Exclusive(on) => self.set_exclusive(on),

@@ -79,6 +79,12 @@ impl Sound {
 
 impl Engine {
     pub(super) fn open_speaker(&mut self) {
+        // Settings shows what is true now, also when nothing is waiting to be played.
+        if self.speaker.as_ref().is_some_and(Speaker::lost) {
+            self.speaker = None;
+            self.sound.open = false;
+            self.show_output(false, None);
+        }
         let lost = self.speaker.as_ref().is_none_or(Speaker::lost);
         let waited = self
             .speaker_tried
@@ -131,6 +137,15 @@ impl Engine {
         store.desktop.set(DESKTOP, desktop);
     }
 
+    /// Exclusive output was refused, perhaps because another app had the device. Asked
+    /// again when the listener presses play; never on its own, which would take the sound
+    /// away from the app they are using.
+    pub(super) fn retry_exclusive(&mut self) {
+        if self.sound.exclusive && !self.sound.open && self.speaker.is_some() {
+            self.reopen();
+        }
+    }
+
     fn reopen(&mut self) {
         // Opened again the next time a song needs it, the other way.
         self.speaker = None;
@@ -178,7 +193,9 @@ impl Engine {
     fn show_output(&self, open: bool, about: Option<String>) {
         let text = match (self.sound.exclusive, open, about) {
             (true, true, Some(about)) => format!("Active (WASAPI Exclusive): {about}"),
-            (true, false, Some(why)) => format!("Shared output · {why}"),
+            (true, false, Some(why)) => {
+                format!("Shared output · {why}. Pause and play to try again.")
+            }
             // Nothing to say yet: the settings page words it.
             (false, ..) | (true, _, None) => String::new(),
         };

@@ -82,12 +82,12 @@ pub(super) fn Bottom(
     rsx! {
         div { class: "relative flex items-center justify-end gap-2",
             div { class: "replay-wide-controls mr-auto items-center gap-2",
-                button { r#type: "button", class: BUTTON, disabled: at == 0, "aria-label": "Previous Replay page",
+                button { r#type: "button", class: BUTTON, disabled: at == 0, "aria-label": "Previous Wrapped page",
                     onclick: move |_| step.call(false),
                     Icon { name: "ChevronLeft", size: 18 }
                 }
                 span { class: "text-sm text-white/70", "{at + 1} / {count}" }
-                button { r#type: "button", class: BUTTON, "aria-label": if last { "Finish Replay" } else { "Next Replay page" },
+                button { r#type: "button", class: BUTTON, "aria-label": if last { "Finish Wrapped" } else { "Next Wrapped page" },
                     onclick: move |_| if last { onclose.call(()) } else { step.call(true) },
                     Icon { name: "ChevronRight", size: 18 }
                 }
@@ -98,7 +98,7 @@ pub(super) fn Bottom(
             if heard() == Some(Heard::Failed) && audible {
                 button { class: "rounded-pill bg-black/35 px-3 py-2 text-xs text-white", onclick: move |_| retry += 1, "Retry sound" }
             }
-            button { class: "grid size-11 place-items-center rounded-full bg-white/20 hover:bg-white/30", "aria-label": "Share Replay",
+            button { class: "grid size-11 place-items-center rounded-full bg-white/20 hover:bg-white/30", "aria-label": "Share Wrapped",
                 onclick: move |_| sharing.set(true),
                 Icon { name: "SquareAndArrowUp", size: 20 }
             }

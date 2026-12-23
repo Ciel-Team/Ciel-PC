@@ -13,8 +13,6 @@ use ciel_core::{links::public_art, pictures::sized};
 use ciel_platform::discord::Discord;
 use serde_json::{Value, json};
 
-use ciel_core::model::Track;
-
 use crate::{
     online::Online,
     player::{Now, local::is_youtube},
@@ -22,18 +20,11 @@ use crate::{
 
 const KEY: &str = "discord";
 const SITE: &str = "https://ciel.party";
-/// Discord's numbers for the kinds of activity, as version 2 names them.
-const ACTIVITIES: [(&str, u8); 4] = [
-    ("playing", 0),
-    ("listening", 2),
-    ("watching", 3),
-    ("competing", 5),
-];
 /// Member lists name the song, or else the artist.
 const BY_SONG: u8 = 2;
 const BY_ARTIST: u8 = 1;
-/// Discord drops the whole card over a longer button.
-const BUTTON: usize = 32;
+/// Discord's number for "Listening to".
+const LISTENING: u8 = 2;
 const ART: u32 = 480;
 /// The most and the fewest letters a line may have.
 const LINE: (usize, usize) = (128, 2);
@@ -47,52 +38,13 @@ const TRY_AGAIN: Duration = Duration::from_secs(15);
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Options {
-    /// "playing", "listening", "watching" or "competing".
-    pub activity_type: String,
     /// Whether member lists name the song rather than the artist.
     pub use_details: bool,
-    pub button1_visible: bool,
-    pub button1_text: String,
-    pub button2_visible: bool,
-    pub button2_text: String,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self {
-            activity_type: "listening".into(),
-            use_details: true,
-            button1_visible: true,
-            button1_text: String::new(),
-            button2_visible: true,
-            button2_text: String::new(),
-        }
-    }
-}
-
-/// A button's text with {song_name}, {artist_name} and {album_name} filled in, cut to what
-/// Discord takes, and the usual text when it comes out empty.
-fn button(text: &str, usual: &str, track: &Track) -> String {
-    let album = track
-        .album
-        .as_ref()
-        .map(|a| a.name.as_str())
-        .unwrap_or_default();
-    let text = if text.trim().is_empty() { usual } else { text };
-    let label = text
-        .replace("{song_name}", &track.title)
-        .replace("{artist_name}", &track.artist_line())
-        .replace("{album_name}", album);
-    let label = label.trim();
-    if label.is_empty() {
-        return usual.into();
-    }
-    match label.chars().count() <= BUTTON {
-        true => label.into(),
-        false => {
-            let cut: String = label.chars().take(BUTTON - 1).collect();
-            format!("{}…", cut.trim_end())
-        }
+        Self { use_details: true }
     }
 }
 
@@ -126,11 +78,8 @@ impl Shown {
         // or add-on.
         let page =
             is_youtube(&track.video_id).then(|| format!("{SITE}/watch?v={}", track.video_id));
-        let kind = ACTIVITIES
-            .iter()
-            .find(|(name, _)| *name == options.activity_type);
         let mut card = json!({
-            "type": kind.map_or(2, |(_, number)| *number),
+            "type": LISTENING,
             "status_display_type": if options.use_details { BY_SONG } else { BY_ARTIST },
             "details": line(&track.title),
             "state": line(&track.artist_line()),
@@ -139,18 +88,12 @@ impl Shown {
         let mut buttons = Vec::new();
         if let Some(page) = &page {
             card["details_url"] = json!(page);
-            if options.button1_visible {
-                let label = button(&options.button1_text, "Listen on Ciel", track);
-                buttons.push(json!({ "label": label, "url": format!("{page}&ciel_install=1") }));
-            }
+            buttons.push(
+                json!({ "label": "Listen on Ciel", "url": format!("{page}&ciel_install=1") }),
+            );
         }
-        if options.button2_visible {
-            let label = button(&options.button2_text, "Visit Ciel", track);
-            buttons.push(json!({ "label": label, "url": SITE }));
-        }
-        if !buttons.is_empty() {
-            card["buttons"] = json!(buttons);
-        }
+        buttons.push(json!({ "label": "Visit Ciel", "url": SITE }));
+        card["buttons"] = json!(buttons);
         let art = track.thumbnail.as_deref().map(|art| sized(art, ART));
         if let Some(art) = art.and_then(|art| public_art(&art)) {
             card["assets"] = json!({ "large_image": art });
@@ -275,6 +218,7 @@ impl Profile {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ciel_core::model::Track;
 
     #[test]
     fn only_a_new_song_a_jump_or_a_pause_is_news() {
@@ -305,19 +249,6 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(!private.contains("Music") && !private.contains("token"));
-        let song = now.track.as_ref().unwrap();
-        let options = Options {
-            button1_text: format!("{{song_name}} {}", "x".repeat(40)),
-            ..Options::default()
-        };
-        assert_eq!(
-            button(&options.button1_text, "x", song).chars().count(),
-            BUTTON
-        );
-        assert_eq!(
-            button("{album_name}", "Listen on Ciel", song),
-            "Listen on Ciel"
-        );
         now.playing = false;
         assert!(
             Shown::read(&now).is_news(&before)

@@ -112,18 +112,18 @@ fn Find(typed: Signal<String>, charts: bool) -> Element {
         false => "Find a song to start a station",
     };
     rsx! {
-        ScrollSearchBar { variant: "radio",
+        ScrollSearchBar {
             form {
                 role: "search",
-                class: "ciel-radio-search relative flex items-center",
+                class: "relative flex w-full items-center",
                 onsubmit: move |event| event.prevent_default(),
-                Icon { name: "Magnifyingglass", size: 17, class: "pointer-events-none absolute left-3 text-secondary" }
+                Icon { name: "Magnifyingglass", size: 15, class: "pointer-events-none absolute left-2.5 text-secondary" }
                 input {
                     r#type: "search",
                     value: "{typed}",
                     "aria-label": "Find a song for radio",
                     placeholder,
-                    class: "h-[38px] w-full min-w-0 border border-transparent pr-9 pl-9 type-body text-primary placeholder:text-secondary",
+                    class: "h-[38px] w-full min-w-0 border pt-1.5 pr-9 pb-[5px] pl-7 type-body text-primary placeholder:text-tertiary [&::-webkit-search-cancel-button]:hidden",
                     oninput: move |event| typed.set(event.value()),
                     onkeydown: move |event| {
                         if event.key() == Key::Named(NamedKey::Escape) {

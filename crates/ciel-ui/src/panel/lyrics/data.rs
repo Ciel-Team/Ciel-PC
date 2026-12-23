@@ -75,19 +75,6 @@ pub(super) fn use_sheet(
     })
 }
 
-/// Karaoke only works on lyrics timed word by word.
-pub(super) fn use_singable(sheet: Memo<Option<Arc<Sheet>>>) {
-    let runtime = use_runtime();
-    use_effect(move || {
-        let words = sheet
-            .read()
-            .as_ref()
-            .filter(|s| s.words)
-            .map(|s| s.id.clone());
-        runtime.player().set_singable(words);
-    });
-}
-
 /// Follows the song position and reports only when the line changes.
 pub(super) fn use_moment(sheet: Memo<Option<Arc<Sheet>>>) -> Signal<Moment> {
     let runtime = use_runtime();

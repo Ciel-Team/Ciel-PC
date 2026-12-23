@@ -16,7 +16,7 @@ use crate::{
     state::{Heard, use_runtime},
     ui::{
         art::{Art, TrackArt},
-        controls::{ArtistLinks, ExplicitBadge},
+        controls::{AiBadge, ArtistLinks, ExplicitBadge},
         menu::use_menu,
     },
 };
@@ -233,6 +233,7 @@ pub fn Card(item: Item, layout: Layout) -> Element {
                     if item.explicit {
                         ExplicitBadge {}
                     }
+                    AiBadge { id: item.id.clone(), title: item.title.clone(), names: item.subtitle.clone() }
                 }
                 div { class: SUBTITLE,
                     if video {
@@ -303,6 +304,7 @@ fn TrackCard(track: Track, onplay: Callback<()>) -> Element {
                     if track.explicit {
                         ExplicitBadge {}
                     }
+                    AiBadge { id: track.video_id.clone(), title: track.title.clone(), names: track.artist_line() }
                 }
                 div { class: "truncate type-callout text-secondary",
                     Byline { item }

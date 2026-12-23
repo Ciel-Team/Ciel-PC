@@ -149,7 +149,7 @@ pub(crate) fn mac_info(version: &str) -> String {
         ("CFBundleIconFile", "ciel"),
         ("CFBundlePackageType", "APPL"),
         ("CFBundleShortVersionString", version),
-        ("CFBundleVersion", version),
+        ("CFBundleVersion", env!("CIEL_VERSION_CODE")),
         ("LSMinimumSystemVersion", "11.0"),
         ("LSApplicationCategoryType", "public.app-category.music"),
         (
@@ -207,6 +207,11 @@ fn the_mac_app_says_what_it_is() {
     let info = mac_info("3.1.0");
     assert!(info.contains("<key>CFBundleExecutable</key>\n\t<string>ciel</string>"));
     assert!(info.contains("<string>3.1.0</string>") && info.contains("_ciel._tcp"));
+    let build = format!(
+        "<key>CFBundleVersion</key>\n\t<string>{}</string>",
+        env!("CIEL_VERSION_CODE")
+    );
+    assert!(info.contains(&build));
     let icon = icns(b"\x89PNG");
     assert_eq!(icon.len(), 20);
     assert_eq!(&icon[4..8], &20u32.to_be_bytes());

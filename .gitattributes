@@ -1,1 +1,6 @@
 * text=auto eol=lf
+
+# GitHub's language bar shows the app, which is Rust: not the Windows installer script
+# or the ciel.party relay worker.
+installer/ciel.nsi linguist-detectable=false
+relay/** linguist-detectable=false

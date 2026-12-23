@@ -11,7 +11,7 @@ use ciel_core::{
 };
 use serde_json::{Value, json};
 
-use crate::own_library::Own;
+use crate::own_library::{List, Own};
 
 /// The phone's id and name for the liked songs, the one playlist this computer keeps.
 const LIKED: &str = "liked";
@@ -132,8 +132,13 @@ pub fn library(own: &Own, downloads: &[Track]) -> String {
             .collect()
     };
     let liked = songs(&own.liked);
+    let mut playlists = vec![json!({ "id": LIKED, "title": "Liked songs", "songs": liked })];
+    let kept = own.playlists.iter();
+    playlists.extend(
+        kept.map(|list| json!({ "id": list.id, "title": list.title, "songs": songs(&list.songs) })),
+    );
     json!({
-        "playlists": [{ "id": LIKED, "title": "Liked songs", "songs": liked }],
+        "playlists": playlists,
         "saved": own.saved.iter().map(shelf).collect::<Vec<_>>(),
         "followed": own.followed.iter().map(shelf).collect::<Vec<_>>(),
         "downloads": songs(downloads),
@@ -156,13 +161,26 @@ pub fn merge(own: &mut Own, text: &str) -> bool {
         return false;
     }
     let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
-    // Only its liked songs: this computer keeps no playlists of its own.
-    let liked = list(&theirs["playlists"])
-        .into_iter()
-        .filter(|playlist| playlist["id"] == LIKED)
-        .flat_map(|playlist| list(&playlist["songs"]));
-    let liked = liked.filter_map(|one| library_track(&one));
-    add(&mut own.liked, liked, |track| &track.video_id);
+    for playlist in list(&theirs["playlists"]) {
+        let songs = list(&playlist["songs"]);
+        let songs = songs.iter().filter_map(library_track);
+        match word(&playlist["id"]) {
+            Some(id) if id == LIKED => add(&mut own.liked, songs, |track| &track.video_id),
+            Some(id) => {
+                let at = own.playlists.iter().position(|kept| kept.id == id);
+                let at = at.unwrap_or_else(|| {
+                    own.playlists.push(List {
+                        id,
+                        title: word(&playlist["title"]).unwrap_or_else(|| "Playlist".into()),
+                        songs: Vec::new(),
+                    });
+                    own.playlists.len() - 1
+                });
+                own.playlists[at].fill(songs);
+            }
+            None => {}
+        }
+    }
     let saved = list(&theirs["saved"]);
     let saved = saved.iter().filter_map(|one| item(one, false));
     add(&mut own.saved, saved, |item| &item.id);
@@ -190,6 +208,11 @@ mod tests {
     fn a_library_goes_over_and_comes_back_only_adding() {
         let own = Own {
             liked: vec![liked("dQw4w9WgXcQ"), liked("C:/a/file.mp3")],
+            playlists: vec![List {
+                id: "road".into(),
+                title: "Road".into(),
+                songs: vec![liked("9bZkp7q19f0")],
+            }],
             ..Own::default()
         };
         let text = library(&own, &[]);
@@ -204,6 +227,8 @@ mod tests {
         let ids: Vec<&str> = other.liked.iter().map(|t| t.video_id.as_str()).collect();
         assert_eq!(ids, ["9bZkp7q19f0", "dQw4w9WgXcQ"]);
         assert_eq!(other.liked[1].duration_sec, Some(3725.0));
+        assert_eq!(other.playlists.len(), 1);
+        assert_eq!(other.playlists[0].songs.len(), 1);
         assert!(!merge(&mut other, "[]"));
     }
 

@@ -182,8 +182,8 @@ doesn't call phones or TVs that way.
 - **Add-ons**: none is built in. Encrypted HLS and DASH are refused.
 - **Lyrics translation** uses Google Translate's unofficial address.
 - **Updates and model downloads** read GitHub releases without signing in. A private Ciel-PC
-  would break both (models other than AutoMix's and karaoke's fall back to the phone's public
-  `aimodels` release).
+  would break updates; models fall back to the phone's public `aimodels` release. Each release
+  carries every model, copied from there by `release.yml`.
 
 ## Before pushing anything
 
@@ -288,7 +288,8 @@ built; *Win* = Windows only. **State** is one of *ported*, *already implemented*
 | Downloads with quality, tags, lyrics, moving art; offline play | W `app/src/pages/DownloadsPage.tsx`, `desktop/src/downloads.ts`, `mediaTags.ts`; Q `app/src/offline/` | partly | `core/downloads/`, `runtime/downloading.rs` · `ui/pages/downloads` | internet | app, unit | all | ported |
 | Moving the download folder, offline playlists | E `src/ui/move_downloads.rs`, `offline_playlists.rs` | no | none | none | none | n/a | not ported |
 | Backup file, restore, import from other players | P `ciel-app/src/screens/backup.rs` | yes | `core/backup.rs`, `backup/players.rs` · none | none | unit | all | ported: Settings › Desktop › Backup |
-| Google Drive, WebDAV, SMB, remote transfers | none of the sources has them | no | none | none | none | n/a | not applicable |
+| Google Drive backup | the phone's `data/backup/` | yes | `core/backup/drive.rs`, `runtime/drive.rs` · Settings › Desktop › Backup | a Google client | unit, fake server | all | ported; untried against Google |
+| WebDAV, SMB, remote transfers | none of the sources has them | no | none | none | none | n/a | not applicable |
 | Library sync between computers, playlist export | E `src/transfer/sync.rs`, `playlist_export.rs` | no | none | a service | none | n/a | not ported |
 | Spotify transfer by forged web token | E `src/transfer/spotify.rs` | no | none (import goes through Spotify's page) | forged token | none | n/a | blocked |
 
@@ -332,7 +333,7 @@ built; *Win* = Windows only. **State** is one of *ported*, *already implemented*
 | Reduced motion, high contrast, keyboard use | W styles and `app/src/lib/motion.ts` | yes | `ui/style`, `ui/look.rs` | system setting | reduced motion and contrast not tried; no screen reader test | all | ported |
 | Other languages (22) | E `src/i18n.rs`, `locales/` | no | none | translations for this UI | none | n/a | not ported: Ciel Desktop is English only |
 | Privacy: history sharing, hide AI music, reset taste, clear Replay, remove downloads | W `ContentSettingsPage.tsx`, `AccountSettingsPage.tsx` | partly | `core/choices.rs`, `ai_music.rs` · `settings/content.rs` | none | app, unit | all | ported |
-| AI-music detection by sound | Q `app/src/playback/slop_*.cpp` | no | by name only (`core/ai_music.rs`) | a detector model | unit | all | not ported |
+| AI-music detection by sound | Q `app/src/playback/slop_*.cpp` | yes | `audio/fakeprint.rs`, `runtime/ai_sound.rs`, `core/ai_music.rs` | none (7 KB of weights, built in) | unit, matched against the C++ | all | ported |
 | Welcome, artist picker | W `app/src/shell/CielWelcome.tsx`, `WelcomeSteps.tsx`, `WelcomeArtists.tsx` | yes | `ui/welcome` | none | app; sign-in step untried | all | ported |
 | Local HTTP API and Stream Deck plugin | Q `app/src/api/`, `plugins/streamdeck/`; E `src/remote.rs` | no | none | a local server | none | n/a | not ported: the plan rules out a local server |
 | Account service (cloud worker) | Q `services/account/` | no | none | hosting | none | n/a | not applicable: server, not desktop app |
@@ -347,16 +348,15 @@ built; *Win* = Windows only. **State** is one of *ported*, *already implemented*
 - Motion was compared with the installed Ciel Desktop 2.0.6: every animation its stylesheet
   defines is now used. Icon bounce, menu closing, the artist picture's fade, the version
   sweep and the search rows' menu button were tried in the running app.
-- `cargo xtask package` builds `Ciel-3.0.0-dev-win-x64.exe` with the two models. A release
+- `cargo xtask package` builds `Ciel-3.0.0-win-x64.exe` and copies the two AutoMix models beside it. A release
   build was started with a preview profile and showed Home. The installer was not run, since a
   real Ciel 2.x is installed on this computer.
 - In the running app (signed out): the pages, menus and dialogs, search, playing YouTube songs,
   the full player, lyrics, queue, AutoMix overview, karaoke switch, downloads and offline
   files, a test add-on (plain files, HLS, DASH, takeover), themes and settings.
 - Screens were compared with the installed Electron app and its React source. No automated
-  picture comparison exists. `tests/reference-screenshots` holds 130 pictures of Ciel Desktop
-  `dfdb167` (made-up songs, no internet): `dark` and `light` at 1280 x 820, `narrow` at
-  760 x 560, `midnight` and `black` for Home, an album and Settings.
+  picture comparison exists. Pictures of Ciel Desktop `dfdb167` are in git history, under
+  `tests/reference-screenshots` up to 3.0.0.
 - Not judged by ear: mixes, karaoke, effects, speed.
 - **Needs an account, device or other system:** everything signed in (library, likes, history,
   Spotify and Canvas), Discord, real scrobbling, a phone for Connect, a phone and a TV for
@@ -364,7 +364,7 @@ built; *Win* = Windows only. **State** is one of *ported*, *already implemented*
 
 ## Source audit (Rust only)
 
-All authored application code is Rust. No `.slint`, `.tsx`, `.ts`, `.jsx`, `.js`, `.css`,
+All authored application code is Rust; the ciel.party relay in `relay/` is JavaScript. Outside it, no `.slint`, `.tsx`, `.ts`, `.jsx`, `.js`, `.css`,
 `.html`, `.kt`, `.java`, `.c` or `.cpp` file is left. The other files are manifests, the NSIS
 script and Linux desktop entry, GitHub YAML, licence and notice texts, and data: JSON and gz
 test fixtures, symbol outlines, fonts, images and two ONNX models.

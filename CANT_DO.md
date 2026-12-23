@@ -32,7 +32,6 @@ These are in `Ciel.zip` or `Ciel1.zip` but not in your Electron app. **Tell me w
 - Jam rooms (Listen Together covers this)
 - Local HTTP API and the Stream Deck plugin (your plan ruled out a local server)
 - The other mix engines (adaptive mix, earmark)
-- AI-music detection by sound (Ciel hides AI music by name only)
 - Script modules as a second plug-in system
 - Entering an add-on's phone pairing code
 
@@ -77,12 +76,16 @@ function or class (`PlaybackService` about 8,500 lines, `CielApp` 4,900, `Settin
 The phone has these and the computer doesn't:
 
 - Library: Subscriptions and Podcasts, Cached songs, WebDAV and SMB folders, pinning playlists.
-- Offline playlists, so signed out you can't make a playlist or save a Studio draft.
+- Signed out, Dislike stays off (the phone records it as taste; the computer has no such store),
+  and playlists kept on the computer can't be renamed.
 - Importing a Spotify playlist by pasting its link. Library › Spotify imports the signed-in
   account's own.
 - Studio: More like this, Less like this, and the new-to-you, underground and energy controls.
-- Google Drive backup. A backup file can be saved and restored in Settings › Desktop.
+- Google Drive backup runs when you press Back Up, not on a schedule, and the computer doesn't
+  add the phone's listening to Wrapped until you restore it. It needs a Google "Desktop app"
+  client in the phone's Google Cloud project, and hasn't been tried against real Google.
 - Song recognition, lyrics translation, volume normalisation and skipping silence.
+- A model download started in Settings can't be cancelled.
 - Reset Ciel doesn't delete your YouTube Music watch history; the phone's reset does.
 
 ## Not ported from the Electron screen
@@ -95,7 +98,6 @@ The phone has these and the computer doesn't:
 You asked for the Electron app's UI, and it has none of these. The code underneath is still
 there, so each can get a screen again.
 
-- The AI Models page (models now download when first needed)
 - Speed, pitch and keep-pitch controls (a value saved earlier still applies)
 - The visualizer
 - Local Music by album, artist and genre
@@ -106,7 +108,7 @@ there, so each can get a screen again.
 - HLS and DASH add-on songs download completely before playing; MPEG-TS pieces don't play.
 - Discord: no choice of card name or online status.
 - macOS: no Dock icon choice.
-- Replay story: no touch-and-hold to pause.
+- Wrapped story: no touch-and-hold to pause.
 - The lossless badge's settling flourish is missing.
 - Exclusive output always runs at 48 kHz.
 - Spotify doesn't work on Linux.
@@ -126,13 +128,16 @@ there, so each can get a screen again.
   doesn't check for the WebView2 runtime.
 - **Updater and model downloads:** no release exists yet.
 - Opening a chosen exclusive device, the full-screen window button, the tray icon change,
-  Local Music's import and delete dialogs, saving a Replay story.
+  Local Music's import and delete dialogs, saving a Wrapped story.
 
 ## Needs you before sharing the app
 
+- **Google Drive:** in the Google Cloud project that holds the phone app's sign-in, create an
+  OAuth client of type "Desktop app". Add its ID and secret as the repository secrets
+  `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or type them into Settings › Desktop › Backup.
 - **Fonts:** the embedded SF Pro fonts are Apple's and can't be shipped on Windows or Linux.
 - **Model licences:** add the full MIT texts for Beat This! and open-unmix.
-- **Replay and Local Music from 2.x** need a Ciel 2.1.0 that writes them out. That exporter is
+- **Wrapped and Local Music from 2.x** need a Ciel 2.1.0 that writes them out. That exporter is
   uncommitted in Ciel-Desktop and unreleased.
 - **Privacy:** every push here is copied to `Ciel-Team/Ciel-PC`, so both repositories need
   to be private. A private repository also breaks the updater and some model downloads.

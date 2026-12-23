@@ -122,8 +122,8 @@ pub fn tray_icon(id: &str, scale: f64) -> Option<DioxusTrayIcon> {
         .ok()
 }
 
-/// Puts it on the Desktop, Start and taskbar shortcuts. Installers restore the default
-/// icon, so this also runs at startup.
+/// Puts it on the Desktop, Start and taskbar shortcuts and in the volume mixer. Installers
+/// restore the program's own icon, so this also runs at startup.
 #[cfg(windows)]
 pub fn show_on_shortcuts(online: &Online, id: &str) {
     let folder = online.profile().join("icons");
@@ -135,6 +135,9 @@ pub fn show_on_shortcuts(online: &Online, id: &str) {
         .and_then(|file| {
             std::fs::create_dir_all(&folder)?;
             std::fs::write(&icon, file)?;
+            if let Err(problem) = ciel_platform::exclusive::mixer_icon(&icon) {
+                eprintln!("mixer icon: {problem:#}");
+            }
             ciel_platform::shell::shortcut::set_icon(&icon)
         });
     if let Err(problem) = shown {

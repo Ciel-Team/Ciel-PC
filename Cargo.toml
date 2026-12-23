@@ -4,7 +4,7 @@ members = ["crates/*", "xtask"]
 default-members = ["crates/*", "xtask"]
 
 [workspace.package]
-version = "3.0.0-dev"
+version = "3.0.0"
 edition = "2024"
 license = "GPL-3.0-only"
 publish = false
@@ -27,6 +27,8 @@ opt-level = 2
 [profile.dev.package.ciel-audio]
 opt-level = 2
 
+# What ships: slow to build, smaller and faster to run, on every system.
 [profile.release]
-lto = "thin"
+lto = "fat"
+codegen-units = 1
 strip = true

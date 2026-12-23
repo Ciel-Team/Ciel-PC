@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::{
     nav::{Route, use_nav},
     state::{Heard, use_runtime},
-    ui::controls::ExplicitBadge,
+    ui::controls::{AiBadge, ExplicitBadge},
 };
 
 const LINK: &str = "cursor-pointer text-start hover:underline focus-visible:underline";
@@ -36,6 +36,7 @@ pub(super) fn Names(track: Track) -> Element {
                 if track.explicit {
                     ExplicitBadge { size: 14 }
                 }
+                AiBadge { id: track.video_id.clone(), title: track.title.clone(), names: track.artist_line() }
             }
             span { class: "truncate type-title-3 text-secondary",
                 for (at, artist) in track.artists.iter().cloned().enumerate() {

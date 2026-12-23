@@ -14,14 +14,11 @@ pub const SCRIPT: &str = r#"document.addEventListener('scroll', (e) => {
 }, true);"#;
 
 #[component]
-pub fn ScrollSearchBar(
-    #[props(default = "default")] variant: &'static str,
-    children: Element,
-) -> Element {
+pub fn ScrollSearchBar(children: Element) -> Element {
     rsx! {
         div {
             class: "ciel-scroll-search",
-            "data-variant": variant,
+            "data-variant": "default",
             "data-floating": "false",
             div { class: "ciel-scroll-search-inner", {children} }
         }

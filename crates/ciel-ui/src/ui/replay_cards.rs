@@ -89,7 +89,7 @@ pub fn ReplayCards(period: Period) -> Element {
     let accent = looks.read().accent.clone();
     let tint = ribbon::tint(&accent);
     rsx! {
-        div { class: "replay-card-row flex snap-x snap-mandatory gap-3 overflow-x-auto py-3", "aria-label": "Replay highlights",
+        div { class: "replay-card-row flex snap-x snap-mandatory gap-3 overflow-x-auto py-3", "aria-label": "Wrapped highlights",
             for card in cards {
                 button {
                     key: "{card.label}",

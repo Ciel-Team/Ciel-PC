@@ -79,8 +79,8 @@ pub fn Exclusive() -> Element {
                     if *status.peek() != said {
                         status.set(said);
                     }
-                    // Refresh the device list every four seconds.
-                    if turn.is_multiple_of(8) {
+                    // Refresh the device list every two seconds.
+                    if turn.is_multiple_of(4) {
                         look.call(());
                     }
                     turn = turn.wrapping_add(1);
@@ -142,12 +142,6 @@ pub fn Exclusive() -> Element {
                     span { class: "flex-1",
                         span { class: "block", "Status" }
                         span { class: "mt-0.5 block type-caption-1 font-normal text-secondary", "{summary}" }
-                    }
-                    button {
-                        r#type: "button",
-                        class: "cursor-pointer rounded-[6px] bg-quaternary px-2.5 py-1 type-caption-1 text-primary hover:brightness-125",
-                        onclick: move |_| look.call(()),
-                        "Refresh"
                     }
                 }
             }

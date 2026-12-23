@@ -1,9 +1,12 @@
 //! Small controls used in several places.
 
-use ciel_core::model::Named;
+use ciel_core::{ai_music, model::Named};
 use dioxus::prelude::*;
 
-use crate::nav::{Route, use_nav};
+use crate::{
+    nav::{Route, use_nav},
+    state::SavedChanged,
+};
 
 /// Artist names with commas, each a link where YouTube has a page for it.
 #[component]
@@ -107,6 +110,30 @@ pub fn PillLoader(#[props(default = 20)] size: u32) -> Element {
 }
 
 /// The boxed "E", drawn as one shape with the letter cut out of it.
+/// "AI" beside a song that is, or sounds, made by AI.
+#[component]
+pub fn AiBadge(
+    id: String,
+    #[props(into)] title: String,
+    #[props(default, into)] names: String,
+) -> Element {
+    // Redraws when a song that is playing has just been listened to.
+    use_context::<SavedChanged>().0.read();
+    if !ai_music::marked(&id, &title, &names) {
+        return rsx! {};
+    }
+    rsx! {
+        span {
+            class: "ms-1 inline-block shrink-0",
+            style: "font: 600 9px/14px var(--font-family); padding: 0 4px; border-radius: 3px; background: #d9a44140; color: #d9a441",
+            role: "img",
+            "aria-label": "Likely made with AI",
+            title: "Likely made with AI",
+            "AI"
+        }
+    }
+}
+
 #[component]
 pub fn ExplicitBadge(#[props(default = 12)] size: u32) -> Element {
     rsx! {

@@ -99,7 +99,7 @@ pub fn ResetRow() -> Element {
             Dialog {
                 title: "Reset Ciel?",
                 description: if problem().is_empty() {
-                    "Erases settings, taste, Replay, history, sign-ins and paired devices, then starts again like a new install.\nSongs you saved stay. To keep the rest, back it up first in Settings › Desktop.".to_owned()
+                    "Erases settings, taste, Wrapped, history, sign-ins and paired devices, then starts again like a new install.\nSongs you saved stay. To keep the rest, back it up first in Settings › Desktop.".to_owned()
                 } else {
                     problem()
                 },

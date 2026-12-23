@@ -1,7 +1,6 @@
 //! Karaoke while it is on. The song is downloaded and decoded separately, and its voice
-//! masks are computed one window at a time just ahead of playback. Only songs with
-//! word-timed lyrics are processed, AutoMix and crossfades pause, and starting another
-//! song turns it off.
+//! masks are computed one window at a time just ahead of playback. It works on any song,
+//! AutoMix and crossfades pause, and starting another song turns it off.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -35,10 +34,6 @@ pub struct Karaoke {
     pub on: bool,
     /// The song it was switched on for.
     pub song: Option<String>,
-    /// The song whose lyrics are timed word by word: the only one cut.
-    pub singable: Option<String>,
-    /// A phone switched it on, which cuts the song whatever its lyrics are like.
-    pub asked_by_phone: bool,
     singing: Singing,
     songs: Songs,
     /// The speaker has the cut: false again when a new one opens.
@@ -54,8 +49,6 @@ impl Karaoke {
             analyser,
             on: false,
             song: None,
-            singable: None,
-            asked_by_phone: false,
             singing,
             songs: Songs::default(),
             sent: false,
@@ -186,11 +179,7 @@ impl Engine {
             karaoke.status = "";
             return;
         };
-        let level = if karaoke.asked_by_phone || karaoke.singable.as_ref() == Some(&id) {
-            self.settings.karaoke_level
-        } else {
-            1.0
-        };
+        let level = self.settings.karaoke_level;
         karaoke.singing.level.store(
             (level as f32).to_bits(),
             std::sync::atomic::Ordering::Relaxed,
