@@ -1,4 +1,4 @@
-//! Finding phones on the real network. A phone needs Ciel open with Ciel Connect on.
+//! Finds phones on the real network. A phone needs Ciel open with Ciel Connect on.
 
 use std::{
     net::{Ipv4Addr, SocketAddr, UdpSocket},
@@ -10,7 +10,7 @@ use ciel_core::connect::discovery::{browse, gateways, query};
 #[test]
 #[ignore = "needs a network"]
 fn the_network_answers_and_phones_are_listed() {
-    // Any device that speaks mDNS answers this, so a silence here is the network, not Ciel.
+    // Any mDNS device answers this, so silence means a network problem, not Ciel.
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_millis(200)))

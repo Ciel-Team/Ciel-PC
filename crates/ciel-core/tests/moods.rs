@@ -69,13 +69,7 @@ fn a_mood_plays_from_the_shelf_that_suits_it_best() {
         kind: Kind::Playlist,
         id: id.into(),
         title: id.into(),
-        subtitle: String::new(),
-        artists: Vec::new(),
-        album: None,
-        thumbnail: None,
-        wide: false,
-        duration_sec: None,
-        explicit: false,
+        ..Item::default()
     };
     let shelf = |title: &str, items| Shelf {
         title: title.into(),

@@ -1,5 +1,5 @@
-//! Stress: real replies, damaged at random, given to every reader of what comes from
-//! outside. Whatever a server or a phone sends, Ciel may show nothing, but never panics.
+//! Stress tests: real replies, randomly damaged, are fed to everything that reads outside
+//! data. Whatever a server or phone sends, Ciel may show nothing but must never crash.
 
 use std::{
     fmt::Debug,

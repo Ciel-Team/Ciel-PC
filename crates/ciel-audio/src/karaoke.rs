@@ -1,11 +1,10 @@
-//! Karaoke: the lead vocal turned down by open-unmix's mask, each bin keeping
-//! `1 - (1 - level) * mask` of itself. Ciel Desktop's `playback/karaoke/dsp.ts` and
-//! `masks.ts` (VocalCut.kt and TrackMasks.kt on the phone).
+//! Karaoke: turns down the lead voice using open-unmix's mask. Each frequency keeps `1 -
+//! (1 - level) * mask` of itself.
 //!
-//! Periodic Hann of `FFT` samples every `HOP`, the model's own front end, so a mask frame
-//! lines up with its sound. Out comes the input `LATENCY` frames later; where the last
-//! four frames were left alone, that delayed input itself, so a level of 1 is the song
-//! exactly.
+//! The window (periodic Hann, `FFT` samples every `HOP`) matches the model's, so a mask
+//! frame lines up with its sound. Output is `LATENCY` frames behind the input. Where the
+//! last four frames needed no change, the input is passed through, so a level of 1 is the
+//! song exactly.
 
 use std::{
     collections::BTreeMap,
@@ -25,14 +24,14 @@ const FFT: usize = 4096;
 const HOP: usize = 1024;
 const BINS: usize = FFT / 2 + 1;
 pub const LATENCY: usize = FFT;
-/// Four Hann² a quarter frame apart.
+/// Four squared Hann windows, a quarter frame apart, add up to this.
 const OVERLAP: f64 = 1.5;
 const GLIDE: f32 = 0.5;
 const SETTLED: f32 = 0.01;
 
-/// The model's windows: window `k` covers `STEP_SEC * k` for about 22.3 s, so each overlaps
-/// the next; a frame reads the earlier one until `EDGE_SEC` into the overlap, a window's
-/// padded edges being its least trustworthy part.
+/// The model reads overlapping windows of about 22.3 s, one every `STEP_SEC`. A frame
+/// uses the earlier window until `EDGE_SEC` into the overlap, because a window is least
+/// accurate at its edges.
 pub const STEP_SEC: f64 = 20.0;
 const EDGE_SEC: f64 = 1.0;
 pub const MODEL_RATE: f64 = 44100.0;
@@ -64,7 +63,7 @@ pub struct Masks {
 }
 
 impl Masks {
-    /// Starts on another song's masks.
+    /// Switches to another song's masks.
     pub fn follow(&mut self, id: &str) {
         if self.id != id {
             self.id = id.to_owned();
@@ -80,7 +79,7 @@ impl Masks {
         self.windows.contains_key(&index)
     }
 
-    /// Lets go of the windows wholly behind `seconds`.
+    /// Drops the windows that are entirely before `seconds`.
     pub fn drop_before(&mut self, seconds: f64) {
         let (first, _) = needed_windows(seconds);
         self.windows.retain(|index, _| *index >= first);
@@ -124,7 +123,8 @@ impl Masks {
 #[derive(Clone)]
 pub struct Singing {
     pub masks: Arc<Mutex<Masks>>,
-    /// The level as `f32` bits: 1 leaves the vocal alone, 0 takes all the mask finds.
+    /// The level, stored as `f32` bits: 1 leaves the voice alone, 0 removes all the mask
+    /// finds.
     pub level: Arc<AtomicU32>,
 }
 
@@ -145,7 +145,7 @@ impl Singing {
 pub(crate) struct VocalCut {
     singing: Singing,
     applied: f32,
-    /// Input frames taken in, and where in the song the latest one was from.
+    /// Input frames taken in, and where in the song the latest one came from.
     fed: u64,
     offset: i64,
     filled: usize,
@@ -178,8 +178,8 @@ impl VocalCut {
         }
     }
 
-    /// One frame in, the one `LATENCY` frames back out. `at` is where `input` is in the
-    /// song, when that's known.
+    /// Takes one frame in and gives back the one from `LATENCY` frames earlier. `at` is
+    /// where `input` is in the song, when known.
     pub fn run(&mut self, input: Frame, at: Option<u64>) -> Frame {
         if let Some(at) = at {
             self.offset = at as i64 - self.fed as i64;
@@ -205,7 +205,7 @@ impl VocalCut {
         } else {
             self.applied + step * GLIDE
         };
-        // the frame just filled is centred half a frame back
+        // The frame just filled is centred half a frame back.
         let centre = self.fed as i64 - (FFT / 2) as i64 + self.offset;
         let mut cut = false;
         for c in 0..2 {
@@ -233,7 +233,7 @@ impl VocalCut {
                         im: self.spectrum[k].im * keep,
                     };
                 }
-                // the inverse, as the forward transform of the conjugate
+                // The inverse transform, done with the forward one.
                 for k in 1..FFT / 2 {
                     let mirrored = self.spectrum[k];
                     self.spectrum[FFT - k] = Complex {
@@ -258,7 +258,7 @@ impl VocalCut {
             self.cut_frames = FFT / HOP;
         }
         for c in 0..2 {
-            // the block leaving now is covered by this frame and the three before it
+            // The block leaving now is covered by this frame and the three before it.
             for t in 0..HOP {
                 self.ready[c][t] = if self.cut_frames > 0 {
                     self.sum[c][t] as f32
@@ -340,13 +340,13 @@ mod tests {
         assert_eq!(needed_windows(21.5), (1, 2));
     }
 
-    /// What 2.x and the phone are tested against.
+    /// The values version 2 and the phone app are tested against.
     #[test]
     fn cuts_the_recorded_sample_as_today() {
         let file = include_str!("../tests/fixtures/karaoke-vectors.json");
         let sample: serde_json::Value = serde_json::from_str(file).unwrap();
         let singing = Singing::new(1.0);
-        // Eight tenths of the lows are voice, and a tenth of the rest.
+        // Eight tenths of the bass is voice, and one tenth of the rest.
         let side = (0..BINS).flat_map(|k| [if k < 70 { 204 } else { 26 }; 64]);
         let window = Window {
             start: 0.0,
@@ -355,7 +355,7 @@ mod tests {
         };
         singing.masks.lock().unwrap().add(0, Arc::new(window));
         let mut cut = VocalCut::new(singing.clone());
-        // Down from all of it, as the recording was.
+        // Removes all of it, as the recording did.
         singing.set_level(sample["level"].as_f64().unwrap() as f32);
         let tone = |hz: f64, t: u64, by: f64| (2.0 * PI * hz * t as f64 / MODEL_RATE + by).sin();
         let heard: Vec<f32> = (0..sample["frames"].as_u64().unwrap())
@@ -371,7 +371,8 @@ mod tests {
             // The first block has sound from before the song, which is never cut here.
             if place >= 2 * (LATENCY + HOP) {
                 let gap = f64::from(heard[place]) - value.as_f64().unwrap();
-                // A byte holds the mask, so it is a little coarser than the recording's.
+                // The mask is stored as bytes, so it is a little coarser than the
+                // recording's.
                 assert!(gap.abs() < 1e-3, "{place}: {gap}");
             }
         }

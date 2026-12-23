@@ -1,4 +1,5 @@
-//! Small helpers for reading YouTube's replies. A missing part reads as empty, never as a fault.
+//! Helpers for reading YouTube's replies. A missing part reads as empty, never as an
+//! error.
 
 use serde_json::Value;
 

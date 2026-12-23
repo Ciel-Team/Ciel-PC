@@ -1,8 +1,7 @@
-//! A DJ deck: a song, or a held stretch of one, played through the stretcher at any speed
-//! with its pitch kept, and looping when asked.
+//! A DJ deck: plays a song, or a loop of it, at any speed without changing its pitch.
 //
 // AutoMix's deck idea (https://github.com/heydavidf/automix), Copyright (C) 2026 David
-// Finnegan. AGPL-3.0-only: see LICENSE-AGPL and NOTICE.md in this folder.
+// Finnegan. AGPL-3.0-only: see LICENSE-AGPL and NOTICE.txt in this folder.
 
 use std::{
     sync::{Arc, atomic::Ordering::Relaxed},
@@ -12,7 +11,7 @@ use std::{
 use super::Region;
 use crate::{Frame, RATE, mix::Voice, stretch::Stretch};
 
-/// Frames stretched at a time: a speed change lands within this (1.3 ms).
+/// Frames processed at a time, so a speed change takes effect within 1.3 ms.
 const BLOCK: usize = 64;
 
 enum Feed {
@@ -38,8 +37,8 @@ pub struct Deck {
 }
 
 impl Deck {
-    /// How far a song's own count of frames played runs ahead of what a deck at `rate`
-    /// lets be heard, in seconds: what it was primed with and what the stretcher holds.
+    /// How many seconds a deck's count of played frames is ahead of what is heard,
+    /// because of the stretcher's delay.
     pub fn lag(rate: f64) -> f64 {
         let (input, output) = Stretch::default().latency();
         (input as f64 + output as f64 * rate) / f64::from(RATE)
@@ -50,8 +49,8 @@ impl Deck {
         Stretch::default().latency().0 as f64 / f64::from(RATE)
     }
 
-    /// `voice` starts `lead()` seconds before where playing should, less `missing` frames
-    /// when the song didn't reach back that far. Waits for the sound to be decoded.
+    /// Gives `voice` sound from `lead()` seconds before the start, less `missing` frames
+    /// if the song did not reach back that far. Waits until the sound is decoded.
     pub fn song(voice: Voice, rate: f64, missing: usize) -> Self {
         let mut deck = Self::new(Feed::Song(voice), rate);
         let lead = deck.stretch.latency().0;
@@ -106,8 +105,8 @@ impl Deck {
         }
     }
 
-    /// Fed the input around the start, its output then lags by its output latency: that
-    /// much is played and thrown away, so what's heard next is the start itself.
+    /// The stretcher has a delay, so that much is played and thrown away first. What is
+    /// heard next is the real start.
     fn prime(&mut self, before: &[Frame]) {
         self.stretch.seek(before, self.rate);
         let latency = self.stretch.latency().1;
@@ -159,7 +158,7 @@ impl Deck {
         self.rate = rate;
     }
 
-    /// Steps back to speed 1 after a blend: (frames from now, speed).
+    /// Steps the speed back to 1 after a blend: (frames from now, speed).
     pub fn glide(&mut self, steps: impl IntoIterator<Item = (u64, f64)>) {
         let now = self.played;
         self.glide = steps
@@ -179,8 +178,8 @@ impl Deck {
         }
     }
 
-    /// Lets go of the loop. Just past a wrap, as at a loop mix's release, the cursor reads
-    /// on past the loop's end instead of from its start.
+    /// Stops looping. If it has just wrapped round, it carries on past the loop's end
+    /// instead of from its start.
     pub fn unloop(&mut self) {
         if let Feed::Region {
             cursor, looping, ..
@@ -264,7 +263,8 @@ mod tests {
     fn starts_where_asked_at_any_speed_and_loops() {
         let region = Arc::new(clicks(20.0));
         for rate in [1.0, 0.9, 1.2] {
-            // from 4.6 s the next click is at 4.75 s: 0.15 s of song, 0.15 / rate heard
+            // From 4.6 s the next click is at 4.75 s: 0.15 s of song, so 0.15 / rate to
+            // hear.
             let mut deck = Deck::region(region.clone(), 4.6, rate);
             let out: Vec<Frame> = (0..RATE / 4).map(|_| deck.next_frame()).collect();
             let error = loudest(&out) - 0.15 / rate;

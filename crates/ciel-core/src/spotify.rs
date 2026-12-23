@@ -1,5 +1,9 @@
-//! The person's own Spotify playlists, as Spotify's web player reads them. Asking is done
-//! by that web player itself, signed in by the person; this only knows what to ask.
+//! The user's own Spotify playlists, read the way Spotify's web player does. The web
+//! player, signed in by the user, does the requests; this only knows what to ask.
+
+mod canvas;
+
+pub use canvas::canvas;
 
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
@@ -194,7 +198,11 @@ fn track(row: &Value) -> Option<Track> {
         false => &row["track"],
     };
     let song = &outer["data"];
-    let id = word(&outer["_uri"]).or(word(&song["uri"]))?;
+    read(word(&outer["_uri"]).or(word(&song["uri"]))?, song)
+}
+
+/// A song as Spotify describes it, wherever it does.
+fn read(id: &str, song: &Value) -> Option<Track> {
     let artists = song["artists"]["items"].as_array()?.iter();
     let artists = artists.filter_map(|one| word(&one["profile"]["name"]).map(named));
     let album = &song["albumOfTrack"];

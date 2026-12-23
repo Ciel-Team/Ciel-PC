@@ -1,0 +1,276 @@
+//! Software updates: checks GitHub ten seconds after start and every six hours, and shows
+//! a popup once per new release. The installer is saved in the profile's `updates`
+//! folder; "Install Now" runs it and closes Ciel.
+
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU32, Ordering::Relaxed},
+    },
+    time::Duration,
+};
+
+use ciel_core::updates::{self, Asset, RELEASES_PAGE, Update};
+use ciel_platform::open;
+use dioxus::{core::spawn_forever, desktop::window, prelude::*};
+
+use crate::{state::use_runtime, tray};
+
+pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
+const FIRST_CHECK: Duration = Duration::from_secs(10);
+const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+
+#[derive(Clone)]
+pub enum Stage {
+    Offered,
+    /// Part done out of one, and how to stop it. None when the size isn't known.
+    Downloading(Option<f64>, Arc<AtomicBool>),
+    Ready(PathBuf),
+    Failed(String),
+}
+
+impl PartialEq for Stage {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Offered, Self::Offered) => true,
+            (Self::Downloading(a, one), Self::Downloading(b, two)) => {
+                a == b && Arc::ptr_eq(one, two)
+            }
+            (Self::Ready(a), Self::Ready(b)) => a == b,
+            (Self::Failed(a), Self::Failed(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Clone, PartialEq)]
+pub struct Offer {
+    pub update: Update,
+    pub stage: Stage,
+    pub shown: bool,
+}
+
+/// The newer release found, or chosen in Settings.
+#[derive(Clone, Copy)]
+pub struct Updates(pub Signal<Option<Offer>>);
+
+impl Updates {
+    /// Shows a release, keeping what is already being done with it.
+    pub fn offer(mut self, update: Update, shown: bool) {
+        let mut offer = self.0.write();
+        match offer.as_mut() {
+            Some(kept) if kept.update.version == update.version => kept.shown |= shown,
+            _ => {
+                if let Some(Offer {
+                    stage: Stage::Downloading(_, cancel),
+                    ..
+                }) = offer.as_ref()
+                {
+                    cancel.store(true, Relaxed);
+                }
+                *offer = Some(Offer {
+                    update,
+                    stage: Stage::Offered,
+                    shown: true,
+                });
+            }
+        }
+    }
+
+    fn stage(mut self, stage: Stage) {
+        if let Some(offer) = self.0.write().as_mut() {
+            offer.stage = stage;
+        }
+    }
+
+    fn hide(mut self) {
+        if let Some(offer) = self.0.write().as_mut() {
+            offer.shown = false;
+        }
+    }
+
+    /// Whether the download that was given `cancel` is still the one wanted.
+    fn wants(self, cancel: &Arc<AtomicBool>) -> bool {
+        matches!(&*self.0.peek(), Some(Offer { stage: Stage::Downloading(_, now), .. })
+            if Arc::ptr_eq(now, cancel))
+    }
+
+    fn download(self, asset: Asset, folder: PathBuf) {
+        let cancel = Arc::new(AtomicBool::new(false));
+        let size_known = asset.size.is_some();
+        self.stage(Stage::Downloading(
+            size_known.then_some(0.0),
+            cancel.clone(),
+        ));
+        // In thousandths, read by the window as the file comes.
+        let done = Arc::new(AtomicU32::new(0));
+        spawn_forever(async move {
+            let (read, stop) = (done.clone(), cancel.clone());
+            let mut fetch = tokio::task::spawn_blocking(move || {
+                updates::download(&asset, &folder, &stop, |fraction| {
+                    read.store((fraction * 1000.0) as u32, Relaxed);
+                })
+            });
+            let result = loop {
+                tokio::select! {
+                    result = &mut fetch => break result,
+                    () = tokio::time::sleep(Duration::from_millis(200)) => {
+                        if size_known && self.wants(&cancel) {
+                            let part = f64::from(done.load(Relaxed)) / 1000.0;
+                            self.stage(Stage::Downloading(Some(part), cancel.clone()));
+                        }
+                    }
+                }
+            };
+            // Cancelled, or a newer release appeared meanwhile.
+            if !self.wants(&cancel) {
+                return;
+            }
+            self.stage(match result {
+                Ok(Ok(file)) => Stage::Ready(file),
+                Ok(Err(problem)) => Stage::Failed(format!("{problem:#}")),
+                Err(_) => Stage::Failed("The download stopped unexpectedly.".into()),
+            });
+        });
+    }
+}
+
+pub fn use_update_checks() {
+    let updates = use_context::<Updates>();
+    let runtime = use_runtime();
+    use_future(move || {
+        let folder = runtime.online().profile().join("updates");
+        async move {
+            // An installer left from an earlier run; only the session that downloaded it
+            // offers it.
+            let _ = std::fs::remove_dir_all(&folder);
+            tokio::time::sleep(FIRST_CHECK).await;
+            loop {
+                let found = tokio::task::spawn_blocking(|| updates::check(CURRENT)).await;
+                match found {
+                    Ok(Ok(Some(update))) => {
+                        let known = updates.0.peek().as_ref().map(|o| o.update.version.clone());
+                        if known.as_deref() != Some(update.version.as_str()) {
+                            updates.offer(update, true);
+                        }
+                    }
+                    // A failed check is ignored; the next one tries again.
+                    Ok(Err(problem)) => eprintln!("update check: {problem:#}"),
+                    _ => {}
+                }
+                tokio::time::sleep(EVERY).await;
+            }
+        }
+    });
+}
+
+/// GitHub's release notes without pictures or heading marks.
+fn plain(markdown: &str) -> String {
+    let lines = markdown
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("!["))
+        .map(|line| line.trim_start_matches('#').trim_end().replace("**", ""));
+    lines.collect::<Vec<_>>().join("\n").trim().to_owned()
+}
+
+#[component]
+pub fn UpdateDialog() -> Element {
+    let updates = use_context::<Updates>();
+    let folder = use_runtime().online().profile().join("updates");
+    let Some(offer) = (updates.0)().filter(|offer| offer.shown) else {
+        return rsx! {};
+    };
+    let Update {
+        version,
+        notes,
+        asset,
+    } = offer.update;
+    let older = updates::is_newer(CURRENT, &version);
+    let title = match older {
+        true => format!("Go back to Ciel {version}?"),
+        false => format!("Ciel {version} is available"),
+    };
+    let notes = notes.map(|n| plain(&n)).filter(|n| !n.is_empty());
+    rsx! {
+        div { class: "dialog-back" }
+        div {
+            class: "dialog", role: "dialog", "aria-modal": "true", "aria-label": "{title}", tabindex: "-1",
+            onmounted: move |event| async move {
+                let _ = event.set_focus(true).await;
+            },
+            onkeydown: move |event| {
+                event.stop_propagation();
+                if event.key() == Key::Named(NamedKey::Escape) {
+                    updates.hide();
+                }
+            },
+            h2 { "{title}" }
+            p { class: "secondary callout", "You have {CURRENT}." }
+            if let Some(notes) = notes {
+                div { class: "notes", "{notes}" }
+            }
+            match &offer.stage {
+                Stage::Downloading(part, _) => rsx! {
+                    progress { max: "1", value: part.map(|p| p.to_string()), "aria-label": "Downloading" }
+                },
+                Stage::Failed(why) => rsx! { p { class: "problem", role: "alert", "{why}" } },
+                _ => rsx! {},
+            }
+            div { class: "dialog-actions",
+                button { class: "link", onclick: move |_| {
+                        let _ = open::link(RELEASES_PAGE);
+                    },
+                    "Release page"
+                }
+                button { class: "pill-button", onclick: move |_| {
+                        if let Some(Offer { stage: Stage::Downloading(_, cancel), .. }) = &*updates.0.peek() {
+                            cancel.store(true, Relaxed);
+                        }
+                        updates.stage(Stage::Offered);
+                        updates.hide();
+                    },
+                    if matches!(offer.stage, Stage::Downloading(..)) { "Cancel" } else { "Later" }
+                }
+                match (offer.stage, asset) {
+                    (Stage::Offered | Stage::Failed(_), Some(asset)) => rsx! {
+                        button { class: "pill-button", onclick: move |_| updates.download(asset.clone(), folder.clone()),
+                            "Download"
+                        }
+                    },
+                    (Stage::Ready(file), _) => rsx! {
+                        button { class: "pill-button", onclick: move |_| {
+                                match updates::install(&file) {
+                                    // Ciel then closes as usual, saving its place, before
+                                    // it is replaced.
+                                    Ok(()) => {
+                                        tray::set_close_to_tray(false);
+                                        window().close();
+                                    }
+                                    Err(problem) => updates.stage(Stage::Failed(
+                                        format!("The installer didn’t start: {problem}"),
+                                    )),
+                                }
+                            },
+                            "Install Now"
+                        }
+                    },
+                    _ => rsx! {},
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notes_lose_their_pictures_and_marks() {
+        assert_eq!(
+            plain("## What’s new\n- **Faster**\n![shot](a.png)"),
+            " What’s new\n- Faster".trim()
+        );
+    }
+}

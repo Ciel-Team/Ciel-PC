@@ -1,5 +1,5 @@
-//! Real replies from YouTube Music must read exactly as Ciel 2.x reads them.
-//! `expected` holds what 2.x's own code made of each one.
+//! Real YouTube Music replies must read exactly as version 2 read them. `expected` holds
+//! version 2's results.
 
 use std::{fmt::Debug, fs::File, path::PathBuf};
 
@@ -61,7 +61,7 @@ fn categories() {
 #[test]
 fn album() {
     let ours = pages::album("MPREb_test", &reply("browse-album"));
-    // 2.x takes the token of "Save to library" for the one that removes from history.
+    // Version 2 took the "Save to library" token for the one that removes from history.
     for track in &ours.tracks {
         assert_eq!(track.history_token, None);
     }
@@ -81,7 +81,7 @@ fn playlist() {
 #[test]
 fn artist() {
     let mut ours = pages::artist("UCtest", &reply("browse-artist"));
-    // 2.x’s reader looks for it where this reply no longer keeps it.
+    // Version 2 looked for it in a place this reply no longer uses.
     let audience = ours.audience.take();
     assert_eq!(audience.as_deref(), Some("206M monthly audience"));
     same(ours, "artist");
@@ -107,7 +107,7 @@ fn suggestions() {
 #[test]
 fn new_releases() {
     let ours = pages::browse(&reply("browse-new-releases"));
-    // 2.x's reader leaves the title out and its screen fills it in.
+    // Version 2 left the title out here and filled it in on screen.
     assert_eq!(ours.title, "New releases");
     let title = String::new();
     same(BrowsePage { title, ..ours }, "new-releases");

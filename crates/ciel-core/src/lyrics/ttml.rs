@@ -1,4 +1,4 @@
-//! Reads TTML, the format Apple times its lyrics in.
+//! Reads TTML, the timed lyrics format Apple uses.
 
 use std::collections::HashMap;
 
@@ -75,14 +75,14 @@ fn collect(node: Node, main: &mut Vec<Piece>, backing: &mut Vec<Piece>, in_backi
     }
 }
 
-/// Glues syllables into words: a space ends a word, the end of a syllable doesn't.
+/// Joins syllables into words: a space ends a word, the end of a syllable does not.
 fn glue(pieces: Vec<Piece>) -> Vec<Word> {
     let mut words = Vec::new();
     let mut parts: Vec<Part> = Vec::new();
     for piece in pieces {
         match piece {
             Piece::Text(text) if text.trim().is_empty() => words.push(std::mem::take(&mut parts)),
-            // Unstamped signs, such as a dash, belong to the syllable before them.
+            // Untimed marks, such as a dash, belong to the syllable before them.
             Piece::Text(text) => {
                 if let Some(last) = parts.last_mut() {
                     last.text.push_str(text.trim_end());

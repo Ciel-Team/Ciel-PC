@@ -1,4 +1,4 @@
-//! Damaged replies from the word-timed providers.
+//! Tests with damaged replies from the word-timed providers.
 
 use super::*;
 use crate::stress::{damage, shake, survives};

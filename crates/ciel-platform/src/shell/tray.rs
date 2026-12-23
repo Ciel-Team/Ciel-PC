@@ -55,7 +55,8 @@ impl Tray {
                 lpszClassName: name.as_ptr(),
                 ..Default::default()
             });
-            // A hidden window rather than a message-only one, which never hears `again`.
+            // A hidden window rather than a message-only one, which would never receive
+            // `again`.
             let window = CreateWindowExW(
                 0,
                 name.as_ptr(),

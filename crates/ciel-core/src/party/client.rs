@@ -1,6 +1,6 @@
-//! One party at a time on the server, as 2.x's `listenTogether.ts`: HTTP to create, join
-//! and leave it, then a WebSocket on its own thread that keeps the party's state, the
-//! server's clock and our place in it current. Every change is told to `changed`.
+//! Listen Together on the client side: create, join and leave a party over HTTP, then
+//! keep a WebSocket on its own thread that tracks the party's state, the server's clock
+//! and our place in it. Every change is reported to `changed`.
 
 mod socket;
 
@@ -27,6 +27,17 @@ const KICK_BLOCK: Duration = Duration::from_secs(24 * 60 * 60);
 const CHECK_AFTER_FAILURES: u32 = 3;
 const UNREACHABLE: &str = "Couldn’t reach the party server.";
 const PATIENCE: Duration = Duration::from_secs(15);
+/// How many recent party events are kept.
+const MOST_ACTIVITY: usize = 100;
+
+/// Something somebody in the party did.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Activity {
+    pub action: String,
+    pub by: String,
+    pub at_ms: i64,
+    pub detail: String,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Connection {
@@ -37,7 +48,7 @@ pub enum Connection {
 }
 
 /// The party as this app last heard it.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
     pub code: Option<String>,
     pub server: Option<String>,
@@ -49,6 +60,10 @@ pub struct State {
     pub queue: PartyQueue,
     pub connection: Connection,
     pub clock_synced: bool,
+    /// To the server and back.
+    pub round_trip_ms: i64,
+    /// The newest first; kept from one party to the next.
+    pub activity: Vec<Activity>,
     pub error: Option<String>,
 }
 
@@ -61,7 +76,7 @@ impl State {
     }
 }
 
-/// Who joins: a hash of the YouTube account, as 2.x makes it, and the name shown.
+/// Who joins: a hash of the YouTube account, as version 2 makes it, and the name shown.
 #[derive(Clone, Debug)]
 pub struct Identity {
     pub user_id: String,
@@ -96,7 +111,8 @@ struct Inner {
     state: Mutex<State>,
     clock: Mutex<Clock>,
     session: Mutex<Option<Session>>,
-    /// shortcut: kept only while Ciel is open, where 2.x keeps it a day across restarts; save it if people rejoin after a restart.
+    /// shortcut: kept only while Ciel is open, where version 2 keeps it a day across
+    /// restarts; save it if people rejoin after a restart.
     kicked: Mutex<HashMap<String, Instant>>,
     changed: Box<dyn Fn() + Send + Sync>,
 }
@@ -201,18 +217,25 @@ impl Client {
     }
 
     pub fn create(&self, me: &Identity, autoplay: bool) -> Result<String, PartyError> {
+        self.create_at(SERVER, me, autoplay)
+    }
+
+    /// Starts a party on a server of the person's own.
+    pub fn create_at(
+        &self,
+        server: &str,
+        me: &Identity,
+        autoplay: bool,
+    ) -> Result<String, PartyError> {
+        let base = clean_server(server).unwrap_or_else(|| SERVER.into());
         self.leave();
         let body = json!({
             "userId": me.user_id, "deviceId": me.device_id, "displayName": me.display_name,
             "avatarUrl": me.avatar_url, "maxMembers": 5, "autoplayEnabled": autoplay,
         });
-        let membership = answer(
-            agent()
-                .post(format!("{SERVER}/api/parties"))
-                .send_json(body),
-        )
-        .map_err(|p| self.fail(p))?;
-        Ok(self.adopt(SERVER, membership))
+        let membership = answer(agent().post(format!("{base}/api/parties")).send_json(body))
+            .map_err(|p| self.fail(p))?;
+        Ok(self.adopt(&base, membership))
     }
 
     pub fn join(
@@ -266,6 +289,7 @@ impl Client {
     fn adopt(&self, server: &str, membership: Membership) -> String {
         *lock(&self.0.clock) = Clock::default();
         let party: Snapshot = membership.party;
+        let activity = std::mem::take(&mut lock(&self.0.state).activity);
         *lock(&self.0.state) = State {
             code: Some(membership.code.clone()),
             server: Some(server.to_owned()),
@@ -276,6 +300,7 @@ impl Client {
             playback: party.playback,
             queue: party.queue,
             connection: Connection::Connecting,
+            activity,
             ..State::default()
         };
         let (out, outgoing) = channel();
@@ -299,13 +324,15 @@ impl Client {
     /// Leaves the party, if in one, and lets go of its place on the server.
     pub fn leave(&self) {
         let session = lock(&self.0.session).take();
-        let before = std::mem::replace(
-            &mut *lock(&self.0.state),
-            State {
+        let before = {
+            let mut state = lock(&self.0.state);
+            let next = State {
                 max_members: 5,
+                activity: std::mem::take(&mut state.activity),
                 ..State::default()
-            },
-        );
+            };
+            std::mem::replace(&mut *state, next)
+        };
         *lock(&self.0.clock) = Clock::default();
         let Some(session) = session else { return };
         session.stop.store(true, Relaxed);

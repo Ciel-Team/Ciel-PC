@@ -1,5 +1,5 @@
-//! A Mac's folder chooser and clipboard, reached through AppleScript (`osascript`), and
-//! Linux's choosers, through `zenity`. Built everywhere so it is checked everywhere.
+//! The Mac folder chooser and clipboard, through AppleScript (`osascript`), and the Linux
+//! choosers, through `zenity`. Compiled on every system so it is always checked.
 
 use std::{path::PathBuf, process::Command};
 
@@ -65,7 +65,7 @@ pub fn copy_png(png: &[u8]) -> Result<()> {
 }
 
 /// GNOME's chooser, there on most Linux desktops. `None` when the person cancels it.
-// shortcut: zenity only; try kdialog too if a KDE desktop without it turns up.
+// shortcut: zenity only. Try kdialog too if a KDE desktop without zenity turns up.
 fn zenity(args: &[&str]) -> Result<Option<PathBuf>> {
     let said = Command::new("zenity")
         .arg("--file-selection")

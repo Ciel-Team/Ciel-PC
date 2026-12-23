@@ -1,20 +1,21 @@
-//! Brings sound to another rate, such as a CD's 44,100 samples a second to 48,000.
+//! Converts sound to another sample rate, such as 44,100 to 48,000.
 
 use std::f64::consts::PI;
 
 use crate::Frame;
 
-/// How many neighbouring samples shape each new one.
+/// How many nearby samples shape each new one.
 const REACH: usize = 48;
 
 pub struct Resampler {
-    /// Every `down` steps of `1 / up` of a sample, one new sample is made.
+    /// One new sample is made every `down` steps of `1 / up` of a sample.
     up: usize,
     down: usize,
-    /// The weights of the neighbours, for each of the `up` places between two samples.
+    /// The weights of the nearby samples, for each of the `up` positions between two
+    /// samples.
     weights: Vec<f32>,
     held: Vec<Frame>,
-    /// Where the next new sample lies, in steps from the first held one.
+    /// Where the next new sample is, in steps from the first one held.
     at: usize,
 }
 
@@ -22,7 +23,7 @@ impl Resampler {
     pub fn new(from: u32, to: u32) -> Self {
         let shared = common_divisor(from, to);
         let (up, down) = ((to / shared) as usize, (from / shared) as usize);
-        // Going down in rate, what the new rate can't carry is left out.
+        // When the rate goes down, frequencies the new rate cannot carry are removed.
         let cutoff = (up as f64 / down as f64).min(1.0) * 0.97;
         let middle = (REACH / 2 - 1) as f64;
         let mut weights = Vec::with_capacity(if up == down { 0 } else { up * REACH });
@@ -34,7 +35,7 @@ impl Resampler {
                     0.0 => 1.0,
                     angle => angle.sin() / angle,
                 };
-                // A Blackman window, so the cut-off neighbours don't ring.
+                // A Blackman window, so cutting off the neighbours does not ring.
                 let turn = 2.0 * PI * (x / REACH as f64);
                 sinc * (0.42 + 0.5 * turn.cos() + 0.08 * (2.0 * turn).cos())
             };
@@ -74,7 +75,7 @@ impl Resampler {
         made
     }
 
-    /// The last few samples, which were waiting for neighbours.
+    /// The last few samples, which were still waiting for neighbours.
     pub fn finish(&mut self) -> Vec<Frame> {
         match self.up == self.down {
             true => Vec::new(),

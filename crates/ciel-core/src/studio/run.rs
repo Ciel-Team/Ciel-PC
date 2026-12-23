@@ -1,5 +1,4 @@
-//! Studio's searches, four at a time on YouTube Music, and the playlist they add up to:
-//! the phone's `PlaylistEngine` with its three YouTube providers.
+//! Runs Studio's searches, four at a time, and builds the playlist, like the phone app.
 
 use std::{
     collections::{HashMap, HashSet},

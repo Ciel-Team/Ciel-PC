@@ -1,6 +1,5 @@
-//! Ciel Android's resampler (`shared/native/analyzer/resampler.cpp`), so the analyser
-//! hears exactly what it hears there: a Blackman-windowed sinc with 32 zero crossings,
-//! polyphase for whole rates, a tabled kernel otherwise.
+//! The same resampler as Ciel Android, so the analyser hears exactly what it hears there:
+//! a Blackman-windowed sinc with 32 zero crossings.
 //
 // Ported from Orchard (https://github.com/SFG5453/Orchard) by way of Ciel Android.
 // Copyright (C) 2026 SFG545 (original Orchard implementation)

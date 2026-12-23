@@ -1,5 +1,5 @@
-//! Reads the top of an Apple Music artist page: the photograph, its moving version, the
-//! artist's own lettering, and the colours Apple chose for them.
+//! Reads the top of an Apple Music artist page: the photo, its animated version, the
+//! artist's logo and the colours Apple chose.
 
 use icu_normalizer::DecomposingNormalizerBorrowed;
 use serde_json::{Value, json};
@@ -10,7 +10,7 @@ type Rgb = [u8; 3];
 
 const HERO_MOST: f64 = 4320.0;
 const LOGO_MOST: f64 = 2400.0;
-/// The width, height and shape a photograph needs to fill the top of a page.
+/// The width, height and shape a photo needs to fill the top of a page.
 const BANNER: (f64, f64, f64) = (640.0, 240.0, 1.35);
 
 /// The widest first.
@@ -41,7 +41,8 @@ pub struct ArtistArt {
     /// The picture is wide and large enough for the top of a page.
     pub is_banner: bool,
     pub motion: Option<Motion>,
-    /// The name as the artist letters it, on nothing, and its width over its height.
+    /// The artist's logo on a transparent background, and its width divided by its
+    /// height.
     pub logo: Option<(String, f64)>,
     pub background: Rgb,
     /// Apple's colour for text on it.
@@ -50,7 +51,7 @@ pub struct ArtistArt {
     pub key: Option<Rgb>,
 }
 
-/// Case, accents and punctuation don't make two names different.
+/// Names that differ only in case, accents or punctuation match.
 pub(super) fn plain(name: &str) -> String {
     let apart = DecomposingNormalizerBorrowed::new_nfd().normalize(name);
     let letters = apart.chars().filter(|c| c.is_alphanumeric());
@@ -68,7 +69,7 @@ fn size(picture: &Value) -> Option<(f64, f64)> {
     Some((side("width")?, side("height")?))
 }
 
-/// Apple leaves the size for whoever asks to fill in.
+/// Apple's image address has a size placeholder to fill in.
 fn address(picture: &Value, most: f64, format: &str) -> Option<String> {
     let (width, height) = size(picture)?;
     let url = picture["url"].as_str().filter(|url| url.contains("{w}"))?;
@@ -131,7 +132,7 @@ impl ArtistArt {
 
     fn build(picture: &Value, videos: &Value) -> Option<Self> {
         let (width, height) = size(picture)?;
-        // The clip's first picture has its own colours.
+        // The video's first frame has its own colours.
         let mut shapes = VIDEOS.iter().map(|shape| &videos[*shape]);
         let frame = shapes.find(|video| video.is_object());
         let frame = frame.map_or(&Value::Null, |video| &video["previewFrame"]);
@@ -151,7 +152,7 @@ impl ArtistArt {
         })
     }
 
-    /// Takes the catalogue's clip, and its picture where the page's is no banner.
+    /// Uses the catalogue's video, and its picture when the page has no wide banner.
     pub(super) fn with(self, more: Self) -> Self {
         let better = !self.is_banner && more.is_banner;
         Self {

@@ -34,7 +34,7 @@ fn windows_decodes_a_music_video() {
         first.width, first.height, first.at, later.at
     );
     assert!((60.0..60.5).contains(&later.at));
-    // Each row belongs under the one above, not slid to its side.
+    // Each row must sit under the one above, not be shifted sideways.
     let (row, shift) = (later.width as usize * 4, 10 * 4);
     let change = |by: usize| -> u64 {
         let pairs = later.pixels.iter().zip(&later.pixels[row + by..]);

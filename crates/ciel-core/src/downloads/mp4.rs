@@ -1,5 +1,4 @@
-//! Writes iTunes-style tags into an M4A or MP4 file, as 2.x's `tagMp4` does, so files
-//! saved by either app look the same.
+//! Writes iTunes-style tags into an M4A or MP4 file, the same way version 2 did.
 
 /// What goes into the file; empty text is left out.
 #[derive(Clone, Debug, Default)]
@@ -15,21 +14,21 @@ pub struct Tagging {
     pub comment: Option<String>,
 }
 
-struct Box_ {
-    offset: usize,
+pub(crate) struct Box_ {
+    pub offset: usize,
     header: usize,
     size: usize,
     /// The size field said "to the end of the file".
     open_ended: bool,
-    kind: [u8; 4],
+    pub kind: [u8; 4],
 }
 
 impl Box_ {
-    fn content(&self) -> usize {
+    pub fn content(&self) -> usize {
         self.offset + self.header
     }
 
-    fn end(&self) -> usize {
+    pub fn end(&self) -> usize {
         self.offset + self.size
     }
 }
@@ -42,7 +41,7 @@ fn u64_at(bytes: &[u8], at: usize) -> u64 {
     u64::from_be_bytes([0, 1, 2, 3, 4, 5, 6, 7].map(|i| bytes[at + i]))
 }
 
-fn boxes(bytes: &[u8], start: usize, end: usize) -> Vec<Box_> {
+pub(crate) fn boxes(bytes: &[u8], start: usize, end: usize) -> Vec<Box_> {
     let mut found = Vec::new();
     let mut at = start;
     while at + 8 <= end {
@@ -98,7 +97,7 @@ fn text(items: &mut Vec<u8>, kind: [u8; 4], value: Option<&str>) {
     }
 }
 
-/// In 2.x's order.
+/// In version 2's order.
 fn items(tags: &Tagging) -> Vec<u8> {
     let mut items = Vec::new();
     text(&mut items, named(b"nam"), Some(&tags.title));
@@ -141,7 +140,7 @@ fn offset_tables(bytes: &[u8], parent: &Box_, out: &mut Vec<(usize, usize, bool)
 }
 
 /// Puts the tags at the end of `moov`, replacing tags already there. A file that isn't
-/// MP4 comes back untouched, as in 2.x.
+/// MP4 comes back untouched, as in version 2.
 pub fn tag(bytes: &[u8], tags: &Tagging) -> Vec<u8> {
     let items = items(tags);
     let Some(moov) = boxes(bytes, 0, bytes.len())

@@ -1,31 +1,31 @@
-//! How one song goes into the next: AutoMix's transition scheduler with Ciel Desktop's
-//! filter mix, as plain decisions in each song's own seconds. `Blend` plays them.
+//! Decides how one song goes into the next, in each song's own seconds. `Blend` then
+//! plays the decision.
 //
 // From AutoMix (https://github.com/heydavidf/automix), Copyright (C) 2026 David Finnegan.
-// AGPL-3.0-only: see LICENSE-AGPL and NOTICE.md in this folder.
+// AGPL-3.0-only: see LICENSE-AGPL and NOTICE.txt in this folder.
 
 use super::{Grid, Track, grid::BEATS_PER_BAR};
 
-/// Under this a beat lock is more likely confidently wrong than right.
+/// Below this a beat match is more likely wrong than right.
 pub const MIN_GRID_CONFIDENCE: f64 = 0.2;
 const KILL_DB: f32 = -12.0;
 const SHORT_BLEND_KILL_DB: f32 = -6.0;
 const FULL_SWAP_MIN_BARS: f64 = 8.0;
 const MAX_SLOW_DOWN: f64 = 0.1;
 const MAX_SPEED_UP: f64 = 0.25;
-/// A filter mix is at most this many outgoing bars (the phone's DJ_FILTER).
+/// A filter mix lasts at most this many bars of the outgoing song.
 const FILTER_MAX_BARS: f64 = 8.0;
 const FALLBACK_SEC: f64 = 12.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
-    /// AutoMix's beatmatch.
+    /// A beat-matched mix.
     Blend,
-    /// The phone's DJ_FILTER, for a pair that can't be beatmatched.
+    /// A filter mix, for songs whose beats cannot be matched.
     Filter,
-    /// AutoMix's fallback: no grid to go on.
+    /// A plain crossfade, when there is no beat grid.
     Crossfade,
-    /// Ciel Desktop's loop mix (see `loops`).
+    /// The loop mix (see `loops`).
     Loop,
 }
 
@@ -38,9 +38,9 @@ pub struct Plan {
     pub mix_in: f64,
     /// How long the mix lasts, in seconds heard.
     pub duration: f64,
-    /// The incoming song's speed while mixing; it glides back to 1 after.
+    /// The incoming song's speed while mixing; it eases back to 1 after.
     pub rate: f64,
-    /// How deep the bass is cut while the two cross.
+    /// How much the bass is cut while the two overlap.
     pub swap_db: f32,
     /// One outgoing bar, in seconds heard: how long the bass swap takes.
     pub bar: f64,
@@ -48,13 +48,13 @@ pub struct Plan {
     pub reason: Option<String>,
 }
 
-/// Where the outgoing song is now, in its seconds, and the soonest a mix may start.
+/// Where the outgoing song is now, and the soonest a mix may start.
 #[derive(Clone, Copy, Debug)]
 pub struct Now {
     pub position: f64,
-    /// The outgoing song's speed (1 unless it's still gliding back from a mix).
+    /// The outgoing song's speed (1 unless it is still easing back from a mix).
     pub rate: f64,
-    /// Seconds from now before anything can be changed.
+    /// Seconds from now before anything can change.
     pub ahead: f64,
 }
 
@@ -64,7 +64,7 @@ impl Now {
     }
 }
 
-/// The bar count asked for is a most: weaker grids get shorter blends.
+/// The most bars to use: a weak beat grid gets a shorter blend.
 pub fn effective_blend_bars(requested: f64, from: f64, to: f64) -> f64 {
     match from.min(to) {
         c if c >= 0.6 => requested,
@@ -73,7 +73,7 @@ pub fn effective_blend_bars(requested: f64, from: f64, to: f64) -> f64 {
     }
 }
 
-/// The incoming song slowed at most 10% or sped up at most 25% (Ciel's limits).
+/// The incoming song is slowed at most 10% or sped up at most 25%.
 pub fn stretch_allowed(rate: f64) -> bool {
     if rate >= 1.0 {
         rate - 1.0 <= MAX_SPEED_UP
@@ -82,7 +82,7 @@ pub fn stretch_allowed(rate: f64) -> bool {
     }
 }
 
-/// Half or double time, whichever keeps the stretch nearest 1.
+/// Half or double time, whichever needs the smallest speed change.
 fn folded(raw: f64) -> f64 {
     [raw / 2.0, raw * 2.0].into_iter().fold(raw, |best, r| {
         if (r - 1.0).abs() < (best - 1.0).abs() {
@@ -97,7 +97,7 @@ fn usable(track: &Track) -> Option<Grid> {
     Grid::of(track).filter(|_| track.grid_confidence >= MIN_GRID_CONFIDENCE)
 }
 
-/// The bars this pair will be mixed over, so the mix-out is timed for the same length.
+/// How many bars these two will be mixed over, so the mix-out is timed to match.
 pub fn planned_bars(requested: f64, from: &Track, to: Option<&Track>, out_rate: f64) -> f64 {
     let Some(to) = to else {
         return effective_blend_bars(requested, from.grid_confidence, 1.0);
@@ -111,8 +111,8 @@ pub fn planned_bars(requested: f64, from: &Track, to: Option<&Track>, out_rate: 
     effective_blend_bars(requested, from.grid_confidence, to.grid_confidence)
 }
 
-/// Where the mix out of `from` starts and ends in its own seconds, and its beat heard,
-/// for the seek bar and for knowing when to schedule it.
+/// Where the mix out of `from` starts and ends, and its beat, for the seek bar and for
+/// knowing when to schedule it.
 pub fn mix_out_window(
     from: &Track,
     to: Option<&Track>,
@@ -135,8 +135,8 @@ fn natural_mix_out(from: &Track, grid: &Grid, input: f64) -> f64 {
         .min(grid.phrase_at_or_before(from.duration_sec - input - grid.bar))
 }
 
-/// The mix from `from` (as the outgoing side sees it) into `to`. `force` starts at the
-/// outgoing song's next downbeat instead of its natural point.
+/// The mix from `from` into `to`. `force` starts at the outgoing song's next downbeat
+/// instead of the best point.
 pub fn plan(from: &Track, to: &Track, requested: f64, now: Now, force: bool) -> Plan {
     let Some(from_grid) = usable(from) else {
         return fallback(to, now, Some("this song has no beat grid at its end"));
@@ -192,7 +192,8 @@ pub fn plan(from: &Track, to: &Track, requested: f64, now: Now, force: bool) -> 
     }
 }
 
-/// The phrase before the outro (or the next one when that's passed), else the next downbeat.
+/// The phrase before the outro (or the next one if that has passed), else the next
+/// downbeat.
 fn mix_out_point(from: &Track, grid: &Grid, input: f64, now: Now, force: bool) -> Option<f64> {
     let earliest = now.earliest();
     let mut point = if force {
@@ -211,9 +212,9 @@ fn mix_out_point(from: &Track, grid: &Grid, input: f64, now: Now, force: bool) -
     point.is_finite().then_some(point)
 }
 
-/// Ciel's filter mix: the incoming song from its own downbeat at its own tempo, low-passed
-/// and opening, the outgoing one draining through a rising high-pass, the bass handed
-/// over in one bar at the middle.
+/// The filter mix: the next song starts on its own downbeat and tempo, filtered and
+/// opening up, while the outgoing one thins out. The bass swaps over one bar in the
+/// middle.
 #[allow(clippy::too_many_arguments)]
 fn filter(
     from: &Track,
@@ -230,7 +231,7 @@ fn filter(
     let Some(mix_out) = mix_out_point(from, from_grid, bars * bar * now.rate, now, force) else {
         return fallback(to, now, Some(reason));
     };
-    // never past the outgoing song's end: as many bars as still fit
+    // Never past the outgoing song's end: as many bars as fit.
     let room = from.duration_sec - 0.3 - mix_out;
     if bars * bar * now.rate > room {
         bars = (room / from_grid.bar).floor().max(1.0);
@@ -291,12 +292,12 @@ mod tests {
         assert_eq!(plan.style, Style::Blend);
         let beat = 60.0 / 124.0;
         assert!((plan.duration - 64.0 * beat).abs() < 1e-9);
-        // a whole number of phrases from the downbeat, and done before the outro starts
+        // A whole number of phrases from the downbeat, finished before the outro starts.
         let phrases = (plan.mix_out - 0.5) / (32.0 * beat);
         assert!((phrases - phrases.round()).abs() < 1e-9 && plan.mix_out + plan.duration <= 210.0);
         assert!((plan.rate - 124.0 / 120.0).abs() < 1e-9);
         assert_eq!(plan.swap_db, KILL_DB);
-        // the incoming song reaches its first full phrase after its intro as the blend ends
+        // The incoming song reaches its first full phrase as the blend ends.
         let in_beat = 0.5;
         assert!(
             (plan.mix_in + plan.duration * plan.rate - (0.5 + 2.0 * 32.0 * in_beat)).abs() < 1e-9

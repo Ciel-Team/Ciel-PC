@@ -1,4 +1,4 @@
-//! One open song: a thread decodes it a little ahead of what is heard.
+//! One open song. A separate thread decodes it slightly ahead of playback.
 
 use std::{
     sync::{
@@ -18,7 +18,7 @@ use crate::{
     mix::{Heard, Voice},
 };
 
-/// How much sound waits in line, so a slow moment on the internet isn't heard.
+/// How much sound is buffered, so a short internet slowdown is not heard.
 const AHEAD: usize = 10 * RATE as usize;
 
 pub struct Song {
@@ -60,7 +60,7 @@ impl Song {
         &self.format
     }
 
-    /// The old voice falls silent once the new one is played in its place.
+    /// The old song goes silent once the new one is playing in its place.
     pub fn seek(&mut self, seconds: f64) -> Voice {
         let (out, frames) = sync_channel(AHEAD);
         self.from = seconds.max(0.0);
@@ -77,7 +77,8 @@ impl Song {
         }
     }
 
-    /// The outgoing song's frames heard when it reaches `seconds`, for timing a mix.
+    /// How many frames of the outgoing song will have played at `seconds`, for timing a
+    /// mix.
     pub fn frame_at(&self, seconds: f64) -> u64 {
         ((seconds - self.from).max(0.0) * f64::from(RATE)).round() as u64
     }
@@ -106,7 +107,7 @@ impl Song {
 fn decode(mut sound: Sound, starts: &Receiver<Start>, problem: &Mutex<Option<String>>) {
     let mut untouched = true;
     while let Ok(start) = starts.recv() {
-        // Only the latest of several quick jumps counts.
+        // Only the latest of several quick seeks counts.
         let start = starts.try_iter().last().unwrap_or(start);
         *problem.lock().unwrap_or_else(PoisonError::into_inner) = None;
         let needs_seek = start.from > 0.0 || !untouched;
@@ -118,7 +119,7 @@ fn decode(mut sound: Sound, starts: &Receiver<Start>, problem: &Mutex<Option<Str
     }
 }
 
-/// Runs until the song ends or the voice is no longer wanted.
+/// Runs until the song ends or it is no longer wanted.
 fn play(sound: &mut Sound, start: &Start, needs_seek: bool) -> Result<()> {
     if needs_seek {
         sound.seek(start.from)?;

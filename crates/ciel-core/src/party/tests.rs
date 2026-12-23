@@ -139,7 +139,7 @@ fn a_party_opens_goes_live_and_is_left() {
 
 #[test]
 fn a_member_is_known_by_a_hash_of_login_and_channel() {
-    // sha256("0:0:own"), cut to 32 hex digits, as 2.x sends it.
+    // sha256("0:0:own"), cut to 32 hex digits, as version 2 sends it.
     let id = user_id("0:own");
     assert_eq!(id, "2e1f432501bad2eb2d8c0fe7064ebb25");
     assert_ne!(id, user_id("1:own"));

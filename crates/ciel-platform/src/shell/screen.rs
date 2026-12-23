@@ -120,7 +120,7 @@ pub fn lift(window: isize) {
     unsafe { SetWindowPos(window as _, HWND_TOPMOST, 0, 0, 0, 0, flags) };
 }
 
-/// Rounded corners, as Windows 11 gives a framed window and Ciel Desktop's; older Windows
+/// Rounded corners, as Windows 11 gives a framed window and version 2's; older Windows
 /// keeps them square.
 pub fn round(window: isize) {
     use windows_sys::Win32::Graphics::Dwm::{
@@ -138,29 +138,29 @@ pub fn round(window: isize) {
     };
 }
 
-/// No button on the taskbar, though the window takes the keyboard as usual.
-pub fn no_button(window: isize) {
-    restyle(window, 0);
-}
-
 /// Clicks on this window leave the keyboard where it was, and it has no taskbar button.
 pub fn keep_out_of_the_way(window: isize) {
-    restyle(
-        window,
-        windows_sys::Win32::UI::WindowsAndMessaging::WS_EX_NOACTIVATE,
-    );
-}
-
-fn restyle(window: isize, more: u32) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetWindowLongPtrW, SetWindowLongPtrW, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+        GWL_EXSTYLE, GetWindowLongPtrW, IsWindowVisible, SW_HIDE, SW_SHOWNA, SetWindowLongPtrW,
+        ShowWindow, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     };
     // SAFETY: the window is Ciel's own, and these are plain numbers.
     unsafe {
         let style = GetWindowLongPtrW(window as _, GWL_EXSTYLE);
-        let wanted = (style & !(WS_EX_APPWINDOW as isize)) | (WS_EX_TOOLWINDOW | more) as isize;
-        if style != wanted {
-            SetWindowLongPtrW(window as _, GWL_EXSTYLE, wanted);
+        let wanted =
+            (style & !(WS_EX_APPWINDOW as isize)) | (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) as isize;
+        if style == wanted {
+            return;
+        }
+        // The window library rewrites the style as it shows a window, which gives it a
+        // button. The taskbar only takes it away from a window that is shown anew.
+        let shown = IsWindowVisible(window as _) != 0;
+        if shown {
+            ShowWindow(window as _, SW_HIDE);
+        }
+        SetWindowLongPtrW(window as _, GWL_EXSTYLE, wanted);
+        if shown {
+            ShowWindow(window as _, SW_SHOWNA);
         }
     }
 }

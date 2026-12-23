@@ -1,5 +1,5 @@
-//! What a whole song is like, Ciel Android's `audio_analysis.cpp`: where its sound starts
-//! and ends, its loudness, key, energy, the voice in it, its phrases and where to mix.
+//! Analyses a whole song: where its sound starts and ends, loudness, key, energy, voice,
+//! phrases and where to mix. Matches Ciel Android.
 //
 // Ported from Orchard (https://github.com/SFG5453/Orchard) by way of Ciel Android.
 // Copyright (C) 2026 SFG545 (original Orchard implementation)
@@ -39,7 +39,7 @@ pub struct Cue {
     pub kind: &'static str,
 }
 
-/// Every number Android's analyser gives, under its names.
+/// Every number Android's analyser gives, under the same names.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Song {
     pub duration: f64,
@@ -115,7 +115,7 @@ impl Default for Song {
     }
 }
 
-/// The point of `frames` nearest in time to `time`, moving on from `cursor`.
+/// The point of `frames` nearest to `time`, searching forward from `cursor`.
 fn nearest(frames: &[Point], cursor: &mut usize, time: f64) {
     while *cursor + 1 < frames.len()
         && (frames[*cursor + 1].time - time).abs() < (frames[*cursor].time - time).abs()
@@ -124,7 +124,7 @@ fn nearest(frames: &[Point], cursor: &mut usize, time: f64) {
     }
 }
 
-/// Mono sound at any rate; `duration` 0 counts it from the samples.
+/// Takes mono sound at any rate. A `duration` of 0 means work it out from the samples.
 pub fn analyse(samples: &[f32], rate: f64, duration: f64) -> Song {
     let mut song = Song {
         duration: if duration > 0.0 {

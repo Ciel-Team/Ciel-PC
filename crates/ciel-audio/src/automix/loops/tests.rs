@@ -1,7 +1,6 @@
 use super::*;
 
-/// A steady song: loud throughout, a grid from 0.5 s, the vocal mask covering the parts
-/// the loops are looked for in, sung where `sung` says.
+/// A steady, loud song with a grid from 0.5 s, sung where `sung` says.
 fn song(key: &str, bpm: f64, duration: f64, sung: &[(f64, f64)]) -> (Track, Region) {
     let beat = 60.0 / bpm;
     let fps = 10.0;
@@ -51,14 +50,14 @@ fn loops_instrumental_bars_at_both_ends_and_ramps_between_them() {
     let (out, out_region) = song("out", 120.0, 200.0, &[(150.0, 192.0)]);
     let (inn, in_region) = song("in", 126.0, 180.0, &[(0.0, 9.0)]);
     let plan = plan_loop_mix(&out, &out_region, &inn, &in_region, 100.0, None, None).unwrap();
-    // the latest clean 4 bars before the singing at 150 s, with a beat of air before it
+    // The latest clean 4 bars before the singing at 150 s, with a beat to spare.
     assert_eq!(plan.out.bars, 4);
     assert!(
         plan.out.loop_.1 <= 150.0 && plan.out.loop_.1 > 145.0,
         "{:?}",
         plan.out
     );
-    // the incoming loop clear of the opening's singing and the beat before it
+    // The incoming loop avoids the singing at the start and the beat before it.
     assert!(
         plan.in_.loop_.0 - 60.0 / 126.0 >= 9.0 && plan.in_.loop_.0 < 12.0,
         "{:?}",
@@ -69,7 +68,7 @@ fn loops_instrumental_bars_at_both_ends_and_ramps_between_them() {
     let times = plan.times();
     assert!(times.beats.windows(2).all(|w| w[1] > w[0]));
     assert!(times.handoff < times.release && times.release < times.element);
-    // the incoming loop wraps exactly on its own start
+    // The incoming loop wraps exactly on its own start.
     let beat_16 = plan.beat_input(false, 16);
     assert!((beat_16.0 - plan.in_.loop_.0).abs() < 1e-9);
     assert!((plan.position(&times, true, 0.0).unwrap() - plan.out.loop_.0).abs() < 1e-9);
@@ -85,7 +84,7 @@ fn never_loops_a_word_and_leaves_music_videos_alone() {
         None
     );
     let (out, out_region) = song("out", 120.0, 200.0, &[]);
-    // the lyrics have the last word, over the mask
+    // The lyrics win over the vocal mask.
     let lyrics: SungSpans = vec![(160.0, 199.0)];
     let plan = plan_loop_mix(
         &out,
@@ -106,7 +105,7 @@ fn never_loops_a_word_and_leaves_music_videos_alone() {
     );
     let video = Track {
         music_video: true,
-        ..inn.clone()
+        ..inn
     };
     assert_eq!(
         plan_loop_mix(&out, &out_region, &video, &in_region, 100.0, None, None),

@@ -1,6 +1,5 @@
-//! `cargo xtask package`: the Windows installer (`installer/ciel.nsi`), the Mac's disk image
-//! or Linux's tarball, with the AI models, in `target/dist`, which is what a release carries (`docs/phase-8.md`): Automix's and
-//! karaoke's from this repository, the rest from the phone's `aimodels` release.
+//! `cargo xtask package`: puts the Windows installer, Mac disk image or Linux tarball in
+//! `target/dist`, with the AutoMix and karaoke models a release includes.
 
 use std::{
     env, fs,
@@ -15,43 +14,29 @@ const MODELS: [&str; 2] = [
     "crates/ciel-audio/models/vocals_umxhq_int8.onnx",
 ];
 
-/// The phone's models from its `aimodels` release, each as `crates/ciel-app/src/models.rs` pins it.
-// shortcut: these sums repeat models.rs by hand; read them from one list if a third copy appears.
-const FETCHED: [(&str, &str, u64); 5] = [
-    (
-        "stems_scnet_q8.onnx",
-        "2b7ea1b451dc18a4c51d25ffbd4e4b3d4570bd9a1798425ba421f05b29abede5",
-        26_844_182,
-    ),
-    (
-        "minilm-l6-v2-int8.onnx",
-        "afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1",
-        22_972_370,
-    ),
-    (
-        "minilm-vocab.txt",
-        "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
-        231_508,
-    ),
-    (
-        "real_esrgan_general_x4v3.onnx",
-        "604aa55f73e84ffc2e423289c5e3973478476a67c8bf0b6ac85d8ed1958dd35e",
-        165_681,
-    ),
-    (
-        "real_esrgan_general_x4v3.data",
-        "512d0ec9940c2e9d85d27f2952f12a0b77b7841dc22df4ce9f3ea458bc98f37f",
-        4_836_096,
-    ),
+/// Licence notices that must ship with every copy of Ciel.
+const NOTICES: [&str; 6] = [
+    "crates/ciel-audio/models/NOTICE.txt",
+    "crates/ciel-ui/assets/licenses/Jetpack_SF_Symbols.txt",
+    "crates/ciel-ui/assets/licenses/SF_Symbol_Catalog.txt",
+    "crates/ciel-audio/LICENSE-SIGNALSMITH",
+    "crates/ciel-audio/src/automix/NOTICE.txt",
+    "crates/ciel-audio/src/automix/LICENSE-AGPL",
 ];
-const AIMODELS: &str = "https://github.com/diimhaze/Ciel/releases/download/aimodels";
 
 pub fn package() -> Result<()> {
-    super::cargo(&["build", "--release", "--locked", "-p", "ciel-app"])?;
+    super::cargo(&["build", "--release", "--locked", "-p", "ciel-ui"])?;
     let root = env::current_dir()?;
     let release = root.join("target/release");
     let dist = root.join("target/dist");
     fs::create_dir_all(&dist)?;
+    let mut notices = String::new();
+    for file in NOTICES {
+        let text = fs::read_to_string(file).with_context(|| format!("reading {file}"))?;
+        notices += &format!("---- {file}\n\n{text}\n");
+    }
+    // The installers take it from beside the program.
+    fs::write(release.join("NOTICES.txt"), notices)?;
     let version =
         version(&fs::read_to_string("Cargo.toml")?).context("no version in Cargo.toml")?;
     #[cfg(target_os = "macos")]
@@ -64,14 +49,15 @@ pub fn package() -> Result<()> {
             cfg!(windows),
             "Ciel is packaged on Windows, macOS and Linux only"
         );
-        let icon = newest(&release.join("build"), "ciel-app", "out/icon.ico")
-            .context("build ciel-app first")?;
+        let icon = newest(&release.join("build"), "ciel-ui", "out/icon.ico")
+            .context("build ciel-ui first")?;
         let done = Command::new(makensis()?)
             .current_dir(&dist)
             .arg("/NOCD")
             .arg(format!("/DVERSION={version}"))
             .arg(format!("/DAPP={}", release.display()))
             .arg(format!("/DICON={}", icon.display()))
+            .arg(format!("/DLICENSE={}", root.join("LICENSE").display()))
             .arg(root.join("installer/ciel.nsi"))
             .status()?;
         ensure!(done.success(), "makensis failed");
@@ -83,25 +69,24 @@ pub fn package() -> Result<()> {
             dist.join(model.file_name().context("a model has a name")?),
         )?;
     }
-    fetch_models(&dist)?;
-    println!("> target/dist holds release v{version}: the installer and every AI model");
+    println!("> target/dist holds release v{version}: the installer and its AI models");
     Ok(())
 }
 
 /// Linux's release: `Ciel-<version>-linux-<arch>.tar.gz`, a folder to unpack anywhere.
-// shortcut: a tarball only, never yet built or run on Linux; add an AppImage once there is a
-// machine to try it on.
+// shortcut: tarball only, never built or run on Linux. Add an AppImage once there is a
+// machine to test on.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 fn linux(release: &Path, dist: &Path, version: &str) -> Result<()> {
     let name = format!("Ciel-{version}-linux-{}", env::consts::ARCH);
     let folder = dist.join(&name);
     let _ = fs::remove_dir_all(&folder);
-    // The `resources` folder is how Ciel knows it is installed (main.rs).
+    // The `resources` folder is how Ciel knows it is installed (identity.rs).
     fs::create_dir_all(folder.join("resources"))?;
     for (from, to) in [
         (release.join("ciel"), "ciel"),
         (
-            "crates/ciel-app/assets/brand/snow-original.png".into(),
+            "crates/ciel-ui/assets/brand/snow-original.png".into(),
             "resources/app.ciel.haze.png",
         ),
         (
@@ -109,6 +94,7 @@ fn linux(release: &Path, dist: &Path, version: &str) -> Result<()> {
             "app.ciel.haze.desktop",
         ),
         ("LICENSE".into(), "LICENSE"),
+        (release.join("NOTICES.txt"), "NOTICES.txt"),
     ] {
         fs::copy(&from, folder.join(to)).with_context(|| format!("copying {}", from.display()))?;
     }
@@ -118,28 +104,6 @@ fn linux(release: &Path, dist: &Path, version: &str) -> Result<()> {
         .status()?;
     ensure!(done.success(), "tar failed");
     fs::remove_dir_all(&folder)?;
-    Ok(())
-}
-
-/// The other models, from the phone's release, each checked against its sum; kept once fetched.
-fn fetch_models(dist: &Path) -> Result<()> {
-    let stop = std::sync::atomic::AtomicBool::new(false);
-    for (name, sha256, size) in FETCHED {
-        let kept = dist.join(name);
-        if kept.metadata().is_ok_and(|meta| meta.len() == size)
-            && ciel_core::updates::file_sum(&kept).is_ok_and(|sum| sum == sha256)
-        {
-            continue;
-        }
-        println!("> fetching {name}");
-        let asset = ciel_core::updates::Asset {
-            name: name.into(),
-            url: format!("{AIMODELS}/{name}"),
-            size: Some(size),
-            sha256: sha256.into(),
-        };
-        ciel_core::updates::download(&asset, dist, &stop, |_| {})?;
-    }
     Ok(())
 }
 
@@ -155,8 +119,8 @@ fn version(manifest: &str) -> Option<String> {
     })
 }
 
-/// The newest `<folder>/<prefix>*/<file>` or `<folder>/<prefix>/*/<file>`: cargo keeps one
-/// per build of ciel-app, in either layout depending on its version.
+/// The newest `<folder>/<prefix>*/<file>` or `<folder>/<prefix>/*/<file>`: Cargo keeps
+/// one per build of ciel-ui, in either layout depending on its version.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 fn newest(folder: &Path, prefix: &str, file: &str) -> Option<PathBuf> {
     fs::read_dir(folder)
@@ -173,7 +137,8 @@ fn newest(folder: &Path, prefix: &str, file: &str) -> Option<PathBuf> {
         .map(|(_, path)| path)
 }
 
-/// The Mac app's Info.plist. Finding phones asks for the local network, as `_ciel._tcp`.
+/// The Mac app's Info.plist. Finding phones needs local network permission for
+/// `_ciel._tcp`.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn mac_info(version: &str) -> String {
     let pairs = [
@@ -201,7 +166,7 @@ pub(crate) fn mac_info(version: &str) -> String {
     )
 }
 
-/// A Mac icon file holding one 1024-pixel PNG as it is (`ic10`); macOS scales it down.
+/// A Mac icon file containing one 1024 px PNG (`ic10`); macOS scales it down.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn icns(png: &[u8]) -> Vec<u8> {
     let entry = 8 + png.len() as u32;
@@ -219,6 +184,12 @@ fn makensis() -> Result<PathBuf> {
     if let Some(path) = env::var_os("MAKENSIS") {
         return Ok(path.into());
     }
+    // Where NSIS installs itself, as on GitHub's Windows runners.
+    let usual = env::var_os("ProgramFiles(x86)")
+        .map(|folder| PathBuf::from(folder).join("NSIS/makensis.exe"));
+    if let Some(path) = usual.filter(|path| path.is_file()) {
+        return Ok(path);
+    }
     let cache = PathBuf::from(env::var_os("LOCALAPPDATA").context("LOCALAPPDATA is unset")?)
         .join("electron-builder/Cache/nsis-3.0.4.1");
     fs::read_dir(&cache)
@@ -228,7 +199,7 @@ fn makensis() -> Result<PathBuf> {
         .flatten()
         .map(|entry| entry.path().join("Bin/makensis.exe"))
         .find(|path| path.is_file())
-        .context("no makensis: set MAKENSIS, or build 2.x once so electron-builder fetches NSIS")
+        .context("no makensis: install NSIS, or set MAKENSIS")
 }
 
 #[test]

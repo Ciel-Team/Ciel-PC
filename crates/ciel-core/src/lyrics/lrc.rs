@@ -193,7 +193,7 @@ pub fn read_plain(text: &str) -> Vec<Line> {
         .collect()
 }
 
-/// `mm:ss.cc`, as 2.x writes LRC.
+/// `mm:ss.cc`, as version 2 writes LRC.
 fn write_stamp(ms: i64) -> String {
     let ms = ms.max(0);
     let (minutes, seconds, centis) = (ms / 60_000, ms % 60_000 / 1000, ms % 1000 / 10);
@@ -207,7 +207,7 @@ fn write_words(words: &[Word]) -> String {
     stamped.collect::<Vec<_>>().join(" ")
 }
 
-/// LRC as 2.x's `writeLrc` writes it: words stamped where they were timed, the
+/// LRC as version 2's `writeLrc` writes it: words stamped where they were timed, the
 /// answering vocal in brackets after the line, and plain text when nothing is timed.
 pub fn write(lines: &[Line]) -> String {
     let sung: Vec<&Line> = lines.iter().filter(|l| !l.text.trim().is_empty()).collect();

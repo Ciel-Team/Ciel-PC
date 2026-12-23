@@ -1,5 +1,4 @@
-//! Telling ListenBrainz, Last.fm and Resonance what was listened to. ListenBrainz is sent
-//! each play as the phone's `ListenBrainzManager` sends it, with the listener's own token.
+//! Reports plays to ListenBrainz, Last.fm and Resonance, using the user's own tokens.
 
 mod lastfm;
 mod queue;
@@ -95,7 +94,7 @@ fn accepted(mut answer: Response<Body>) -> Result<(), Failure> {
     let body: Value = answer.body_mut().read_json().unwrap_or_default();
     let said = body["error"].as_str().or_else(|| body["message"].as_str());
     Err(Failure {
-        // A request the server can't make sense of never will be.
+        // A request the server cannot understand will never succeed.
         retry: !matches!(status, 400 | 404 | 422),
         message: said.map_or_else(|| format!("The server answered {status}"), str::to_owned),
     })

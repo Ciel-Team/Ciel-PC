@@ -1,5 +1,5 @@
-//! The party's socket: kept open on its own thread, with pings for the clock, reports of
-//! where the song is, and each frame the server sends folded into the party's state.
+//! The party connection, on its own thread: pings to sync the clock, reports of the song
+//! position, and each server message applied to the party state.
 
 use std::{
     net::TcpStream,
@@ -17,7 +17,7 @@ use tungstenite::{Message, client::IntoClientRequest, http::HeaderValue, stream:
 
 use super::{
     super::{Clock, Member, PartyQueue, Playback, Snapshot, local_ms},
-    CHECK_AFTER_FAILURES, Client, Connection, agent, lock,
+    Activity, CHECK_AFTER_FAILURES, Client, Connection, MOST_ACTIVITY, agent, lock,
 };
 
 const PING_EVERY: Duration = Duration::from_secs(15);
@@ -148,103 +148,139 @@ impl Client {
             return;
         };
         match frame["type"].as_str().unwrap_or_default() {
-            "welcome" => {
-                let Some(party) = read::<Snapshot>(&frame["party"]) else {
-                    return;
-                };
-                let you: Option<Member> = read(&frame["you"]);
-                self.set(|state| {
-                    if !party.code.is_empty() {
-                        state.code = Some(party.code);
-                    }
-                    state.you = you.or(state.you.take());
-                    (state.members, state.max_members, state.host_only_control) =
-                        (party.members, party.max_members, party.host_only_control);
-                    (state.playback, state.queue, state.connection, state.error) =
-                        (party.playback, party.queue, Connection::Live, None);
-                });
-            }
-            "pong" => {
-                let (Some(sent), Some(server)) =
-                    (frame["clientMs"].as_f64(), frame["serverMs"].as_f64())
-                else {
-                    return;
-                };
-                lock(&self.0.clock).record(sent as i64, server as i64, received);
-                self.set(|state| state.clock_synced = true);
-            }
-            "state" => {
-                let Some(playback) = read::<Playback>(&frame["playback"]) else {
-                    return;
-                };
-                let mut stale_queue = false;
-                self.set(|state| {
-                    if playback.seq >= state.playback.seq {
-                        stale_queue = playback.queue_seq != state.queue.seq;
-                        state.playback = playback;
-                    }
-                });
-                if stale_queue {
-                    self.send(&json!({ "type": "syncQueue" }));
-                }
-            }
-            "queue" => {
-                let Some(queue) = read::<PartyQueue>(&frame["queue"]) else {
-                    return;
-                };
-                self.set(|state| {
-                    if queue.seq >= state.queue.seq {
-                        state.queue = queue;
-                    }
-                });
-            }
-            "members" => {
-                let members: Vec<Member> = read(&frame["members"]).unwrap_or_default();
-                self.set(|state| {
-                    let mine = state.you.as_ref().and_then(|you| {
-                        members
-                            .iter()
-                            .find(|m| m.member_id == you.member_id)
-                            .cloned()
-                    });
-                    state.you = mine.or(state.you.take());
-                    state.max_members = frame["maxMembers"].as_i64().unwrap_or(state.max_members);
-                    state.host_only_control = frame["hostOnlyControl"]
-                        .as_bool()
-                        .unwrap_or(state.host_only_control);
-                    state.members = members;
-                });
-            }
-            "error" => {
-                let reason = frame["error"].as_str().unwrap_or_default().to_owned();
-                let message = frame["message"]
-                    .as_str()
-                    .map_or(reason.clone(), str::to_owned);
-                if reason == "bad_token" || reason == "no_such_party" {
-                    self.leave();
-                }
-                self.set(|state| state.error = Some(message));
-            }
-            "bye" => {
-                let kicked = frame["reason"] == "kicked";
-                if let (true, Some(code)) = (kicked, self.state().code) {
-                    lock(&self.0.kicked).insert(code, Instant::now());
-                }
-                self.leave();
-                if kicked {
-                    self.set(|state| {
-                        state.error = Some("The host removed you from the party.".into())
-                    });
-                }
-            }
+            "welcome" => self.on_welcome(&frame),
+            "pong" => self.on_pong(&frame, received),
+            "state" => self.on_state(&frame),
+            "queue" => self.on_queue(&frame),
+            "members" => self.on_members(&frame),
+            "activity" => self.on_activity(&frame, received),
+            "error" => self.on_error(&frame),
+            "bye" => self.on_bye(&frame),
             _ => {}
+        }
+    }
+
+    /// The whole party, on joining.
+    fn on_welcome(&self, frame: &Value) {
+        let Some(party) = read::<Snapshot>(&frame["party"]) else {
+            return;
+        };
+        let you: Option<Member> = read(&frame["you"]);
+        self.set(|state| {
+            if !party.code.is_empty() {
+                state.code = Some(party.code);
+            }
+            state.you = you.or(state.you.take());
+            (state.members, state.max_members, state.host_only_control) =
+                (party.members, party.max_members, party.host_only_control);
+            (state.playback, state.queue, state.connection, state.error) =
+                (party.playback, party.queue, Connection::Live, None);
+        });
+    }
+
+    /// The answer to a ping, which sets the shared clock.
+    fn on_pong(&self, frame: &Value, received: i64) {
+        let (Some(sent), Some(server)) = (frame["clientMs"].as_f64(), frame["serverMs"].as_f64())
+        else {
+            return;
+        };
+        let trip = {
+            let mut clock = lock(&self.0.clock);
+            clock.record(sent as i64, server as i64, received);
+            clock.round_trip
+        };
+        self.set(|state| (state.clock_synced, state.round_trip_ms) = (true, trip));
+    }
+
+    /// What is playing. An older message is ignored.
+    fn on_state(&self, frame: &Value) {
+        let Some(playback) = read::<Playback>(&frame["playback"]) else {
+            return;
+        };
+        let mut stale_queue = false;
+        self.set(|state| {
+            if playback.seq >= state.playback.seq {
+                stale_queue = playback.queue_seq != state.queue.seq;
+                state.playback = playback;
+            }
+        });
+        if stale_queue {
+            self.send(&json!({ "type": "syncQueue" }));
+        }
+    }
+
+    fn on_queue(&self, frame: &Value) {
+        let Some(queue) = read::<PartyQueue>(&frame["queue"]) else {
+            return;
+        };
+        self.set(|state| {
+            if queue.seq >= state.queue.seq {
+                state.queue = queue;
+            }
+        });
+    }
+
+    /// Who is here now, and the room's rules.
+    fn on_members(&self, frame: &Value) {
+        let members: Vec<Member> = read(&frame["members"]).unwrap_or_default();
+        self.set(|state| {
+            let mine = state.you.as_ref().and_then(|you| {
+                let found = members.iter().find(|m| m.member_id == you.member_id);
+                found.cloned()
+            });
+            state.you = mine.or(state.you.take());
+            state.max_members = frame["maxMembers"].as_i64().unwrap_or(state.max_members);
+            state.host_only_control = frame["hostOnlyControl"]
+                .as_bool()
+                .unwrap_or(state.host_only_control);
+            state.members = members;
+        });
+    }
+
+    /// "Alex skipped a song", newest first.
+    fn on_activity(&self, frame: &Value, received: i64) {
+        let text = |key: &str| frame[key].as_str().unwrap_or_default().to_owned();
+        let entry = Activity {
+            action: text("action"),
+            by: text("by"),
+            at_ms: frame["atMs"].as_i64().unwrap_or(received),
+            detail: text("detail"),
+        };
+        if !entry.action.is_empty() && !entry.by.is_empty() {
+            self.set(|state| {
+                state.activity.insert(0, entry);
+                state.activity.truncate(MOST_ACTIVITY);
+            });
+        }
+    }
+
+    fn on_error(&self, frame: &Value) {
+        let reason = frame["error"].as_str().unwrap_or_default().to_owned();
+        let message = frame["message"]
+            .as_str()
+            .map_or(reason.clone(), str::to_owned);
+        if reason == "bad_token" || reason == "no_such_party" {
+            self.leave();
+        }
+        self.set(|state| state.error = Some(message));
+    }
+
+    /// The server is removing us. A kick is remembered, so we do not rejoin.
+    fn on_bye(&self, frame: &Value) {
+        let kicked = frame["reason"] == "kicked";
+        if let (true, Some(code)) = (kicked, self.state().code) {
+            lock(&self.0.kicked).insert(code, Instant::now());
+        }
+        self.leave();
+        if kicked {
+            self.set(|state| state.error = Some("The host removed you from the party.".into()));
         }
     }
 }
 
 type Socket = tungstenite::WebSocket<MaybeTlsStream<TcpStream>>;
 
-/// The party's socket, with the token in the protocols as 2.x sends it, and reads that
+/// The party's socket, with the token in the protocols as version 2 sends it, and reads that
 /// give up after a moment so there is time to send.
 fn open(url: &str, token: &str) -> anyhow::Result<Socket> {
     let mut request = url.into_client_request()?;

@@ -1,4 +1,4 @@
-//! The handshake against a stand-in phone, written from `ConnectProtocol.kt`'s side.
+//! Tests the handshake against a fake phone that behaves like the Android app.
 
 use std::{net::TcpListener, sync::mpsc::channel, thread, time::Duration};
 

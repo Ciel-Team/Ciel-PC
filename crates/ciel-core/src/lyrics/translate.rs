@@ -1,4 +1,4 @@
-//! Lyrics in English, or written the way they sound, from Google Translate.
+//! Translates lyrics to English, or writes them as they sound, using Google Translate.
 
 use std::collections::HashMap;
 
@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::web::{Web, address};
 
-/// About as much as fits in one question.
+/// About as much as fits in one request.
 const MOST: usize = 1500;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,8 +16,8 @@ pub enum Change {
     Pronounce,
 }
 
-/// Each line changed, or left empty where the change says nothing new.
-/// Takes seconds, so call it away from the window.
+/// Returns each changed line, or empty where the change adds nothing. Takes seconds, so
+/// call it off the interface thread.
 pub fn change(lines: &[String], how: Change) -> Result<Vec<String>> {
     let web = Web::new();
     let mut wanted: Vec<&str> = Vec::new();

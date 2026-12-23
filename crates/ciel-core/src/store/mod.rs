@@ -1,4 +1,4 @@
-//! Everything Ciel saves, in the same six files as 2.x.
+//! Everything Ciel saves, in the same six files as version 2.
 
 mod json_file;
 mod library;

@@ -8,7 +8,10 @@ use serde_json::Value;
 use super::read::{
     artwork, filled, find, is_explicit, is_wide, link, list, raw_text, runs, seconds, string, text,
 };
-use crate::model::{Item, Kind, Layout, Link, Named, Removal, Shelf, Track};
+use crate::{
+    ai_music,
+    model::{Item, Kind, Layout, Link, Named, Removal, Shelf, Track},
+};
 
 static PLAYS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(plays|views)$").unwrap());
 
@@ -23,7 +26,14 @@ pub fn item(node: &Value) -> Option<Item> {
 pub fn items(nodes: &Value) -> Vec<Item> {
     let shown = |item: &Item| {
         let album = item.album.as_ref().map_or("", |a| a.name.as_str());
-        !crate::choices::ai_hidden(&item.title, &item.subtitle, album)
+        !ai_music::hidden(
+            &item.id,
+            &item.title,
+            &item.subtitle,
+            &item.artists,
+            album,
+            item.kind == Kind::Artist,
+        )
     };
     list(nodes).iter().filter_map(item).filter(shown).collect()
 }
@@ -36,10 +46,11 @@ pub fn tracks(nodes: &Value) -> Vec<Track> {
         .collect()
 }
 
-/// Content Preference › Hide AI music.
+/// Applies the "Hide AI music" setting and the user's reports.
 pub fn ai_hidden(track: &Track) -> bool {
     let album = track.album.as_ref().map_or("", |a| a.name.as_str());
-    crate::choices::ai_hidden(&track.title, &track.artist_line(), album)
+    let (id, names) = (&track.video_id, track.artist_line());
+    ai_music::hidden(id, &track.title, &names, &track.artists, album, false)
 }
 
 fn track(node: &Value) -> Option<Track> {
@@ -167,7 +178,7 @@ fn row_item(row: &Value) -> Option<Item> {
         Some(Kind::Song | Kind::Video | Kind::Episode) => video_id(row, kind).or(page),
         _ => page,
     }?;
-    // The library lists artists under ids of its own: MPLA, then the artist's.
+    // The library lists artists under its own ids: `MPLA` followed by the artist's id.
     let id = match id.strip_prefix("MPLA") {
         Some(own) if own.starts_with("UC") => own.to_owned(),
         _ => id,
@@ -251,7 +262,7 @@ fn tile(tile: &Value) -> Option<Item> {
         thumbnail: artwork(tile),
         wide: is_wide(tile),
         duration_sec: None,
-        // 2.x never marks tiles, only rows.
+        // Version 2 marked only rows, never tiles.
         explicit: false,
     })
 }

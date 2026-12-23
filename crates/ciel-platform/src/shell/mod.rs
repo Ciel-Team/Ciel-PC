@@ -1,5 +1,5 @@
-//! Where Windows shows Ciel outside its own window: the media keys, the tray and the
-//! buttons under its taskbar picture. All of it belongs to the window's thread.
+//! Where Windows shows Ciel outside its window: media keys, the tray and the buttons on
+//! the taskbar preview. All of these belong to the window's thread.
 
 pub mod media;
 pub mod screen;
@@ -45,7 +45,8 @@ impl Picture {
         if self.width == 0 || self.rgba.len() != size * size * 4 {
             return None;
         }
-        // Windows wants blue first, and alpha says what is clear, so the mask is all zeros.
+        // Windows wants blue first. Alpha already marks transparency, so the mask is all
+        // zeros.
         let swap = |p: &[u8; 4]| [p[2], p[1], p[0], p[3]];
         let pixels: Vec<u8> = self.rgba.as_chunks::<4>().0.iter().flat_map(swap).collect();
         let mask = vec![0u8; size.div_ceil(16) * 2 * size];

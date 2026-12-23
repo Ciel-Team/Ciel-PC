@@ -1,9 +1,8 @@
-//! Beat grids: a constant tempo fitted to beat times, its downbeat, and the bars and
-//! phrases a mix lands on. AutoMix's `analysis/beatgrid.ts` and `engine/grid.ts`, with
-//! Ciel Desktop's changes (see NOTICE.md).
+//! Beat grids: a steady tempo fitted to the beat times, its downbeat, and the bars and
+//! phrases a mix lands on.
 //
 // From AutoMix (https://github.com/heydavidf/automix), Copyright (C) 2026 David Finnegan.
-// AGPL-3.0-only: see LICENSE-AGPL and NOTICE.md in this folder.
+// AGPL-3.0-only: see LICENSE-AGPL and NOTICE.txt in this folder.
 
 use std::f64::consts::TAU;
 
@@ -18,12 +17,12 @@ pub struct Fit {
     pub beat: f64,
     /// Where grid beat 0 is (not always a downbeat).
     pub offset: f64,
-    /// How far the beats sit from the grid, root mean square, in ms.
+    /// How far the beats are from the grid on average (RMS), in ms.
     pub residual_ms: f64,
 }
 
-/// The period the beats line up on best, searched around their median gap: no beat is
-/// numbered, so a gap where a song drops its beat can't throw the count off.
+/// Finds the beat length that fits best, near the median gap. Beats are not numbered, so
+/// a skipped beat cannot throw off the count.
 pub fn fit_grid(ticks: &[f64]) -> Option<Fit> {
     let n = ticks.len();
     if n < 8 {
@@ -35,7 +34,7 @@ pub fn fit_grid(ticks: &[f64]) -> Option<Fit> {
     if median <= 0.0 {
         return None;
     }
-    // (interval, coherence, phase) of the best period so far
+    // (interval, how well it fits, phase) of the best so far.
     let scan = |best: (f64, f64, f64), lo: f64, hi: f64, steps: u32| {
         (0..=steps).fold(best, |best, k| {
             let candidate = lo + (hi - lo) * f64::from(k) / f64::from(steps);
@@ -60,7 +59,7 @@ pub fn fit_grid(ticks: &[f64]) -> Option<Fit> {
         .iter()
         .map(|t| {
             let beats = (t - offset) / interval;
-            // JavaScript's Math.round: halves go up.
+            // Rounds halves up, as JavaScript does.
             let r = clip.min((beats - (beats + 0.5).floor()).abs() * interval);
             r * r
         })
@@ -86,16 +85,16 @@ pub fn normalize_tempo(mut fit: Fit) -> Fit {
     fit
 }
 
-/// The first downbeat (of four phases, the one with the most kick-drum energy on it)
-/// and how clearly it won, 0 to 1.
+/// Which of four beats is the downbeat (the one with the most kick drum), and how
+/// clearly, from 0 to 1.
 pub fn find_downbeat(samples: &[f32], rate: f64, beat: f64, offset: f64) -> (f64, f64) {
-    // One-pole low-pass at about 150 Hz, squared: the kick drum's energy.
+    // A simple low-pass at about 150 Hz, squared: the kick drum's energy.
     let alpha = 1.0 - (-TAU * 150.0 / rate).exp();
     let mut y = 0.0f64;
     let low: Vec<f64> = samples
         .iter()
         .map(|s| {
-            // Single precision, as the Float32Array it was kept in.
+            // Single precision, to match the original.
             y = f64::from((y + alpha * (f64::from(*s) - y)) as f32);
             f64::from((y * y) as f32)
         })
@@ -135,7 +134,7 @@ pub fn find_downbeat(samples: &[f32], rate: f64, beat: f64, offset: f64) -> (f64
     (first, confidence)
 }
 
-/// A track's grid in the lengths a mix counts in.
+/// A track's grid as bar and phrase lengths.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grid {
     pub beat: f64,
@@ -178,7 +177,7 @@ impl Grid {
 mod tests {
     use super::*;
 
-    /// Beats from `from` to `to` with up to `jitter_ms` of wobble either way.
+    /// Beats from `from` to `to`, each off by up to `jitter_ms`.
     fn ticks(bpm: f64, from: f64, to: f64, jitter_ms: f64) -> Vec<f64> {
         let mut seed: i64 = 7;
         let mut out = Vec::new();

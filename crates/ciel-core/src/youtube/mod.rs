@@ -1,5 +1,6 @@
 //! YouTube Music: its pages, the account, and where a song's sound is.
 
+mod artist_catalog;
 mod catalogue;
 mod charts;
 mod client;
@@ -16,23 +17,17 @@ mod session;
 mod streams;
 mod versions;
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
 pub use catalogue::{Library, Part};
 pub use charts::ChartSong;
 pub use client::{MUSIC, USER_AGENT, YouTube};
 pub use details::Info;
 pub(crate) use details::plain;
 pub use history::{History, Play, Report, State};
-pub use regions::Feed;
+pub use read::seconds;
+pub use regions::{Chip, Feed};
 pub use session::{Account, Accounts, Channel, Cookies, Login};
-pub use streams::{Download, Refusal, Stream, VIDEO_HEIGHT};
+pub use streams::{Download, Picture, Refusal, Stream, VIDEO_HEIGHT};
 pub use versions::Version;
-
-pub(crate) fn now() -> u64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH);
-    since.unwrap_or_default().as_secs()
-}
 
 /// The page that plays a song in YouTube Music itself.
 pub fn web_address(video_id: &str) -> String {

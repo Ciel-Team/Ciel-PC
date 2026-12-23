@@ -1,9 +1,7 @@
-//! A mix being heard: the plan's volume, tone and speed moves, sample by sample, in the
-//! mixer. What Ciel Desktop scheduled on the Web Audio clock (`transition-scheduler.ts`,
-//! `loopMix.ts`), counted here in frames from the moment the mix starts.
+//! Plays a mix: applies the plan's volume, tone and speed changes sample by sample.
 //
 // From AutoMix (https://github.com/heydavidf/automix), Copyright (C) 2026 David Finnegan,
-// and Ciel's loop mix. AGPL-3.0-only: see LICENSE-AGPL and NOTICE.md in this folder.
+// and Ciel's loop mix. AGPL-3.0-only: see LICENSE-AGPL and NOTICE.txt in this folder.
 
 use std::{
     f64::consts::FRAC_PI_2,
@@ -20,7 +18,7 @@ use super::{
 use crate::{Frame, RATE, mix::Source, mix::Voice};
 
 const BASS_CUT_DB: f64 = -18.0;
-/// Identical sound crossed this quickly is heard as one.
+/// Two identical sounds crossed this fast are heard as one.
 const HANDOVER_SEC: f64 = 0.025;
 const FILTER_HP_END_HZ: f64 = 1800.0;
 const FILTER_LP_START_HZ: f64 = 350.0;
@@ -28,7 +26,7 @@ const LOOP_HP_END_HZ: f64 = 1500.0;
 const GLIDE_STEPS: u32 = 8;
 const GLIDE_STEP_SEC: f64 = 3.0;
 
-/// How far a mix has got, for the app: frames since it started, or `u64::MAX` before.
+/// Frames since the mix started, for the app; `u64::MAX` before it starts.
 #[derive(Debug)]
 pub struct Clock(AtomicU64);
 
@@ -39,7 +37,7 @@ impl Default for Clock {
 }
 
 impl Clock {
-    /// Seconds since the mix started; nothing before it has.
+    /// Seconds since the mix started, or nothing before then.
     pub fn seconds(&self) -> Option<f64> {
         let frames = self.0.load(Relaxed);
         (frames != u64::MAX).then(|| frames as f64 / f64::from(RATE))
@@ -73,8 +71,9 @@ pub struct Mix {
 }
 
 impl Mix {
-    /// A blend, filter mix or crossfade: `incoming` is the next song from `plan.mix_in`, a
-    /// deck when it's stretched. Starts when the outgoing song has played `start_at` frames.
+    /// A blend, filter mix or crossfade. `incoming` is the next song from `plan.mix_in`,
+    /// or a deck when its speed is changed. Starts when the outgoing song has played
+    /// `start_at` frames.
     pub fn blend(plan: Plan, incoming: Incoming, start_at: u64) -> (Self, Arc<Clock>) {
         let mut incoming = incoming.0;
         if let Source::Deck(deck) = &mut incoming {
@@ -97,8 +96,8 @@ impl Mix {
         Self::new(Playing::Blend { plan, incoming }, start_at)
     }
 
-    /// The loop mix: the decks play each song's held stretch; `element` is the incoming
-    /// song from `times.element_track_time`, which carries on once the loop lets go.
+    /// The loop mix: each deck loops a stretch of its song. `element` is the incoming
+    /// song from `times.element_track_time`, which plays on after the loop ends.
     pub fn looped(
         plan: LoopPlan,
         out_region: Arc<Region>,
@@ -136,8 +135,8 @@ impl Mix {
         (mix, clock)
     }
 
-    /// The next frame, with the outgoing song in `front`; once the mix is over, the
-    /// incoming song takes its place there.
+    /// Produces the next frame in `front`. When the mix ends, the incoming song takes
+    /// over.
     pub(crate) fn next(&mut self, front: &mut Option<Source>) -> Frame {
         let Some(out) = front else { return [0.0; 2] };
         if self.done || out.heard() < self.start_at {
@@ -208,7 +207,7 @@ impl Mix {
     }
 }
 
-/// The incoming song as the mix gets it.
+/// The incoming song as it sounds in the mix.
 pub struct Incoming(pub(crate) Source);
 
 impl Incoming {
@@ -300,7 +299,7 @@ fn looped(
     let middle = (plan.enter_bars * 4 * 2 + plan.ramp_bars * 4).div_ceil(2) as usize;
     let bar = 4.0 * 60.0 / plan.tempo(middle);
     let swap_from = beat(middle) - bar / 2.0;
-    // the outgoing song hands its sound to its deck at the loop start
+    // The outgoing song switches to its deck where the loop starts.
     let handover = ramp(t, 0.0, HANDOVER_SEC, 1.0, 0.0);
     let original = if handover > 0.0 {
         front.next()

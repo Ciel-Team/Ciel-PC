@@ -1,12 +1,13 @@
-//! Tells whether two catalogues mean the same recording, which of several is the closest,
-//! and what to search for. The rules and their weights are 2.x's.
+//! Decides whether two catalogues mean the same recording, which of several is closest,
+//! and what to search for. The rules and weights are from version 2.
 
 mod romaji;
 mod title;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use title::{ARTIST_SPLIT, BRACKETS, DASH, NO_VOCALS, Title, is_in, words};
+pub(crate) use title::Title;
+use title::{ARTIST_SPLIT, BRACKETS, DASH, NO_VOCALS, is_in, words};
 pub use title::{fold, normalize};
 
 use crate::model::Track;
@@ -26,7 +27,8 @@ const CLOSE: f64 = 3.0;
 const NEAR: f64 = 30.0;
 /// A video may have an intro and an ending of its own.
 const VIDEO: f64 = 90.0;
-/// So close that other names, such as the composer’s for the singer’s, are believed.
+/// So close that a different name (such as the composer instead of the singer) is
+/// accepted.
 const EXACT: f64 = 2.0;
 
 const ALBUM_NOISE: &str = " album deluxe edition expanded remaster remastered \
@@ -40,7 +42,7 @@ pub struct Recording {
     pub seconds: Option<f64>,
     pub album: Option<String>,
     pub explicit: Option<bool>,
-    /// Looking for, or from, a video, whose length says less.
+    /// Matching a video, whose length tells less.
     pub is_video: bool,
 }
 
@@ -63,7 +65,7 @@ impl Recording {
         Some((known(self)? - known(found)?.round()).abs())
     }
 
-    /// What to put to a search box, the best first.
+    /// The search queries to try, best first.
     pub fn queries(&self) -> Vec<String> {
         let title = Title::read(&self.title, &self.artist).to_search();
         if title.is_empty() {
@@ -128,8 +130,8 @@ impl Recording {
         Some(BASE + artist + length + album + explicit + aside)
     }
 
-    /// The same recordings, the surest first. One whose artist is named goes before one
-    /// that only has the length right.
+    /// The matching recordings, most certain first. A named artist beats a matching
+    /// length alone.
     pub fn ranked<T>(&self, found: Vec<T>, read: impl Fn(&T) -> Self) -> Vec<T> {
         let scored = found.into_iter().filter_map(|one| {
             let other = read(&one);

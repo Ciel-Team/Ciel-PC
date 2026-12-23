@@ -1,0 +1,264 @@
+//! Library pages.
+
+use std::sync::Arc;
+
+use ciel_core::{
+    model::{BrowsePage, Item, Kind, Layout, Track},
+    player::SourceKind,
+    replay::Period,
+    youtube::Library as Part,
+};
+use ciel_runtime::{files, own_library};
+use dioxus::prelude::*;
+
+use crate::{
+    actions,
+    icons::Icon,
+    load::{Load, use_page},
+    nav::{Route, use_nav},
+    pages::{
+        Header,
+        browse::{Parts, listing},
+    },
+    spotify,
+    state::use_runtime,
+    ui::{cards::Card, replay_cards::ReplayCards, states::Empty},
+};
+
+const LINKS: [(&str, &str); 7] = [
+    ("Playlists", "MusicNoteList"),
+    ("Albums", "Opticaldisc"),
+    ("Artists", "Person2"),
+    ("Songs", "MusicNote"),
+    ("Recently Played", "Clock"),
+    ("Downloads", "ArrowDownCircle"),
+    ("Local Music", "Folder"),
+];
+
+fn route(title: &str) -> Route {
+    match title {
+        "Playlists" => Route::Section(Part::Playlists),
+        "Albums" => Route::Section(Part::Albums),
+        "Artists" => Route::Section(Part::Artists),
+        "Songs" => Route::Section(Part::Songs),
+        "Recently Played" => Route::Section(Part::Recent),
+        "Downloads" => Route::Downloads,
+        "Local Music" => Route::LocalMusic,
+        _ => Route::Spotify,
+    }
+}
+
+const HEADING: &str = "mb-4 type-header-emphasized";
+
+#[component]
+pub fn Library() -> Element {
+    let runtime = use_runtime();
+    let nav = use_nav();
+    let heard = runtime.replay().summary(Period::All).total_ms > 0;
+    let spotify = spotify::signed_in(&runtime);
+    let signed_in = runtime.online().cookies().is_some();
+    let kept = match signed_in {
+        true => Vec::new(),
+        false => {
+            let own = own_library::read(runtime.online());
+            own.saved.into_iter().chain(own.followed).take(12).collect()
+        }
+    };
+    let empty = kept.is_empty();
+    let rows = LINKS
+        .into_iter()
+        .chain(spotify.then_some(("Spotify Playlists", "MusicNoteList")));
+    rsx! {
+        Header { title: "Library" }
+        div { class: "mx-(--body-gutter) mt-5",
+            if heard {
+                section { class: "mb-6",
+                    div { class: "mb-3", h2 { class: "type-header-emphasized", "Your Replay" } }
+                    ReplayCards { period: Period::All }
+                }
+            }
+            nav { "aria-label": "Library sections", class: "ciel-library-sections",
+                for (title, icon) in rows {
+                    a {
+                        key: "{title}",
+                        class: "ciel-library-row flex cursor-pointer items-center gap-3 px-4 py-3.5 text-primary",
+                        tabindex: "0",
+                        onclick: move |_| nav.go(route(title)),
+                        Icon { name: icon, size: 23, class: "text-secondary" }
+                        span { class: "flex-1 type-body", "{title}" }
+                        Icon { name: "ChevronRight", size: 17, class: "text-secondary" }
+                    }
+                }
+            }
+            if signed_in {
+                RecentlyAdded {}
+            } else {
+                Added { items: kept }
+            }
+            OnDevice {}
+            if !signed_in && empty {
+                p { class: "mt-6 text-secondary",
+                    "Like, save and follow to fill your library. Downloads are always here."
+                }
+            }
+        }
+    }
+}
+
+/// Alternate playlists and albums, newest first.
+#[component]
+fn RecentlyAdded() -> Element {
+    let grid = |part: Part| {
+        use_page(format!("library {}", part.title()), move |online| {
+            let got = online.youtube()?.library(part)?;
+            Ok((Arc::new(got.data), got.next))
+        })
+        .0
+    };
+    let (playlists, albums) = (grid(Part::Playlists), grid(Part::Albums));
+    let items = |page: &Load<(Arc<BrowsePage>, Option<String>)>| match page {
+        Load::Ready(part) => part.0.grid.clone(),
+        _ => Vec::new(),
+    };
+    let (playlists, albums) = (items(&playlists), items(&albums));
+    let recent: Vec<_> = (0..playlists.len().max(albums.len()))
+        .flat_map(|at| [playlists.get(at), albums.get(at)])
+        .flatten()
+        .take(12)
+        .cloned()
+        .collect();
+    rsx! { Added { items: recent } }
+}
+
+#[component]
+fn Added(items: Vec<Item>) -> Element {
+    if items.is_empty() {
+        return rsx! {};
+    }
+    rsx! {
+        section { class: "mt-8",
+            h2 { class: HEADING, "Recently Added" }
+            ul { class: "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6",
+                for (place, item) in items.into_iter().enumerate() {
+                    li { key: "{place}-{item.id}",
+                        Card {
+                            layout: if item.kind == Kind::Artist { Layout::Circle } else { Layout::Square },
+                            item,
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What is on this computer: local folders first, then downloads.
+#[component]
+fn OnDevice() -> Element {
+    let runtime = use_runtime();
+    let found = use_resource({
+        let runtime = runtime.clone();
+        move || {
+            let folders = files::folders(runtime.online());
+            let downloads = runtime.downloads().cloned();
+            async move {
+                let read = tokio::task::spawn_blocking(move || {
+                    let mut found = files::local_music(&folders);
+                    found.extend(downloads.map(|d| files::downloaded(&d)).unwrap_or_default());
+                    found
+                        .into_iter()
+                        .map(|one| one.track)
+                        .collect::<Vec<Track>>()
+                });
+                read.await.unwrap_or_default()
+            }
+        }
+    });
+    let tracks = found().unwrap_or_default();
+    if tracks.is_empty() {
+        return rsx! {};
+    }
+    rsx! {
+        section { class: "mt-8 pb-8",
+            h2 { class: HEADING, "On Device" }
+            ul { class: "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6",
+                for (place, track) in tracks.iter().take(12).cloned().enumerate() {
+                    li { key: "{place}-{track.video_id}",
+                        button {
+                            class: "w-full rounded-xl bg-quinary p-3 text-left",
+                            onclick: {
+                                let (runtime, tracks) = (runtime.clone(), tracks.clone());
+                                move |_| {
+                                    let from = actions::source("On Device", SourceKind::Library, None);
+                                    runtime.play_list(tracks.clone(), place, from);
+                                }
+                            },
+                            span { class: "mb-2 grid aspect-square place-items-center rounded-lg bg-white/5",
+                                Icon { name: "MusicNote", size: 28 }
+                            }
+                            span { class: "block truncate", "{track.title}" }
+                            span { class: "block truncate text-secondary", {track.artist_line()} }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+pub fn Section(section: Part) -> Element {
+    let runtime = use_runtime();
+    if runtime.online().cookies().is_some() {
+        return rsx! { Signed { section } };
+    }
+    // Signed out: what was liked, saved and followed on this computer.
+    let own = own_library::read(runtime.online());
+    let saved = |kind: Kind| {
+        own.saved
+            .iter()
+            .filter(|i| i.kind == kind)
+            .cloned()
+            .collect()
+    };
+    let (grid, tracks) = match section {
+        Part::Artists => (own.followed.clone(), Vec::new()),
+        Part::Albums => (saved(Kind::Album), Vec::new()),
+        Part::Playlists => (saved(Kind::Playlist), Vec::new()),
+        Part::Songs => (Vec::new(), own.liked.clone()),
+        _ => {
+            return rsx! {
+                Header { title: section.title(), back: true }
+                Empty {
+                    title: "Sign in to see your library",
+                    detail: "Your playlists, albums, artists and songs are kept by YouTube Music.",
+                }
+            };
+        }
+    };
+    if grid.is_empty() && tracks.is_empty() {
+        return rsx! {
+            Header { title: section.title(), back: true }
+            Empty {
+                title: "Nothing here yet",
+                detail: "Songs you like and things you save or follow show here.",
+            }
+        };
+    }
+    let page = BrowsePage {
+        grid,
+        tracks,
+        ..BrowsePage::default()
+    };
+    rsx! { Parts { title: section.title(), first: Arc::new(page), next: None::<String> } }
+}
+
+#[component]
+fn Signed(section: Part) -> Element {
+    let title = section.title();
+    let fetch = use_page(format!("library {title}"), move |online| {
+        let part = online.youtube()?.library(section)?;
+        Ok((Arc::new(part.data), part.next))
+    });
+    listing(title.to_owned(), fetch)
+}

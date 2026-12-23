@@ -1,5 +1,5 @@
-//! Last.fm's own API, signed with an API key and secret. A build carries them when
-//! `LASTFM_API_KEY` and `LASTFM_SECRET` are set, and a listener can type their own.
+//! Last.fm's API, signed with a key and secret. Builds include them when `LASTFM_API_KEY`
+//! and `LASTFM_SECRET` are set, and users can enter their own.
 
 use anyhow::{Context, Result, ensure};
 use md5::{Digest, Md5};

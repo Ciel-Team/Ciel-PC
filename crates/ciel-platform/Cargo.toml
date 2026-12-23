@@ -24,6 +24,8 @@ souvlaki = { version = "0.9.3", default-features = false, features = ["use_zbus"
 [target.'cfg(target_os = "linux")'.dependencies]
 # The Secret Service, which keeps the secrets' key on Linux.
 keyring = "4.2"
+# BlueZ, for Ciel Link over Bluetooth.
+zbus = "5"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The Keychain, which keeps the secrets' key on a Mac.
@@ -34,10 +36,14 @@ objc2-foundation = "0.3"
 
 [target.'cfg(windows)'.dependencies]
 ciel-core = { path = "../ciel-core" }
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
+    "Devices_Bluetooth_Rfcomm",
+    "Devices_Enumeration",
     "Foundation",
+    "Foundation_Collections",
     "Media",
     "Networking_Connectivity",
+    "Networking_Sockets",
     "Storage_Streams",
     "Win32_Devices_FunctionDiscovery",
     "Win32_Foundation",

@@ -1,5 +1,5 @@
-//! Shows on Discord what is playing, through the Discord app on this computer. Discord
-//! offers this to every program, so no account or sign-in is involved.
+//! Shows what is playing on Discord, through the Discord app on this computer. No account
+//! or sign-in is needed.
 
 use std::{
     io::{self, Read, Write},
@@ -47,7 +47,7 @@ impl Discord {
         self.send(MESSAGE, &order)?;
         let answer = self.answer()?;
         if answer["evt"] == "ERROR" {
-            // Asking again wouldn't change its mind.
+            // Asking again would not change its answer.
             eprintln!("Discord: {}", answer["data"]["message"]);
         }
         Ok(())

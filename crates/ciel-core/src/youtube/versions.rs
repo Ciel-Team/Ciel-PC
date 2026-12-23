@@ -19,15 +19,15 @@ pub struct Stretch {
 }
 
 /// The other version of a track. YouTube says which parts line up when it pairs the two.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Version {
     pub track: Track,
     pub shared: Vec<Stretch>,
 }
 
 impl Version {
-    /// Where a moment of the track is in this version. Between shared parts, such as a
-    /// video's intro, it is where the music picks up again.
+    /// Where a moment of this track is in the other version. In parts they do not share,
+    /// such as a video's intro, it jumps to where the music resumes.
     pub fn landing(&self, at: f64) -> f64 {
         for part in &self.shared {
             if at < part.from + part.length {
@@ -52,14 +52,19 @@ impl YouTube {
 
     /// The song of a video or the video of a song: YouTube's own pair, else the best found.
     pub fn other_version(&self, track: &Track) -> Result<Option<Version>> {
+        Ok(self.versions(track)?.1)
+    }
+
+    /// Whether the track is a music video, and its other version.
+    pub fn versions(&self, track: &Track) -> Result<(bool, Option<Version>)> {
         let reply = self.call("next", json!({ "videoId": track.video_id }))?;
         let (is_video, pair) = read(&track.video_id, &reply);
         if pair.is_some() {
-            return Ok(pair);
+            return Ok((is_video, pair));
         }
         if track.artists.is_empty() {
             // Any song of the same name would match.
-            return Ok(None);
+            return Ok((is_video, None));
         }
         // A video's own intro and ending say nothing against it, so lengths aren't compared.
         let wanted = Recording {
@@ -80,10 +85,11 @@ impl YouTube {
                 break;
             }
         }
-        Ok(other.map(|track| Version {
+        let other = other.map(|track| Version {
             track,
             shared: Vec::new(),
-        }))
+        });
+        Ok((is_video, other))
     }
 }
 

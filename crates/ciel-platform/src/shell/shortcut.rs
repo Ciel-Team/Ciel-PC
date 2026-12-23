@@ -28,8 +28,9 @@ pub fn set_icon(icon: &Path) -> Result<()> {
             repoint(&link, icon, &program)?;
         }
     }
-    // Explorer draws the shortcuts again.
-    // SAFETY: a plain notice with nothing passed.
+    // Makes Explorer redraw the shortcuts.
+    //
+    // SAFETY: a plain notification with nothing passed.
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
     Ok(())
 }

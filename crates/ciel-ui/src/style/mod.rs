@@ -1,0 +1,115 @@
+//! The app's styles: version 2's stylesheets with fonts and pictures embedded, so nothing
+//! is loaded from outside.
+
+mod compiled;
+
+pub use compiled::MINI;
+mod lyrics;
+
+use std::sync::LazyLock;
+
+use base64::{Engine, engine::general_purpose::STANDARD};
+
+fn data(kind: &str, bytes: &[u8]) -> String {
+    format!("data:{kind};base64,{}", STANDARD.encode(bytes))
+}
+
+/// The sidebar logo on dark backgrounds.
+pub static LOGO: LazyLock<String> = LazyLock::new(|| {
+    data(
+        "image/svg+xml",
+        include_bytes!("../../assets/brand/waves-white-transparent.svg"),
+    )
+});
+
+/// Extra styles this window needs: resize edges, and a dark logo on the light theme.
+const OWN: &str = r#"
+.edge { position: fixed; z-index: var(--z-modal); }
+.edge.north, .edge.south { left: 6px; right: 6px; height: 4px; cursor: ns-resize; }
+.edge.east, .edge.west { top: 6px; bottom: 6px; width: 4px; cursor: ew-resize; }
+.edge.north { top: 0; } .edge.south { bottom: 0; }
+.edge.east { right: 0; } .edge.west { left: 0; }
+.edge.north.east, .edge.north.west, .edge.south.east, .edge.south.west { width: 6px; height: 6px; }
+.edge.north.east { top: 0; right: 0; left: auto; bottom: auto; cursor: nesw-resize; }
+.edge.north.west { top: 0; left: 0; right: auto; bottom: auto; cursor: nwse-resize; }
+.edge.south.east { bottom: 0; right: 0; left: auto; top: auto; cursor: nwse-resize; }
+.edge.south.west { bottom: 0; left: 0; right: auto; top: auto; cursor: nesw-resize; }
+:root[data-theme=light] img.ciel-logo { filter: invert(1); }
+/* The phone's gradient and mesh move inside their own picture. */
+:root:is([data-ciel-accent-style=gradient], [data-ciel-accent-style=mesh])[data-ciel-accent] :is(.bg-key-bg, .bg-key, .ciel-switch-on) { background-size: 100% 100%; background-origin: border-box; animation: none; }
+/* The full-screen player steps back while a dialog is up over it. */
+.ciel-full-player { transition: transform .42s var(--spring-soft), opacity .32s ease-in-out, border-radius .32s ease-in-out; }
+body:has([data-modal]) .ciel-full-player:not(:has([data-modal])) { transform: translate3d(0, 0, 0) scale(.92); opacity: .72; border-radius: 22px; transition: transform .48s var(--spring-envelope), opacity .32s ease-in-out, border-radius .32s ease-in-out; }
+body:has([data-modal]) .ciel-full-dim:has(+ .ciel-full-player:not(:has([data-modal]))) { opacity: 1; transition-delay: 0s; }
+/* A signature's ink follows the page it is on, its own tint before the theme. */
+[data-theme=dark], [data-tint=dark] { --ciel-ink: 1; }
+[data-theme=light], [data-tint=light] { --ciel-ink: 0; }
+img.ciel-ink { filter: brightness(0) invert(var(--ciel-ink, 1)); }
+img.ciel-ink.ciel-scan { filter: brightness(0) invert(var(--ciel-ink, 1)) drop-shadow(0 2px 12px #00000033); }
+/* Undoes what the browser gives a popover; a menu's own classes still win. */
+@layer base { :where([popover]) { margin: 0; border: 0; inset: auto; width: auto; height: auto; color: inherit; background: transparent; } }
+.home-chips { display: flex; gap: 8px; overflow-x: auto; padding: 6px var(--body-gutter) 2px; scrollbar-width: none; }
+.home-chips button { flex: none; padding: 5px 14px; border-radius: 1000px; background: var(--systemQuinary); font: var(--callout-emphasized); }
+.home-chips button[aria-pressed=true] { background: var(--keyColor); color: #fff; }
+.explore-heroes { display: flex; gap: 20px; overflow-x: auto; padding: 0 var(--body-gutter); scrollbar-width: none; }
+.explore-heroes li { flex: none; width: min(88%, 360px); }
+.explore-heroes button { display: flex; flex-direction: column; width: 100%; min-width: 0; text-align: left; font-size: 20px; line-height: 1.25; cursor: pointer; }
+.explore-heroes button > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.explore-heroes button > :last-child { margin-top: 8px; }
+.explore-heroes .explore-kind { min-height: 14px; font: 600 11px/14px var(--font-family); color: var(--systemSecondary); }
+.ciel-menu-in { animation: ciel-menu-in .27s cubic-bezier(.22, 1, .36, 1); }
+@keyframes ciel-menu-in { from { opacity: 0; transform: translateY(5px) scale(.94); } }
+/* The now-playing bars, each rising and falling at its own pace. */
+.ciel-bars > span { transform: scaleY(.38); animation: ciel-bar-a 1040ms linear infinite paused; }
+.ciel-bars > span:nth-child(2) { transform: scaleY(.78); animation-name: ciel-bar-b; animation-duration: 1300ms; }
+.ciel-bars > span:nth-child(3) { transform: scaleY(.52); animation-name: ciel-bar-c; animation-duration: 1560ms; }
+.ciel-bars[data-playing] > span { animation-play-state: running; }
+:root[data-reduce-motion] .ciel-bars > span { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ciel-bars > span { animation: none; } }
+@keyframes ciel-bar-a { 0%, 50%, 100% { transform: scaleY(.38); } 25%, 75% { transform: scaleY(1); } }
+@keyframes ciel-bar-b { 0%, 50%, 100% { transform: scaleY(.78); } 23.85%, 76.15% { transform: scaleY(1); } }
+@keyframes ciel-bar-c { 0%, 50%, 100% { transform: scaleY(.52); } 23.08%, 76.92% { transform: scaleY(1); } }
+"#;
+
+/// The whole stylesheet of the window.
+pub fn sheet() -> String {
+    let regular = data(
+        "font/woff2",
+        include_bytes!("../../assets/sf-pro-display-regular.woff2"),
+    );
+    let bold = data(
+        "font/woff2",
+        include_bytes!("../../assets/sf-pro-display-bold.woff2"),
+    );
+    [
+        compiled::MAIN,
+        compiled::LIVE_PICKS,
+        compiled::FULL_SCREEN,
+        compiled::REPLAY_STORY,
+        OWN,
+        lyrics::CSS,
+    ]
+    .concat()
+    .replace("/assets/sf-pro-display-regular-DTdwZzjo.woff2", &regular)
+    .replace("/assets/sf-pro-display-bold-lFmsu3_A.woff2", &bold)
+    .replace("/brand/waves-white-transparent.svg", &LOGO)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_in_the_stylesheet_is_left_to_load() {
+        let sheet = sheet();
+        for (at, _) in sheet.match_indices("url(") {
+            let rest = &sheet[at + 4..];
+            let local = rest.trim_start_matches(['"', '\'']);
+            assert!(
+                local.starts_with("data:") || local.starts_with('#'),
+                "{}",
+                rest.chars().take(60).collect::<String>()
+            );
+        }
+    }
+}

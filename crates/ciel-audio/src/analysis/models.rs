@@ -1,6 +1,5 @@
-//! The two models, as Ciel Desktop runs them (`automix/analysis/models.ts`, itself from
-//! Ciel Android's BeatTracker and VocalTracker): beats and downbeats from Beat This!, and
-//! how much of each moment is voice from open-unmix.
+//! The two models: Beat This! finds beats and downbeats; open-unmix says how much of each
+//! moment is voice.
 //
 // Ported from Orchard (https://github.com/SFG5453/Orchard) by way of Ciel Android and
 // Ciel Desktop. Copyright (C) 2026 SFG545 (original Orchard implementation),
@@ -45,8 +44,8 @@ pub struct Beats {
 /// How much of each frame is voice, 0 to 1, `VOCAL_FPS` frames a second.
 pub type VocalCurve = Vec<f32>;
 
-/// One model's file: not in the app, but fetched the first time it is needed, and only
-/// ever these bytes.
+/// A model file. It is not part of the app: it is downloaded when first needed, and only
+/// these exact bytes are accepted.
 pub struct ModelFile {
     pub name: &'static str,
     pub sha256: &'static str,
@@ -115,13 +114,13 @@ impl Model {
         work(session)
     }
 
-    /// Lets go of its memory until it is asked again.
+    /// Frees its memory until it is next needed.
     pub fn rest(&self) {
         *self.loaded.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 }
 
-/// Lets go of the models' memory, hundreds of megabytes, until they are asked again.
+/// Frees the models' memory (hundreds of megabytes) until they are next needed.
 pub fn rest() {
     for model in [&BEATS, &VOCALS] {
         *model.loaded.lock().unwrap_or_else(PoisonError::into_inner) = None;
@@ -227,7 +226,7 @@ pub fn pick_peaks(logits: &[f32]) -> Vec<f64> {
             count += 1.0;
             mean += (peaks[i] as f64 - mean) / count;
         }
-        // JavaScript's Math.round: halves go up.
+        // Rounds halves up, as JavaScript does.
         merged.push((mean + 0.5).floor() as usize);
         i += 1;
     }
@@ -248,7 +247,7 @@ pub fn pick_peaks(logits: &[f32]) -> Vec<f64> {
         .collect()
 }
 
-/// The upper middle, as `sorted[length >> 1]`.
+/// The upper of the two middle values when the count is even.
 fn median(values: &[f64]) -> f64 {
     if values.is_empty() {
         return 0.0;
@@ -307,14 +306,14 @@ pub fn grid_confidence(beats: &[f64], peak_logits: &[f64]) -> f64 {
     (0.35 + 0.4 * regular + 0.25 * strength).clamp(0.0, 0.95)
 }
 
-/// The mix's sizes and the model's voice, `[channel][bin][VOCAL_FRAMES]`, and how many
-/// frames are the window's own.
+/// The mix's loudness per frequency and the model's voice,
+/// `[channel][bin][VOCAL_FRAMES]`, and how many frames belong to the window itself.
 fn vocal_run(left: &[f32], right: &[f32]) -> Option<(Vec<f32>, Vec<f32>, usize)> {
     let (sizes, frames) = vocal_spectrogram(left, right);
     if frames == 0 || frames > VOCAL_FRAMES {
         return None;
     }
-    // The model's width is fixed: the frames after the window's are silence.
+    // The model's input width is fixed, so frames past the window are silence.
     let mut input = vec![0f32; 2 * VOCAL_BINS * VOCAL_FRAMES];
     for row in 0..2 * VOCAL_BINS {
         input[row * VOCAL_FRAMES..row * VOCAL_FRAMES + frames]
@@ -376,7 +375,7 @@ pub fn vocal_mask(left: &[f32], right: &[f32]) -> Option<(Vec<u8>, usize)> {
     Some((values, frames))
 }
 
-/// For the parity check against the C++ and the browser.
+/// Used to check the output against the C++ and browser versions.
 pub fn beat_logits(samples: &[f32]) -> Option<(Vec<f32>, Vec<f32>)> {
     let (values, frames) = beat_spectrogram(samples);
     let length = frames.min(CHUNK_FRAMES);

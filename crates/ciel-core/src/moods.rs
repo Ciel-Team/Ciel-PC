@@ -1,4 +1,4 @@
-//! Ciel's moods, as today: which seven to suggest now, and the playlists one plays from.
+//! Ciel's moods: which seven to suggest now, and which playlists each one plays from.
 
 use std::collections::HashSet;
 
@@ -37,7 +37,7 @@ macro_rules! moods {
     };
 }
 
-// From today's liveMoods.ts, which took them from Ciel's Android mood shelf.
+// From the web app's mood list, which took them from the Android app.
 moods! {
     "ENERGY" "Energy" "ggMPOg1uX2lRZUZiMnNrQnJW" [] 0x1EBD38 0xE2F6A2 0xE8FF9C 3000;
     "RELAX" "Relax" "ggMPOg1uX1JOQWZFeDByc2Jm" ["unwind", "peaceful", "relaxing", "laidback"] 0x31AFF3 0xB4E9FF 0xD6F3FF 5600;
@@ -69,7 +69,7 @@ moods! {
     "WORK" "Work" "ggMPOg1uX0NvNGNhWThMYWRh" ["flow", "instrumental", "reading"] 0x3E63C9 0xC4D2FF 0xC4D2FF 2000;
 }
 
-/// The activities a person can say they're doing, as today.
+/// The activities a person can say they're doing.
 pub const ACTIVITIES: &[&str] = &[
     "Automatic",
     "Working",
@@ -203,8 +203,8 @@ fn has_word(text: &str, word: &str) -> bool {
     })
 }
 
-/// Seven suggestions for now, in today's order: what the activity asks for, then the season,
-/// then the hour's own moods, turning a little each hour.
+/// Seven suggestions: what the activity asks for, then the season, then the time of day,
+/// changing a little each hour.
 pub fn suggested(now: When, activity: &str, countries: &[String]) -> Vec<&'static Mood> {
     let hour = now.hour;
     let turn = (now.day_number() + i64::from(hour)) as usize;
@@ -293,8 +293,8 @@ pub fn playlists<'a>(shelves: &'a [Shelf], mood: &Mood, regional: &[&str]) -> Ve
         .unwrap_or_default()
 }
 
-/// Up to 60 songs, shuffled, from three of the playlists that suit the mood in each feed
-/// country (or the one YouTube picks), as today.
+/// Up to 60 shuffled songs from three matching playlists in each feed country (or in the
+/// one YouTube picks).
 pub fn mix(youtube: &YouTube, mood: &Mood) -> Result<Vec<Track>> {
     let countries = youtube.countries(&crate::choices::feed_countries());
     let found: Vec<Vec<Track>> = std::thread::scope(|scope| {
@@ -343,7 +343,7 @@ fn in_country(youtube: &YouTube, mood: &Mood, country: &str) -> Vec<Track> {
         .collect()
 }
 
-/// Each mood's line on its Picked for you card, from today's liveMoods.ts.
+/// Each mood's line on its Picked for you card, from the web app.
 const LINES: &[(&str, &str)] = &[
     ("ENERGY", "Loud, fast songs that keep you going."),
     ("RELAX", "Soft, easy music to help you unwind."),

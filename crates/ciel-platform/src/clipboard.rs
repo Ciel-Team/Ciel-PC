@@ -1,4 +1,4 @@
-//! Puts a picture on the clipboard, to paste anywhere: how the Replay story shares.
+//! Puts a picture on the clipboard, used to share the Replay story.
 
 use anyhow::{Result, bail};
 use windows_sys::Win32::{

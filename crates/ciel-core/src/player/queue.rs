@@ -100,6 +100,21 @@ impl Queue {
         places.iter().map(|i| self.entries[*i].clone()).collect()
     }
 
+    /// Shows another device's queue as it is, at its playing song. Nothing is loaded.
+    pub fn mirror(&mut self, tracks: Vec<Track>, at: usize, source: &Source) {
+        (self.order, self.before_radio, self.radio) = (None, None, false);
+        self.at = at.min(tracks.len().saturating_sub(1));
+        self.entries = tracks
+            .into_iter()
+            .map(|track| Entry::new(track, Tier::Context, Some(source.clone())))
+            .collect();
+    }
+
+    /// Repeat and shuffle as told, leaving the order alone.
+    pub fn set_flags(&mut self, repeat: Repeat, shuffle: bool) {
+        (self.repeat, self.shuffle) = (repeat, shuffle);
+    }
+
     /// Starts an album, a playlist or any other list at one of its songs.
     pub fn play_list(&mut self, tracks: Vec<Track>, at: usize, source: &Source) -> Move {
         if tracks.is_empty() {

@@ -1,8 +1,7 @@
-//! Finding phones running Ciel, as 2.x's `discovery.ts`: one mDNS question for
-//! `_ciel._tcp.local`, answered by unicast to the port it came from (Windows' own mDNS
-//! holds 5353, and its firewall drops unasked UDP), and the default gateway, which is
-//! the phone on its hotspot or USB tether. Nothing found is trusted: the handshake's
-//! keys settle who answers.
+//! Finds phones running Ciel: one mDNS question for `_ciel._tcp.local`, answered directly
+//! to our port (Windows already uses the mDNS port and blocks unasked replies), plus the
+//! default gateway, which is the phone when using its hotspot or USB tethering. Nothing
+//! found is trusted until the key handshake succeeds.
 
 use std::{
     collections::HashMap,
@@ -76,15 +75,32 @@ fn u16_at(packet: &[u8], at: usize) -> Option<u16> {
 }
 
 /// mDNS responders may split PTR, SRV, TXT and address records across packets.
-#[derive(Default)]
 pub struct Records {
+    /// What was asked for, such as `_ciel._tcp.local`.
+    service: String,
     instances: HashMap<String, String>,
     services: HashMap<String, (u16, String, String)>,
     ids: HashMap<String, String>,
     addresses: HashMap<String, String>,
 }
 
+impl Default for Records {
+    fn default() -> Self {
+        Self::of(SERVICE)
+    }
+}
+
 impl Records {
+    pub fn of(service: &str) -> Self {
+        Self {
+            service: service.to_owned(),
+            instances: HashMap::new(),
+            services: HashMap::new(),
+            ids: HashMap::new(),
+            addresses: HashMap::new(),
+        }
+    }
+
     pub fn ingest(&mut self, packet: &[u8], from: &str) {
         let _ = self.read(packet, from);
     }
@@ -101,7 +117,7 @@ impl Records {
         for _ in 0..counts[0] {
             at = read_name(packet, at, 0)?.1 + 4;
         }
-        let service = SERVICE.to_lowercase();
+        let service = self.service.to_lowercase();
         for _ in 0..counts[1] as usize + counts[2] as usize + counts[3] as usize {
             let (name, next) = read_name(packet, at, 0)?;
             let kind = u16_at(packet, next)?;
@@ -161,7 +177,7 @@ impl Records {
                 let (port, target, from) = self.services.get(key)?;
                 Some(Found {
                     id: self.ids.get(key).cloned(),
-                    name: Some(instance[..instance.len() - SERVICE.len() - 1].to_owned()),
+                    name: Some(instance[..instance.len() - self.service.len() - 1].to_owned()),
                     host: self.addresses.get(target).unwrap_or(from).clone(),
                     port: *port,
                 })
@@ -189,23 +205,29 @@ impl Records {
 }
 
 /// Asks the network and keeps what answers within `wait`.
-// shortcut: asks on the default network only, where 2.x asks on every one; ask on each address if a second network (a VPN beside Wi-Fi) hides phones.
+// shortcut: asks on the default network only. Ask on every network if a second one (such
+// as a VPN) hides phones.
 pub fn browse(wait: Duration) -> Vec<Found> {
+    browse_for(SERVICE, wait)
+}
+
+/// The same for any service on the network.
+pub fn browse_for(service: &str, wait: Duration) -> Vec<Found> {
     let Ok(socket) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)) else {
         return Vec::new();
     };
     let _ = socket.set_multicast_ttl_v4(255);
     let _ = socket.set_read_timeout(Some(Duration::from_millis(100)));
     let group = SocketAddr::from((GROUP, 5353));
-    let ask = query(SERVICE, TYPE_PTR);
-    let mut records = Records::default();
+    let ask = query(service, TYPE_PTR);
+    let mut records = Records::of(service);
     let (started, mut asked) = (Instant::now(), Instant::now());
     let _ = socket.send_to(&ask, group);
     let mut buffer = [0u8; 9000];
     while started.elapsed() < wait {
         if asked.elapsed() >= Duration::from_millis(300) {
             asked = Instant::now();
-            // Twice over: the first packet on a link that just came up is often lost.
+            // Sent twice: the first packet on a new connection is often lost.
             let _ = socket.send_to(&ask, group);
             for (name, kind) in records.missing() {
                 let _ = socket.send_to(&query(&name, kind), group);

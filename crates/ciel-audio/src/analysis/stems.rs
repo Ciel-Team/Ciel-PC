@@ -1,12 +1,11 @@
-//! Karaoke's better voice mask: SCNet (MIT, github.com/starrytong/SCNet, as exported by
-//! demixr/scnet-executorch v0.1.2) splits 7.8 s at a time into drums, bass, other and
-//! vocals, as the phone's `StemSeparator.kt` runs it. The export keeps the STFT outside
-//! the model: a rectangular-window, normalised STFT, centred with reflected edges, and
-//! the whole spectrum shifted and scaled by its mean and spread.
+//! A better voice mask for karaoke, from the SCNet model (MIT,
+//! github.com/starrytong/SCNet, via demixr/scnet-executorch v0.1.2). It splits 7.8 s at a
+//! time into drums, bass, other and vocals. The frequency transform is done here, not
+//! inside the model.
 //!
-//! What karaoke keeps is the voice's share of each bin's power, a byte a cell laid out
-//! `[channel][bin][frame]`, frame `f` centred on sample `f * 1024`: the same grid as
-//! `vocal_mask`, so either can cut.
+//! The result is the voice's share of each frequency, one byte each, laid out
+//! `[channel][bin][frame]`, with frame `f` centred on sample `f * 1024`. `vocal_mask`
+//! uses the same layout, so either can be used.
 
 use super::{
     models::Model,
@@ -16,7 +15,7 @@ use super::{
 const FFT: usize = 4096;
 const HOP: usize = 1024;
 const BINS: usize = FFT / 2 + 1;
-/// The model's segment, and the length its fixed frames cover.
+/// The model's segment length, and the length its fixed frames cover.
 const SEGMENT: usize = 343_980;
 const PADDED: usize = 345_088;
 const FRAMES: usize = PADDED / HOP + 1;
@@ -46,7 +45,8 @@ pub fn stem_vocal_mask(model: &Model, left: &[f32], right: &[f32]) -> Option<(Ve
     Some((mask, frames))
 }
 
-// shortcut: segments meet without overlap, so a cut can change a little at each 7.8 s seam; overlap and blend them if that is heard.
+// shortcut: segments do not overlap, so there may be a small jump every 7.8 s. Blend them
+// if it can be heard.
 /// The voice's share, `[channel][bin][frame]` over the model's own frames.
 fn segment(model: &Model, left: &[f32], right: &[f32]) -> Option<Vec<u8>> {
     let mut input = vec![0f32; 4 * BINS * FRAMES];

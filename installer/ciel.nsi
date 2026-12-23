@@ -1,8 +1,9 @@
-; Ciel's Windows installer, written by hand to take over 2.x's place: the same uninstall
-; entry, folder, shortcuts and ciel:// links, so Windows lists one Ciel and 2.x's updater
+; Ciel's Windows installer, written by hand to take over version 2's place: the same uninstall
+; entry, folder, shortcuts and ciel:// links, so Windows lists one Ciel and version 2's updater
 ; can install this over itself. Built by `cargo xtask package`, which defines VERSION,
-; APP (the release folder) and ICON.
-; shortcut: shortcuts this makes carry no app ID (no WinShell plugin in the cached NSIS), so 2.x's
+; APP (the release folder), ICON and LICENSE. Ciel is drawn by WebView2, which Windows 11
+; and an up-to-date Windows 10 already have.
+; shortcut: shortcuts this makes carry no app ID (no WinShell plugin in the cached NSIS), so version 2's
 ; are kept and a fresh install's lack it; add WinShell when toasts must work on a fresh install.
 
 Unicode true
@@ -10,7 +11,7 @@ Unicode true
 !include FileFunc.nsh
 !include LogicLib.nsh
 
-; electron-builder's id for app.ciel.haze, as 2.x registered it.
+; electron-builder's id for app.ciel.haze, as version 2 registered it.
 !define GUID "37b642f4-9340-5017-9e46-979df0ac84c7"
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\${GUID}"
 !define KEEP "Software\${GUID}"
@@ -55,7 +56,7 @@ Section
   ${If} ${FileExists} "$INSTDIR\Ciel.exe"
     Abort "Ciel is still open. Close it and run this again."
   ${EndIf}
-  ; 2.x's Electron files, by name, since the folder may be one the person chose.
+  ; version 2's Electron files, by name, since the folder may be one the person chose.
   RMDir /r "$INSTDIR\locales"
   RMDir /r "$INSTDIR\resources"
   Delete "$INSTDIR\*.pak"
@@ -73,12 +74,16 @@ Section
   Delete "$INSTDIR\libGLESv2.dll"
   Delete "$INSTDIR\vk_swiftshader.dll"
   Delete "$INSTDIR\vulkan-1.dll"
+  ; How Ciel knows it is installed (identity.rs).
+  CreateDirectory "$INSTDIR\resources"
 
   File "/oname=Ciel.exe" "${APP}\ciel.exe"
   File "${APP}\DirectML.dll"
+  File "/oname=LICENSE.txt" "${LICENSE}"
+  File "${APP}\NOTICES.txt"
   WriteUninstaller "$INSTDIR\Uninstall Ciel.exe"
 
-  ; 2.x's shortcuts carry Windows' app ID, which this can't write: they stay as they are.
+  ; version 2's shortcuts carry Windows' app ID, which this can't write: they stay as they are.
   ${IfNot} ${FileExists} "$SMPROGRAMS\Ciel.lnk"
     CreateShortcut "$SMPROGRAMS\Ciel.lnk" "$INSTDIR\Ciel.exe"
   ${EndIf}
@@ -106,7 +111,7 @@ Section
   WriteRegStr HKCU "Software\Classes\ciel" "URL Protocol" ""
   WriteRegStr HKCU "Software\Classes\ciel\shell\open\command" "" '"$INSTDIR\Ciel.exe" "%1"'
 
-  ; The updater's switches, as 2.x's installer took them: open Ciel again when done.
+  ; The updater's switches, as version 2's installer took them: open Ciel again when done.
   ${GetParameters} $5
   ClearErrors
   ${GetOptions} $5 "--force-run" $6
@@ -119,6 +124,9 @@ SectionEnd
 Section "Uninstall"
   !insertmacro WaitForCiel
   Delete "$INSTDIR\DirectML.dll"
+  Delete "$INSTDIR\LICENSE.txt"
+  Delete "$INSTDIR\NOTICES.txt"
+  RMDir "$INSTDIR\resources"
   Delete "$INSTDIR\Uninstall Ciel.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\Ciel.lnk"

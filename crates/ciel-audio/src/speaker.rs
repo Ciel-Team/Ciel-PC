@@ -26,17 +26,17 @@ pub fn default_speakers() -> Option<String> {
         .map(|about| about.name().to_owned())
 }
 
-/// A way to the speakers other than the usual one, such as Windows' exclusive output.
+/// Another way to reach the speakers, such as Windows exclusive mode.
 pub trait Outlet {
     /// The device went away, so the speakers must be opened again.
     fn lost(&self) -> bool;
 }
 
-/// Fills interleaved stereo sound for an [`Outlet`].
+/// Fills stereo sound for an [`Outlet`], left and right alternating.
 pub type Fill = Box<dyn FnMut(&mut [f32]) + Send>;
 
 enum Stream {
-    // Kept only so the sound goes on.
+    // Kept only so the sound keeps playing.
     Usual(#[allow(dead_code)] cpal::Stream),
     Other(Box<dyn Outlet>),
 }
@@ -49,7 +49,7 @@ pub struct Speaker {
 }
 
 impl Speaker {
-    /// Through something else, at Ciel's own rate. `open` says why, if it can't.
+    /// Plays through something else, at Ciel's own rate. `open` says why, if it cannot.
     pub fn open_through(open: impl FnOnce(u32, Fill) -> Result<Box<dyn Outlet>>) -> Result<Self> {
         let (orders, receive) = channel();
         let mut mixer = Mixer::new(receive);
@@ -78,7 +78,7 @@ impl Speaker {
             config,
             move |out: &mut [f32], _: &_| mixer.fill(out),
             move |error| {
-                // Some of these are only a late moment; the rest mean the device went away.
+                // Some errors are just a late moment; the others mean the device is gone.
                 eprintln!("speakers: {error}");
                 let late = matches!(error.kind(), cpal::ErrorKind::Xrun);
                 notice.fetch_or(!late, Relaxed);
@@ -93,7 +93,7 @@ impl Speaker {
         })
     }
 
-    /// Headphones unplugged, say: open the speakers again.
+    /// For example, headphones were unplugged: open the speakers again.
     pub fn lost(&self) -> bool {
         match &self.stream {
             Stream::Usual(_) => self.lost.load(Relaxed),
@@ -105,12 +105,12 @@ impl Speaker {
         self.order(Order::Play(voice));
     }
 
-    /// Fades from what is playing into this voice.
+    /// Fades from the current song into this one.
     pub fn fade_to(&self, voice: Voice, seconds: f64) {
         self.order(Order::Fade(voice, seconds as f32));
     }
 
-    /// Karaoke on with what it shares with the player, or off.
+    /// Turns Karaoke on, sharing its state with the player, or turns it off.
     pub fn sing(&self, singing: Option<crate::karaoke::Singing>) {
         self.order(Order::Sing(singing));
     }
@@ -120,7 +120,7 @@ impl Speaker {
         self.order(Order::Mix(Box::new(mix)));
     }
 
-    /// Starts this the moment what is in front runs out; `None` takes it back.
+    /// Starts this the moment the current song ends; `None` cancels that.
     pub fn then(&self, voice: Option<Voice>) {
         self.order(Order::Then(voice));
     }
@@ -133,7 +133,7 @@ impl Speaker {
         self.order(Order::Pause(paused));
     }
 
-    /// Audio Lab's settings; turned all off, sound passes untouched.
+    /// Audio Lab's settings. With everything off, sound passes through unchanged.
     pub fn set_lab(&self, settings: crate::lab::Settings) {
         self.order(Order::Lab(Box::new(settings)));
     }
@@ -144,7 +144,7 @@ impl Speaker {
     }
 
     fn order(&self, order: Order) {
-        // Only fails once the device is lost, and then `lost` says so.
+        // Fails only once the device is gone, and `lost` reports that.
         let _ = self.orders.send(order);
     }
 }

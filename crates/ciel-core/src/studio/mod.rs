@@ -1,10 +1,9 @@
-//! Studio: a playlist from a description, as the phone's `data/intelligence` makes it.
-//! The words are read by rules into a brief (genres, moods, artists, length, how it
-//! should rise and fall); searches are planned from the brief, run on YouTube Music,
-//! and the songs they find ranked, spread out and put in order. Where Ciel has the text
-//! model, a search whose meaning is closer to the description counts for more.
+//! Studio: makes a playlist from a description, like the phone app. Rules turn the words
+//! into a brief (genres, moods, artists, length and flow), searches are built from the
+//! brief and run on YouTube Music, and the results are ranked, mixed and ordered. If the
+//! text model is available, searches closer in meaning count for more.
 
-mod lexicon;
+pub(crate) mod lexicon;
 mod parse;
 mod plan;
 mod rank;

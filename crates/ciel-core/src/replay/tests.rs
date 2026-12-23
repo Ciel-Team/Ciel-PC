@@ -95,7 +95,7 @@ fn sessions_are_kept_one_a_line_and_a_broken_line_is_passed_over() {
 
     // An import's thousands go in at once, after a line cut short too.
     fs::write(&file, b"{\"id\":").unwrap();
-    let many = vec![session.clone(); 3];
+    let many = vec![session; 3];
     add_all(&file, &many).unwrap();
     add_all(&file, &[]).unwrap();
     assert_eq!(load(&file), many);

@@ -1,9 +1,8 @@
-//! Ciel Desktop's loop mix: the outgoing song loops instrumental bars near its end, the
-//! incoming one comes in on its own instrumental loop, one master tempo ramps from one
-//! song's BPM to the other's with both following it beat by beat, then the incoming loop
-//! lets go into the rest of its song. A sung word is never looped.
+//! The loop mix: the outgoing song loops instrumental bars near its end while the next
+//! song comes in on its own instrumental loop. The tempo moves smoothly from one song's
+//! to the other's, then the next song carries on. Singing is never looped.
 //
-// Ciel's, on AutoMix's grids. AGPL-3.0-only with the rest of this folder (NOTICE.md).
+// Ciel's, on AutoMix's grids. AGPL-3.0-only with the rest of this folder (NOTICE.txt).
 
 mod times;
 
@@ -11,30 +10,31 @@ use super::{BeatSide, Track, VocalWindow};
 use crate::{Frame, RATE};
 pub use times::LoopTimes;
 
-/// Loop lengths tried, longest first: a 1-bar instrumental loop beats a 4-bar one with a word.
+/// Loop lengths to try, longest first. A 1-bar instrumental loop beats a 4-bar one with
+/// singing.
 const LOOP_LENGTHS: [u32; 3] = [4, 2, 1];
 pub const LOOP_BARS: u32 = 4;
 const ENTER_BARS: u32 = 4;
 const EXIT_BARS: u32 = 2;
-/// Bars after the incoming loop lets go before its song plays on its own again.
+/// Bars after the incoming loop ends before its song is on its own again.
 pub const SETTLE_BARS: f64 = 2.0;
-/// Past this the ramp is heard as a lurch, not a mix.
+/// A bigger tempo change than this sounds like a jolt.
 const MAX_BPM_PER_BAR: f64 = 2.5;
 const MIN_RAMP_BARS: u32 = 2;
 const MAX_RAMP_BARS: u32 = 24;
-/// A vocal-mask frame above this is sung (a clear chorus 0.57-0.71, a soft verse 0.2-0.4,
-/// an instrumental break 0.02-0.15).
+/// A vocal mask value above this counts as singing (a clear chorus is 0.57-0.71, a soft
+/// verse 0.2-0.4, an instrumental break 0.02-0.15).
 const VOCAL_ACTIVE: f32 = 0.25;
 const MAX_SUNG_SHARE: f64 = 0.03;
 const MAX_SUNG_RUN_SEC: f64 = 0.2;
 const LYRIC_GUARD_SEC: f64 = 0.3;
 const LYRIC_LEAD_SEC: f64 = 0.15;
 const LYRIC_TAIL_SEC: f64 = 0.35;
-/// A loop quieter than this share of the stretch around it is a breakdown or a fade.
+/// A loop quieter than this share of its surroundings is a break or a fade.
 const MIN_LOUDNESS: f64 = 0.6;
 pub const OUT_SEARCH_SEC: f64 = 60.0;
 pub const IN_SEARCH_SEC: f64 = 45.0;
-/// Seconds of each song the decks hold: the search span and room around it.
+/// Seconds of each song the decks hold: the search area and some room around it.
 pub const OUT_REGION_SEC: f64 = OUT_SEARCH_SEC + 5.0;
 pub const IN_REGION_SEC: f64 = IN_SEARCH_SEC + 40.0;
 
@@ -98,7 +98,7 @@ pub struct LoopPick {
     pub bars: u32,
     pub beat_sec: f64,
     pub bpm: f64,
-    /// Share of the loop that's sung: 0 when the lyrics vouch for it.
+    /// Share of the loop with singing; 0 when the lyrics show there is none.
     pub vocal: f64,
     pub checked_by: CheckedBy,
 }
@@ -122,8 +122,8 @@ struct Span {
     end: f64,
 }
 
-/// The bars to loop on each side, or nothing when there's no loop mix to make.
-/// `earliest_out` is the soonest the outgoing loop may start (the playhead and setup).
+/// The bars to loop on each side, or nothing if no loop mix is possible. `earliest_out`
+/// is the soonest the outgoing loop may start.
 pub fn plan_loop_mix(
     out: &Track,
     out_region: &Region,
@@ -137,7 +137,7 @@ pub fn plan_loop_mix(
     let (in_beat, in_down) = (inn.beat_interval_sec?, inn.first_downbeat_sec?);
     out.bpm?;
     inn.bpm?;
-    // A music video's audio rarely matches its lyrics' timing: nothing can vouch for its bars.
+    // A music video's audio rarely lines up with its lyrics, so they cannot be trusted.
     if out.music_video || inn.music_video {
         return None;
     }
@@ -170,7 +170,7 @@ pub fn plan_loop_mix(
         sung_in,
         in_beat,
     )?;
-    // a loop's own length is its tempo: its beats exactly, bar line to bar line
+    // The loop's length sets the tempo: exactly its beats, bar line to bar line.
     let out_beat = (out_pick.0.end - out_pick.0.start) / f64::from(out_pick.1 * 4);
     let in_beat = (in_pick.0.end - in_pick.0.start) / f64::from(in_pick.1 * 4);
     let (out_bpm, in_bpm) = (60.0 / out_beat, 60.0 / in_beat);
@@ -184,7 +184,7 @@ pub fn plan_loop_mix(
     let target = in_bpm / fold;
     let ramp_bars = (((target - out_bpm).abs() / MAX_BPM_PER_BAR).ceil() as u32)
         .clamp(MIN_RAMP_BARS, MAX_RAMP_BARS);
-    // the incoming loop lets go only at its own loop boundary
+    // The incoming loop may only end at its own loop point.
     let in_loop_out_bars = f64::from(in_pick.1) / fold;
     let total_bars = (f64::from(ENTER_BARS + ramp_bars + EXIT_BARS) / in_loop_out_bars).ceil()
         * in_loop_out_bars;
@@ -211,8 +211,8 @@ pub fn plan_loop_mix(
     })
 }
 
-/// `bars`-bar loops lying in [from, to]: from the model's beat 1 to its beat 1 `bars` bars
-/// on, so the seam is the music's own bar line; else on the constant grid.
+/// Loops of `bars` bars within [from, to], cut on the model's downbeats so the join falls
+/// on a real bar line; otherwise on the steady grid.
 fn loops_between(
     side: Option<&BeatSide>,
     anchor: f64,
@@ -234,7 +234,7 @@ fn loops_between(
                     best
                 }
             });
-            // a missed or doubled downbeat shows as an end far from `bars` bars on
+            // A missed or doubled downbeat shows up as an end far from `bars` bars on.
             if (end - target).abs() <= beat / 4.0 && end <= to {
                 loops.push(Span { start, end });
             }
@@ -258,8 +258,7 @@ fn loops_between(
     loops
 }
 
-/// The first loop (in the order given) that is instrumental and grooves, trying 4 bars,
-/// then 2, then 1.
+/// The first instrumental loop with a steady groove, trying 4 bars, then 2, then 1.
 fn first_clean(
     candidates: impl Fn(u32) -> Vec<Span>,
     region: &Region,
@@ -272,7 +271,7 @@ fn first_clean(
         if loops.is_empty() {
             continue;
         }
-        // the quietest bar against the stretch's own: no fade-out tail, no breakdown
+        // The quietest bar compared with the whole: rejects fade-outs and breaks.
         let loudness = |l: &Span| {
             let part = (l.end - l.start) / f64::from(bars);
             (0..bars)
@@ -313,8 +312,8 @@ fn first_clean(
     None
 }
 
-/// How much of [from, to) the vocal mask calls sung and its longest sung run in seconds;
-/// nothing when the windows cover under 80% of it.
+/// How much of [from, to) the vocal mask calls singing, and the longest sung run in
+/// seconds; nothing if the mask covers under 80% of it.
 pub fn mask_stats(windows: &[VocalWindow], from: f64, to: f64) -> Option<(f64, f64)> {
     let (mut sung, mut n, mut covered, mut run, mut longest, mut fps) =
         (0usize, 0usize, 0.0, 0usize, 0usize, 1.0);
@@ -339,15 +338,15 @@ pub fn mask_stats(windows: &[VocalWindow], from: f64, to: f64) -> Option<(f64, f
     (n > 0 && covered >= (to - from) * 0.8).then(|| (sung as f64 / n as f64, longest as f64 / fps))
 }
 
-/// A synced line, for `sung_spans`.
+/// One synced lyric line, for `sung_spans`.
 pub struct Line {
     pub time_ms: u64,
     pub end_ms: Option<u64>,
     pub blank: bool,
 }
 
-/// A song's sung stretches from its synced lines, padded for breath and reverb. A line
-/// with no end is taken as sung until the next (at most 10 s).
+/// When a song is sung, from its synced lyrics, with room for breaths and echo. A line
+/// with no end lasts until the next (at most 10 s).
 pub fn sung_spans(lines: &[Line]) -> SungSpans {
     let mut sorted: Vec<&Line> = lines.iter().collect();
     sorted.sort_by_key(|l| l.time_ms);

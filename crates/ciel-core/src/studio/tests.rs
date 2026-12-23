@@ -1,4 +1,4 @@
-//! The phone's `PlaylistIntelligenceTest`, case for case.
+//! The same test cases as the phone app.
 
 use std::collections::HashSet;
 

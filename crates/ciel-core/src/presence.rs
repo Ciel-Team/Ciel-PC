@@ -1,7 +1,6 @@
-//! Telling the Ciel server this app is open, so it can count the desktop app beside the
-//! phone and the web player (`GET /api/stats/live`), as Presence.kt and Ciel Desktop's
-//! `livePresence.ts` do. Only a random id for this install and "pc" are sent, never
-//! anything about the listener or what they play.
+//! Tells the Ciel server this app is open, so it can count desktop users alongside phone
+//! and web. Only a random install id and "pc" are sent, never anything about the user or
+//! their music.
 
 use std::time::Duration;
 
@@ -31,11 +30,10 @@ pub fn new_id() -> String {
     )
 }
 
-/// Says this app is open, or closing; the answer is how long to wait before the next
-/// ping, kept between a minute and an hour and spread by a tenth either way, so a
-/// release that opens many apps at once doesn't ping all together.
+/// Reports the app as open or closing. The reply is how long to wait before the next
+/// ping: between a minute and an hour, varied by 10% so many apps do not ping at once. If
+/// the closing report is lost, the server forgets the app soon.
 pub fn ping(id: &str, open: bool) -> Result<Duration> {
-    // Closing doesn't keep Ciel from quitting: if it's lost, the server forgets this app soon.
     let patience = if open {
         PATIENCE
     } else {

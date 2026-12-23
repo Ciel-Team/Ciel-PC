@@ -29,7 +29,8 @@ pub(crate) fn let_others_come_forward() {
     unsafe { AllowSetForegroundWindow(ASFW_ANY) };
 }
 
-/// Makes `ciel://` links open this copy of Ciel, with the same entries 2.x writes.
+/// Makes `ciel://` links open this copy of Ciel, with the same registry entries version 2
+/// writes.
 pub fn open_ciel_links(exe: &Path) -> Result<()> {
     let key = CURRENT_USER.create(r"Software\Classes\ciel")?;
     key.set_string("", "URL:ciel")?;

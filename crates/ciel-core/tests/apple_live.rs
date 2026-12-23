@@ -1,4 +1,5 @@
-//! Asks Apple Music for real: `cargo test -p ciel-core --test apple_live -- --ignored`.
+//! Tests against the real Apple Music: `cargo test -p ciel-core --test apple_live --
+//! --ignored`.
 
 use ciel_core::apple::{Apple, Quality};
 

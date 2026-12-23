@@ -1,4 +1,4 @@
-//! The files in `fixtures/profile-2.0.5` were written by Ciel 2.0.5's own code.
+//! The files in `fixtures/profile-2.0.5` were written by Ciel 2.0.5.
 
 use std::{fs, path::Path};
 

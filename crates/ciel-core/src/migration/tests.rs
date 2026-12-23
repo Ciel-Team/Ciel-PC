@@ -100,3 +100,49 @@ fn an_export_is_carried_in_once_and_replaces_nothing() {
     );
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn settings_come_from_the_browser_storage_when_there_is_no_export() {
+    let root = std::env::temp_dir().join(format!("ciel-browser-{}", fastrand::u64(..)));
+    let (profile, music) = (root.join("profile"), root.join("music"));
+    let storage = profile.join("Local Storage").join("leveldb");
+    fs::create_dir_all(&storage).unwrap();
+    let latin = |text: &str| [&[1], text.as_bytes()].concat();
+    let wide = |text: &str| {
+        let units = text.encode_utf16().flat_map(u16::to_le_bytes);
+        std::iter::once(0).chain(units).collect::<Vec<u8>>()
+    };
+    let mut db = rusty_leveldb::DB::open(&storage, rusty_leveldb::Options::default()).unwrap();
+    let mut put = |origin: &str, key: &str, value: Vec<u8>| {
+        let key = [format!("_{origin}\0").into_bytes(), latin(key)].concat();
+        db.put(&key, &value).unwrap();
+    };
+    put(
+        "app://ciel",
+        "ciel:party",
+        wide(r#"{"nickname":"Ñandú 🎵"}"#),
+    );
+    put(
+        "app://ciel",
+        "app.ciel.haze:own-library:v1",
+        latin(r#"{"liked":[],"picks":[{"name":"A","id":"UC1"},{"name":"B","id":null}]}"#),
+    );
+    put("http://localhost:5173", "ciel:theme", latin("light"));
+    db.close().unwrap();
+
+    let library = Library::open(&profile, Some(music.clone())).unwrap();
+    let mut store = Store::open(&profile, &library).unwrap();
+    let carried = import(&profile, &mut store, &music).unwrap().unwrap();
+    assert_eq!(carried.settings, 3);
+    let get = |key: &str| store.settings.get(key).cloned();
+    assert_eq!(get("partyNickname"), Some(json!("Ñandú 🎵")));
+    assert_eq!(
+        get("seedArtists"),
+        Some(json!([{ "name": "A", "browseId": "UC1" }]))
+    );
+    assert_eq!(get("ownLibrary"), Some(json!({ "liked": [] })));
+    assert_eq!(get("look"), None, "only Ciel's own window is read");
+    assert!(!profile.join(FOLDER).join("browser-copy").exists());
+    assert_eq!(import(&profile, &mut store, &music).unwrap(), None);
+    fs::remove_dir_all(root).unwrap();
+}

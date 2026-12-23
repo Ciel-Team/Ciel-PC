@@ -1,7 +1,6 @@
-//! Room reverb. 2.x feeds a click through eight echoes and four smearing steps, records
-//! the result and plays the song through that recording. The network is fixed while a
-//! setting holds still, so running the song through it directly sounds the same, minus
-//! the end 2.x cut off after 1.2 to 7 seconds, and costs far less.
+//! Room reverb. Version 2 recorded a click through a network of echoes and played each
+//! song through that recording. Running the song through the network directly sounds the
+//! same, keeps the tail version 2 cut off, and costs far less.
 
 use super::{
     Settings,
@@ -13,10 +12,10 @@ const COMBS: [usize; 8] = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];
 const SMEARS: [usize; 4] = [556, 441, 341, 225];
 /// The right side's echoes are this much longer, so the two sides differ.
 const SPREAD: usize = 23;
-/// The size of 2.x's click.
+/// The size of the click version 2 used.
 const CLICK: f32 = 0.03;
 const SMOOTH: f32 = 0.025;
-/// Taken from 2.x: room size and damping become feedback and damping like this.
+/// How room size and damping become feedback and damping, from version 2.
 fn feedback(size: f32) -> f32 {
     0.7 + 0.28 * size
 }
@@ -30,7 +29,7 @@ fn line(tuning: usize, spread: usize) -> Vec<f32> {
     vec![0.0; (length as usize).max(1)]
 }
 
-/// One side's echoes, as `roomResponse` renders them.
+/// One side's echoes, as version 2 made them.
 #[derive(Clone)]
 struct Side {
     spread: usize,
@@ -82,7 +81,7 @@ pub struct Room {
     width: Glide,
     feedback: f32,
     damp: f32,
-    /// Silent since it was last emptied.
+    /// True if nothing has gone in since it was emptied.
     empty: bool,
 }
 
@@ -117,7 +116,7 @@ impl Room {
         self.damp = damping(s.reverb_damping);
     }
 
-    /// Once a block, where the browser too works out its filters.
+    /// Called once a block, as often as the browser recalculates its filters.
     pub fn block(&mut self, frames: usize) {
         let cut = self.cut.skip(frames);
         self.low_cut_shape = Shape::highpass(cut, 0.707);
@@ -139,7 +138,7 @@ impl Room {
             return [left * dry, right * dry];
         }
         self.empty = false;
-        // The browser makes one channel out of two by taking their average.
+        // The browser turns two channels into one by averaging them.
         let mono = self.pre_delay.run((left + right) / 2.0, delay);
         let mono = self.low_cut.run(&self.low_cut_shape, mono);
         let echo = [0, 1].map(|i| {
@@ -158,7 +157,7 @@ impl Room {
 mod tests {
     use super::*;
 
-    /// 2.x's `roomResponse`, word for word.
+    /// Version 2's formula, unchanged.
     fn response(size: f32, damping_: f32, spread: usize, length: usize) -> Vec<f32> {
         let (feedback, damp) = (feedback(size), damping(damping_));
         let mut result = vec![0.0f32; length];

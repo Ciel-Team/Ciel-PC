@@ -1,5 +1,5 @@
-//! The small parts Audio Lab is made of, each as the browser defines it, since 2.x's
-//! sound is the browser's.
+//! The building blocks of Audio Lab, each behaving as the browser's version does, so it
+//! sounds the same as version 2.
 
 use std::f32::consts::PI;
 
@@ -7,7 +7,7 @@ use crate::RATE;
 
 const FS: f32 = RATE as f32;
 
-/// A value that follows its target as the browser's `setTargetAtTime` does.
+/// A value that moves toward its target, like the browser's `setTargetAtTime`.
 #[derive(Clone, Copy, Debug)]
 pub struct Glide {
     pub now: f32,
@@ -16,7 +16,7 @@ pub struct Glide {
 }
 
 impl Glide {
-    /// `seconds` is the time to come about two thirds of the way.
+    /// `seconds` is the time to get about two thirds of the way.
     pub fn new(value: f32, seconds: f32) -> Self {
         Self {
             now: value,
@@ -30,7 +30,7 @@ impl Glide {
         self.now
     }
 
-    /// Moves on by many moments at once.
+    /// Advances many steps at once.
     pub fn skip(&mut self, frames: usize) -> f32 {
         let left = (1.0 - self.step).powi(frames as i32);
         self.now = self.goal + (self.now - self.goal) * left;
@@ -38,7 +38,7 @@ impl Glide {
     }
 }
 
-/// Feedforward and feedback, divided through so the first feedback is 1.
+/// Filter coefficients, scaled so the first feedback value is 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shape {
     pub b: [f32; 3],
@@ -81,7 +81,7 @@ impl Shape {
         )
     }
 
-    /// The tone shelves, with a Q of their own, as 2.x's `shelfCoefficients`.
+    /// The bass and treble shelf filters, as in version 2.
     pub fn shelf(high: bool, hz: f32, db: f32, q: f32) -> Self {
         if db.abs() < 0.001 {
             return Self::FLAT;
@@ -146,13 +146,13 @@ impl Filter {
         let y =
             b[0] * x + b[1] * self.x[0] + b[2] * self.x[1] - a[1] * self.y[0] - a[2] * self.y[1];
         self.x = [x, self.x[0]];
-        // Tiny numbers slow the processor down, and nobody hears them.
+        // Very tiny numbers slow the processor down and cannot be heard.
         self.y = [if y.abs() < 1e-20 { 0.0 } else { y }, self.y[0]];
         y
     }
 }
 
-/// A delay of any length up to its room, between samples as the browser's `DelayNode`.
+/// A delay line of any length up to its size, including between samples.
 #[derive(Clone, Debug)]
 pub struct Delay {
     line: Vec<f32>,

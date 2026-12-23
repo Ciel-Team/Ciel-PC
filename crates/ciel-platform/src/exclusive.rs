@@ -1,5 +1,5 @@
-//! Windows' exclusive output (WASAPI): Ciel alone uses the device, with nothing of
-//! Windows' own mixing in between.
+//! Windows exclusive audio output (WASAPI): Ciel uses the device alone, without Windows
+//! mixing.
 
 use std::{
     sync::{
@@ -20,14 +20,14 @@ use windows::{
             Threading::{CreateEventW, WaitForSingleObject},
         },
     },
-    core::GUID,
+    core::{GUID, HSTRING},
 };
 
 const EXTENSIBLE: u16 = 0xfffe;
 const PCM: GUID = GUID::from_u128(0x00000001_0000_0010_8000_00aa00389b71);
 const FLOAT: GUID = GUID::from_u128(0x00000003_0000_0010_8000_00aa00389b71);
 const LEFT_AND_RIGHT: u32 = 0x3;
-/// Without a call from the device for this long, it has gone.
+/// If the device does not ask for sound for this long, it is gone.
 const PATIENCE_MS: u32 = 2000;
 
 /// Fills interleaved stereo with sound from -1 to 1.
@@ -124,8 +124,9 @@ pub struct Exclusive {
 }
 
 impl Exclusive {
-    /// Opens the computer's default device at this rate, or says why it can't.
-    pub fn open(rate: u32, fill: Fill) -> Result<Self> {
+    /// Opens the chosen device, else the computer's default one, at this rate, or says
+    /// why it can't.
+    pub fn open(rate: u32, wanted: Option<String>, fill: Fill) -> Result<Self> {
         let (stop, lost) = (
             Arc::new(AtomicBool::new(false)),
             Arc::new(AtomicBool::new(false)),
@@ -134,7 +135,7 @@ impl Exclusive {
         let (stopping, losing) = (stop.clone(), lost.clone());
         let thread = thread::Builder::new()
             .name("exclusive output".into())
-            .spawn(move || run(rate, fill, &ready, &stopping, &losing))?;
+            .spawn(move || run(rate, wanted.as_deref(), fill, &ready, &stopping, &losing))?;
         let described = answer.recv().context("the exclusive output stopped")??;
         Ok(Self {
             stop,
@@ -170,12 +171,13 @@ struct Opened {
 
 fn run(
     rate: u32,
+    wanted: Option<&str>,
     mut fill: Fill,
     ready: &SyncSender<Result<String>>,
     stop: &AtomicBool,
     lost: &AtomicBool,
 ) {
-    let opened = match open(rate) {
+    let opened = match open(rate, wanted) {
         Ok(opened) => opened,
         Err(problem) => {
             let _ = ready.send(Err(problem));
@@ -198,12 +200,17 @@ fn run(
     }
 }
 
-fn open(rate: u32) -> Result<Opened> {
+fn open(rate: u32, wanted: Option<&str>) -> Result<Opened> {
     unsafe {
         // Already set up on this thread is fine too.
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-        let device = devices.GetDefaultAudioEndpoint(eRender, eConsole)?;
+        let device = match wanted {
+            Some(id) => devices
+                .GetDevice(&HSTRING::from(id))
+                .context("the chosen output isn’t connected")?,
+            None => devices.GetDefaultAudioEndpoint(eRender, eConsole)?,
+        };
         let name = device_name(&device);
         let mut client: IAudioClient = device.Activate(CLSCTX_ALL, None)?;
         let sample = Sample::ALL
@@ -343,7 +350,7 @@ mod tests {
             sound.fill(0.0);
             counted.fetch_add(1, Relaxed);
         });
-        match Exclusive::open(48_000, fill) {
+        match Exclusive::open(48_000, None, fill) {
             Ok(output) => {
                 println!("opened: {}", output.described);
                 thread::sleep(std::time::Duration::from_secs(1));

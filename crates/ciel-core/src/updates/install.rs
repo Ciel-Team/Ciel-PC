@@ -28,7 +28,8 @@ open "$app"
 /// Starts it; Ciel then closes as usual, saving its place, before it is replaced.
 pub fn install(file: &Path) -> Result<()> {
     if cfg!(windows) {
-        // 2.x's NSIS switches, which installer/ciel.nsi takes too: /S quietly, --force-run to reopen.
+        // The installer switches version 2 used, which `installer/ciel.nsi` also accepts:
+        // `/S` installs silently, `--force-run` reopens the app.
         Command::new(file)
             .args(["--updated", "/S", "--force-run"])
             .spawn()?;
@@ -63,7 +64,8 @@ fn running_app() -> Result<std::path::PathBuf> {
 mod tests {
     #[test]
     fn the_swap_script_reads_as_shell() {
-        // Every `if` closes, and the old copy goes only after the new one is whole.
+        // Every `if` is closed, and the old copy is removed only after the new one is
+        // complete.
         let script = super::MAC_SWAP;
         assert_eq!(
             script.matches("if ").count(),

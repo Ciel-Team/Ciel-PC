@@ -1,5 +1,5 @@
-//! Apple Music's public catalogue: the moving covers it shows on its album pages, and the
-//! picture, title and colours at the top of an artist's page. Nobody signs in for it.
+//! Apple Music's public catalogue: the moving covers on album pages, and the picture,
+//! title and colours at the top of artist pages. No sign-in is needed.
 
 mod artist;
 mod motion;
@@ -37,7 +37,7 @@ pub struct Apple {
     agent: Agent,
     /// Apple's catalogue differs by country.
     country: String,
-    /// What Apple's own web player shows its catalogue, the same for every visitor.
+    /// What Apple's web player uses to show its catalogue; the same for every visitor.
     key: Mutex<Option<String>>,
 }
 
@@ -68,7 +68,7 @@ impl Apple {
         let reply = self.catalogue("search", &asked)?;
         for song in wanted.ranked(&reply["results"]["songs"]["data"], false) {
             let about = &song["attributes"];
-            // Some answers have it at once, which saves asking for the album.
+            // Some answers include it already, which saves asking for the album.
             if let Some(motion) = Motion::read(&about["editorialVideo"])
                 && wanted.is(about, &about["albumName"])
             {
@@ -140,7 +140,7 @@ impl Apple {
         })
     }
 
-    /// A moving cover as Apple keeps it: one MP4, in fragments.
+    /// A moving cover as Apple stores it: one fragmented MP4.
     pub fn clip(&self, motion: &Motion, quality: Quality) -> Result<Vec<u8>> {
         let first = self.read_clip(&motion.url, quality);
         match &motion.spare {

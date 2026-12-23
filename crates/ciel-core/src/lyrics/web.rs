@@ -1,5 +1,4 @@
-//! One request after another to the providers. They race each other, so nobody gets a
-//! second try.
+//! Requests to the lyrics providers. They race each other, so there are no retries.
 
 use std::{
     collections::HashMap,

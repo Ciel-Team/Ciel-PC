@@ -1,5 +1,5 @@
-//! The keyboard's play keys, and the card macOS and Linux show for whatever is playing. On
-//! Windows the app does this itself through `shell`, and there is nothing here to start.
+//! The keyboard's media keys, and the "now playing" card on macOS and Linux. On Windows
+//! the app handles this itself through `shell`.
 
 #[cfg(not(windows))]
 pub use system::Media;

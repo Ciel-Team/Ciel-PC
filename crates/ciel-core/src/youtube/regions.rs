@@ -5,16 +5,41 @@ use std::thread;
 use anyhow::Result;
 use serde_json::Value;
 
-use super::pages;
+use super::{
+    pages,
+    read::{filled, find_all, string, text},
+};
 use crate::model::Shelf;
 
 /// How many countries are asked at once.
 const AT_ONCE: usize = 3;
 
+#[derive(Default)]
 pub struct Feed {
     pub shelves: Vec<Shelf>,
+    /// The filters Home offers above its shelves.
+    pub chips: Vec<Chip>,
     /// Which countries have more, and what asks for it.
     next: Vec<(String, String)>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Chip {
+    pub title: String,
+    /// What asks YouTube for Home through this filter.
+    pub params: String,
+}
+
+fn chips(reply: &Value) -> impl Iterator<Item = Chip> {
+    let found = find_all(reply, "chipCloudChipRenderer").into_iter();
+    found.filter_map(|chip| {
+        let endpoint = &chip["navigationEndpoint"]["browseEndpoint"];
+        (endpoint["browseId"] == "FEmusic_home").then_some(())?;
+        Some(Chip {
+            title: filled(text(&chip["text"]))?,
+            params: string(&endpoint["params"]).and_then(filled)?,
+        })
+    })
 }
 
 impl Feed {
@@ -44,6 +69,7 @@ impl Feed {
         ask: impl Fn(&J) -> Result<(String, Value)> + Sync,
     ) -> Result<Self> {
         let (mut regions, mut next, mut problem) = (Vec::new(), Vec::new(), None);
+        let mut filters: Vec<Chip> = Vec::new();
         for jobs in jobs.chunks(AT_ONCE) {
             let answers: Vec<_> = thread::scope(|scope| {
                 let asking: Vec<_> = jobs.iter().map(|job| scope.spawn(|| ask(job))).collect();
@@ -56,6 +82,11 @@ impl Feed {
                         // YouTube often offers one more part than it has.
                         let token = pages::next_shelves(&reply).filter(|_| !shelves.is_empty());
                         next.extend(token.map(|token| (country, token)));
+                        for chip in chips(&reply) {
+                            if filters.iter().all(|known| known.title != chip.title) {
+                                filters.push(chip);
+                            }
+                        }
                         regions.push(shelves);
                     }
                     Err(error) => problem = Some(error),
@@ -66,6 +97,7 @@ impl Feed {
             Some(error) if regions.is_empty() => Err(error),
             _ => Ok(Self {
                 shelves: merge(regions),
+                chips: filters,
                 next,
             }),
         }
@@ -107,14 +139,7 @@ mod tests {
         let item = |id: &&str| Item {
             kind: Kind::Album,
             id: id.to_string(),
-            title: String::new(),
-            subtitle: String::new(),
-            artists: Vec::new(),
-            album: None,
-            thumbnail: None,
-            wide: false,
-            duration_sec: None,
-            explicit: false,
+            ..Item::default()
         };
         Shelf {
             title: title.into(),

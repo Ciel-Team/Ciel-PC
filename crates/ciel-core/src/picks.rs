@@ -1,4 +1,4 @@
-//! Home's "Picked for you", as today's livePicks.ts builds and plays it.
+//! Home's "Picked for you" cards: how they are built and played.
 
 use std::collections::HashSet;
 
@@ -30,6 +30,8 @@ pub struct Pick {
     /// Who a new release is by.
     pub artist: String,
     pub image: Option<String>,
+    /// The other artists’ pictures, beside `image` in a collage.
+    pub collage: Vec<String>,
     pub id: Option<String>,
     pub mood: Option<&'static Mood>,
     /// Songs whose radio it plays.
@@ -41,7 +43,7 @@ pub struct Pick {
 /// Until this many songs were played, the artists picked on the welcome screen lead.
 pub const FEW_PLAYED: usize = 5;
 
-/// How many artists get a card: 2.x and the phone stop at three; asked for more here.
+/// How many artists get a card. Version 2 and the phone stop at three.
 pub const ARTISTS: usize = 6;
 
 /// Up to `ARTISTS` artists to feature: from what was played and the welcome's picks (those
@@ -89,6 +91,7 @@ fn pick(kind: PickKind, title: impl Into<String>, eyebrow: impl Into<String>) ->
         subtitle: String::new(),
         artist: String::new(),
         image: None,
+        collage: Vec::new(),
         id: None,
         mood: None,
         seeds: Vec::new(),
@@ -96,38 +99,55 @@ fn pick(kind: PickKind, title: impl Into<String>, eyebrow: impl Into<String>) ->
     }
 }
 
-/// The cards, in today's order: a new release, your station, a mood, the artists,
-/// a new release mix, then the discovery station.
+/// The cards, in order: a new release, your station, a mood, the artists, a new release
+/// mix, then the discovery station.
 pub fn build(
     shelves: &[Shelf],
     history: &[Track],
     artists: &[ArtistPage],
     mood: &'static Mood,
 ) -> Vec<Pick> {
-    let items = || shelves.iter().flat_map(|shelf| &shelf.items);
-    let mixes: Vec<&Item> = items()
+    // YouTube's own mixes, which come with ids of their own shape.
+    let mixes: Vec<&Item> = shelves
+        .iter()
+        .flat_map(|shelf| &shelf.items)
         .filter(|item| {
             item.kind == Kind::Playlist && item.id.trim_start_matches("VL").starts_with("RDTMAK")
         })
         .collect();
     let mix_titled = |word: &str| {
-        mixes
-            .iter()
-            .find(|item| item.title.to_lowercase().contains(word))
+        let mut found = mixes.iter().copied();
+        found.find(|item| item.title.to_lowercase().contains(word))
     };
-    let seed = history
-        .first()
-        .or_else(|| artists.iter().find_map(|a| a.top_songs.first()));
+    let has_seed = !history.is_empty() || artists.iter().any(|a| !a.top_songs.is_empty());
+    let first_artist = artists.first().into_iter();
     let mut seeds: Vec<Track> = history.iter().take(12).cloned().collect();
-    seeds.extend(
-        artists
-            .first()
-            .into_iter()
-            .flat_map(|a| a.top_songs.iter().take(5).cloned()),
-    );
-    let mut picks = Vec::new();
-    let mut used = HashSet::new();
+    seeds.extend(first_artist.flat_map(|a| a.top_songs.iter().take(5).cloned()));
 
+    let release = newest_release(artists);
+    // The artist on the release card doesn't get a second card.
+    let featured = release.as_ref().map(|card| card.artist.to_lowercase());
+    let mut picks: Vec<Pick> = release.into_iter().collect();
+    picks.extend(station(
+        (PickKind::Personal, "Your Station"),
+        mix_titled("supermix"),
+        has_seed,
+        &seeds,
+    ));
+    picks.push(mood_card(mood));
+    picks.extend(artist_cards(artists, featured));
+    picks.extend(mix_titled("new release").map(mix_card));
+    picks.extend(station(
+        (PickKind::Discovery, "Discovery Station"),
+        mix_titled("discover"),
+        has_seed,
+        &seeds,
+    ));
+    picks
+}
+
+/// The newest release among the artists' first shelves.
+fn newest_release(artists: &[ArtistPage]) -> Option<Pick> {
     let releases = artists.iter().flat_map(|artist| {
         let first = artist
             .shelves
@@ -138,70 +158,75 @@ pub fn build(
             .map(move |item| (item, artist))
     });
     let single = |item: &Item| item.subtitle.contains("Single") || item.subtitle.contains("EP");
-    // The newest first, and a single or EP before an album of the same year.
-    if let Some((item, artist)) =
-        releases.max_by_key(|(item, _)| (year(&item.subtitle), single(item)))
-    {
-        let mut release = pick(
-            PickKind::Release,
-            &item.title,
-            format!("New from {}", artist.name),
-        );
-        release.subtitle = item.subtitle.clone();
-        release.artist = artist.name.clone();
-        release.image = item.thumbnail.clone();
-        release.id = Some(item.id.clone());
-        used.insert(artist.name.to_lowercase());
-        picks.push(release);
-    }
-    let personal = mixes
+    // Of the same year, a single or EP comes before an album.
+    let (item, artist) = releases.max_by_key(|(item, _)| (year(&item.subtitle), single(item)))?;
+    let eyebrow = format!("New from {}", artist.name);
+    let mut card = pick(PickKind::Release, &item.title, eyebrow);
+    card.subtitle = item.subtitle.clone();
+    card.artist = artist.name.clone();
+    card.image = item.thumbnail.clone();
+    card.id = Some(item.id.clone());
+    Some(card)
+}
+
+/// A station from one of the mixes and recent songs, if there is either.
+fn station(
+    (kind, title): (PickKind, &str),
+    mix: Option<&Item>,
+    has_seed: bool,
+    seeds: &[Track],
+) -> Option<Pick> {
+    (mix.is_some() || has_seed).then(|| {
+        let mut card = pick(kind, title, "Made for you");
+        card.id = mix.map(|item| item.id.clone());
+        card.seeds = seeds.to_vec();
+        card
+    })
+}
+
+fn mood_card(mood: &'static Mood) -> Pick {
+    let mut card = pick(PickKind::Mood, mood.title, "Mood for you");
+    card.subtitle = mood.line().into();
+    card.mood = Some(mood);
+    card
+}
+
+/// A card for each artist not featured yet. The first one also shows two others.
+fn artist_cards(artists: &[ArtistPage], featured: Option<String>) -> Vec<Pick> {
+    let mut used: HashSet<String> = featured.into_iter().collect();
+    let new = artists
         .iter()
-        .find(|item| item.title.to_lowercase().contains("supermix"));
-    if personal.is_some() || seed.is_some() {
-        let mut station = pick(PickKind::Personal, "Your Station", "Made for you");
-        station.id = personal.map(|item| item.id.clone());
-        station.seeds = seeds.clone();
-        picks.push(station);
-    }
-    let mut feeling = pick(PickKind::Mood, mood.title, "Mood for you");
-    feeling.subtitle = mood.line().into();
-    feeling.mood = Some(mood);
-    picks.push(feeling);
-    let mut first_artist = true;
-    for artist in artists {
-        if artist.top_songs.is_empty() || !used.insert(artist.name.to_lowercase()) {
-            continue;
-        }
-        let (kind, title) = match first_artist {
-            true => (PickKind::Similar, format!("{} & Similar", artist.name)),
-            false => (PickKind::Artist, artist.name.clone()),
-        };
-        first_artist = false;
-        let mut card = pick(kind, title, format!("Featuring {}", artist.name));
-        card.image = artist
-            .hero_image
-            .clone()
-            .or_else(|| artist.top_songs[0].thumbnail.clone());
-        card.id = Some(artist.id.clone());
-        card.seeds = vec![artist.top_songs[0].clone()];
-        card.tracks = artist.top_songs.clone();
-        picks.push(card);
-    }
-    if let Some(mix) = mix_titled("new release") {
-        let mut card = pick(PickKind::Mix, &mix.title, "Made for you");
-        card.subtitle = mix.subtitle.clone();
-        card.image = mix.thumbnail.clone();
-        card.id = Some(mix.id.clone());
-        picks.push(card);
-    }
-    let discover = mix_titled("discover");
-    if discover.is_some() || seed.is_some() {
-        let mut station = pick(PickKind::Discovery, "Discovery Station", "Made for you");
-        station.id = discover.map(|item| item.id.clone());
-        station.seeds = seeds;
-        picks.push(station);
-    }
-    picks
+        .filter(|a| !a.top_songs.is_empty() && used.insert(a.name.to_lowercase()));
+    new.enumerate()
+        .map(|(place, artist)| {
+            let (kind, title) = match place {
+                0 => (PickKind::Similar, format!("{} & Similar", artist.name)),
+                _ => (PickKind::Artist, artist.name.clone()),
+            };
+            let mut card = pick(kind, title, format!("Featuring {}", artist.name));
+            card.image = artist
+                .hero_image
+                .clone()
+                .or_else(|| artist.top_songs[0].thumbnail.clone());
+            card.id = Some(artist.id.clone());
+            if card.kind == PickKind::Similar {
+                let others = artists.iter().filter(|other| other.id != artist.id);
+                let pictures = others.filter_map(|other| other.hero_image.clone());
+                card.collage = pictures.take(2).collect();
+            }
+            card.seeds = vec![artist.top_songs[0].clone()];
+            card.tracks = artist.top_songs.clone();
+            card
+        })
+        .collect()
+}
+
+fn mix_card(mix: &Item) -> Pick {
+    let mut card = pick(PickKind::Mix, &mix.title, "Made for you");
+    card.subtitle = mix.subtitle.clone();
+    card.image = mix.thumbnail.clone();
+    card.id = Some(mix.id.clone());
+    card
 }
 
 /// What a card plays: an artist's songs shuffled, a mix as it is, or a fresh station

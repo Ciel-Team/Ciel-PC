@@ -1,6 +1,6 @@
 //! Which Ciel this is: the app ID, and the folders that go with it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 
@@ -22,6 +22,15 @@ impl Identity {
             None => format!("{APP_ID}.preview.project"),
         };
         Self { app_id }
+    }
+
+    /// Whether the program at `exe` was installed: the installers put a `resources` folder
+    /// beside it, and a Mac app keeps its program inside the bundle.
+    pub fn installed(exe: &Path) -> bool {
+        exe.with_file_name("resources").is_dir()
+            || exe
+                .parent()
+                .is_some_and(|folder| folder.ends_with("Contents/MacOS"))
     }
 
     pub fn is_preview(&self) -> bool {
@@ -61,6 +70,13 @@ mod tests {
 
     fn id(arg: &str, installed: bool) -> String {
         Identity::new(&[arg.to_owned()], installed).app_id
+    }
+
+    #[test]
+    fn knows_an_installed_copy_from_a_build() {
+        let mac = "/Applications/Ciel.app/Contents/MacOS/ciel";
+        assert!(Identity::installed(Path::new(mac)));
+        assert!(!Identity::installed(Path::new("target/debug/ciel")));
     }
 
     #[test]

@@ -92,7 +92,7 @@ fn every_page_answers() {
     assert!(youtube.set_like(&song.video_id, Some(true)).is_err());
 }
 
-/// The 20 songs of 2.x's Debug page.
+/// A list of 20 songs from version 2's debug page.
 const SONGS: [&str; 20] = [
     "ZEcqHA7dbwM",
     "xUNqsfFUwhY",

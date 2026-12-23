@@ -1,8 +1,10 @@
-//! Saved songs: `Music/Ciel/songs/Artist/Album`, each song's lyrics beside it and the album's
-//! moving cover as `cover.mp4`; a song on no album goes in `Artist`. Names are cleaned as 2.x
-//! does. Songs 2.x saved flat, with lyrics in `lyrics` and covers in `thumbnails`, still count.
+//! Saved songs are kept in `Music/Ciel/songs/Artist/Album`, with each song's lyrics
+//! beside it and the album's moving cover as `cover.mp4`. A song without an album goes in
+//! `Artist`. File names are cleaned as version 2 did. Songs saved by version 2 in its
+//! flat layout still count.
 
-mod mp4;
+mod flac;
+pub(crate) mod mp4;
 
 use std::{
     fs::{self, OpenOptions},
@@ -12,7 +14,15 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail, ensure};
-pub use mp4::{Tagging, tag};
+pub use mp4::Tagging;
+
+/// The song with its tags written into it: FLAC or MP4, by what it is.
+pub fn tag(bytes: &[u8], tags: &Tagging) -> Vec<u8> {
+    match bytes.starts_with(b"fLaC") {
+        true => flac::tag(bytes, tags),
+        false => mp4::tag(bytes, tags),
+    }
+}
 
 use crate::store::Library;
 
@@ -21,7 +31,6 @@ pub const SONG_KINDS: [&str; 12] = [
 ];
 const LYRIC_KINDS: [&str; 2] = ["ttml", "lrc"];
 const ART_KINDS: [&str; 5] = ["mp4", "m4v", "mov", "webm", "ts"];
-/// An album's moving cover is `cover.mp4` in its folder, and isn't one of its songs.
 const COVER: &str = "cover";
 const MOST_SONG: usize = 1 << 30;
 const MOST_LYRICS: usize = 8 << 20;
@@ -79,13 +88,13 @@ fn stem_of(path: &Path) -> String {
         .to_owned()
 }
 
-/// Letters and digits only, as 2.x reads an extension it's given.
+/// Letters and digits only, as version 2 reads an extension it's given.
 fn clean_kind(kind: &str) -> String {
     let kind = kind.to_lowercase();
     kind.chars().filter(char::is_ascii_alphanumeric).collect()
 }
 
-/// Lower case, spaces squeezed: how 2.x compares names.
+/// Lower case, spaces squeezed: how version 2 compares names.
 pub fn same(a: &str, b: &str) -> bool {
     let squeeze = |s: &str| {
         s.split_whitespace()
@@ -96,7 +105,6 @@ pub fn same(a: &str, b: &str) -> bool {
     squeeze(a) == squeeze(b)
 }
 
-/// A song on disk.
 #[derive(Clone, Debug, PartialEq)]
 pub struct File {
     pub path: PathBuf,
@@ -224,7 +232,7 @@ impl Downloads {
         files
     }
 
-    /// A song's lyrics file: beside it, else where 2.x kept them.
+    /// A song's lyrics file: beside it, else where version 2 kept them.
     fn lyrics_of(&self, song: &Path) -> Option<(&'static str, PathBuf)> {
         let stem = stem_of(song);
         let places = |kind: &'static str| {
@@ -246,9 +254,9 @@ impl Downloads {
         let text = fs::read_to_string(path).ok()?;
         (!text.trim().is_empty()).then_some((kind, text))
     }
-    /// A song's moving cover: `cover.mp4` beside it or in its album's folder, else where 2.x
+    /// A song's moving cover: `cover.mp4` beside it or in its album's folder, else where version 2
     /// kept them, by the song's own name, then "Artist - Album", then the album.
-    /// shortcut: 2.x also reads the tags inside each clip; names cover what both apps save.
+    /// shortcut: Version 2 also reads the tags inside each clip; names cover what both apps save.
     pub fn art_for(&self, song: Option<&Path>, album: &str, artist: &str) -> Option<PathBuf> {
         let beside = song.and_then(Path::parent).map(Path::to_path_buf);
         let album_folder = (!album.trim().is_empty()).then(|| self.folder_for(artist, Some(album)));
@@ -321,7 +329,7 @@ impl Downloads {
         {
             let _ = fs::remove_file(art);
         }
-        // The album's and artist's folders go once nothing is left in them.
+        // Remove the album and artist folders once they are empty.
         for folder in path.ancestors().skip(1) {
             if !folder.starts_with(&self.songs) || folder == self.songs {
                 break;
@@ -351,7 +359,6 @@ pub fn inside(folder: &Path, path: &Path) -> bool {
     }
 }
 
-/// A song by its kind, and not an album's moving cover.
 fn is_song(path: &Path) -> bool {
     let kind = kind_of(path);
     let cover = stem_of(path).eq_ignore_ascii_case(COVER) && ART_KINDS.contains(&kind.as_str());
@@ -369,7 +376,7 @@ pub fn songs_in(folder: &Path) -> Vec<PathBuf> {
         for entry in entries.filter_map(|e| e.ok()) {
             let path = entry.path();
             match entry.file_type() {
-                // Links could lead round in circles, so they aren't followed.
+                // Do not follow links: they could loop forever.
                 Ok(kind) if kind.is_dir() => waiting.push(path),
                 Ok(kind) if kind.is_file() && is_song(&path) => {
                     found.push(path);

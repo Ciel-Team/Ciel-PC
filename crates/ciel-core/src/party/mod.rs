@@ -1,6 +1,6 @@
-//! Listen Together: parties on Ciel's server, as 2.x (`party/*.ts`) and the phone join
-//! them. This holds what a party is, its links and the server's clock; `client.rs`
-//! talks to the server.
+//! Listen Together: shared listening on Ciel's server, the same as version 2 and the
+//! phone. This holds what a party is, its links and the server clock; `client.rs` talks
+//! to the server.
 
 mod client;
 
@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub use client::{Client, Connection, Identity, PartyError, State};
+pub use client::{Activity, Client, Connection, Identity, PartyError, State};
 use serde::{Deserialize, Serialize};
 
 pub use crate::presence::SERVER;
@@ -136,6 +136,7 @@ pub struct Preview {
     pub member_count: i64,
     pub max_members: i64,
     pub is_full: bool,
+    pub members: Vec<Member>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -221,7 +222,7 @@ pub fn local_ms() -> i64 {
     START.get_or_init(Instant::now).elapsed().as_millis() as i64
 }
 
-/// The server's time, from the pings with the shortest round trips (2.x's `ServerClock`).
+/// The server's time, from the pings with the shortest round trips (version 2's `ServerClock`).
 #[derive(Default)]
 pub struct Clock {
     /// Offset, round trip and when it was taken.
@@ -282,7 +283,7 @@ impl Playback {
 }
 
 /// Where `id` is in the party's queue: at the index the playback names if it is there,
-/// otherwise the nearest after it (2.x's `partyQueueIndexOf`).
+/// otherwise the nearest after it (version 2's `partyQueueIndexOf`).
 pub fn queue_index(queue: &PartyQueue, playback: &Playback, id: &str) -> Option<usize> {
     let hint = if playback.queue_seq == queue.seq {
         playback.queue_index
@@ -309,7 +310,7 @@ pub fn queue_index(queue: &PartyQueue, playback: &Playback, id: &str) -> Option<
         .min_by_key(|&i| distance(i as i64))
 }
 
-/// Who joins, for a channel saved as `<login>:<page or own>`: as 2.x hashes it, so the
+/// Who joins, for a channel saved as `<login>:<page or own>`: as version 2 hashes it, so the
 /// same person is the same member in both apps.
 pub fn user_id(channel: &str) -> String {
     use sha2::{Digest, Sha256};

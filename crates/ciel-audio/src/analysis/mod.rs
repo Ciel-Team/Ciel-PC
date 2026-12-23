@@ -1,9 +1,9 @@
-//! What AutoMix knows about a song: Ciel Android's analyser (key, energy, phrases, a
-//! backup beat) and the two models both apps share (Beat This! for beats, open-unmix
-//! for the voice).
+//! What AutoMix needs to know about a song: Ciel Android's analyser (key, energy, phrases
+//! and a backup beat finder) and two models (Beat This! for beats, open-unmix for voice).
 //!
-//! The files here, apart from this one, come from AGPL-3.0 projects and keep that
-//! licence (`LICENSE-AGPL`); Ciel is GPL-3.0, which section 13 lets them join.
+//! The other files here come from AGPL-3.0 projects and keep that licence
+//! (`LICENSE-AGPL`). Ciel is GPL-3.0, and section 13 of both licences allows combining
+//! them.
 
 mod models;
 pub mod resample;

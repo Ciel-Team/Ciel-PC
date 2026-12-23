@@ -1,4 +1,4 @@
-//! A whole mix through the mixer: do the incoming song's beats land on the outgoing song's?
+//! Runs a whole mix through the mixer and checks that the two songs' beats line up.
 
 use std::sync::{
     Arc,
@@ -11,7 +11,7 @@ use crate::{
     mix::{Heard, Mixer, Order},
 };
 
-/// Clicks on one side only (0 left, 1 right) on a grid from `downbeat`, `seconds` long.
+/// Clicks on one side (0 left, 1 right) on a grid from `downbeat`, `seconds` long.
 fn clicks(side: usize, bpm: f64, downbeat: f64, seconds: f64) -> Vec<Frame> {
     let rate = f64::from(RATE);
     let beat = 60.0 / bpm;
@@ -100,7 +100,7 @@ fn a_blend_lands_the_incoming_beats_on_the_outgoing_ones() {
     mixer.fill(&mut out);
     let out: Vec<Frame> = out.chunks(2).map(|c| [c[0], c[1]]).collect();
     assert!((clock.seconds().unwrap() - plan.duration).abs() < 0.01);
-    // the second half of the blend, where both are clearly heard
+    // The second half of the blend, where both songs are clearly heard.
     let from_t = plan.mix_out + plan.duration / 2.0;
     let beats: Vec<f64> = onsets(&out, 0, 0.1)
         .into_iter()
@@ -184,7 +184,7 @@ fn the_mix_after_a_stretched_one_lands_on_the_beat_too() {
         let gaps = leaving.iter().map(|beat| (beat - t).abs());
         gaps.fold(f64::MAX, f64::min)
     };
-    // The ends may have a beat whose partner fell outside what was heard.
+    // The first or last beat's partner may fall outside what was recorded.
     let inside = &coming[1..coming.len() - 1];
     let worst = inside.iter().map(nearest).fold(0.0, f64::max);
     assert!(worst < 0.010, "{:.1} ms off", worst * 1000.0);

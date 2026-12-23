@@ -1,4 +1,4 @@
-//! What a song file says about itself: its name, singer, album, length and cover.
+//! What a song file says about itself: title, artist, album, length and cover.
 
 use std::{fs::File, path::Path};
 
@@ -24,7 +24,7 @@ pub struct Tags {
     pub has_cover: bool,
 }
 
-/// Reads only the start of the file, and its index.
+/// Reads only the start of the file and its index.
 pub fn tags(path: &Path) -> Result<Tags> {
     let mut reader = open(path)?;
     let mut tags = Tags::default();
@@ -39,7 +39,7 @@ pub fn tags(path: &Path) -> Result<Tags> {
     Ok(tags)
 }
 
-/// The front cover's file, PNG or JPEG as it was put in.
+/// The front cover image, PNG or JPEG, as stored.
 pub fn cover(path: &Path) -> Result<Option<Vec<u8>>> {
     let mut reader = open(path)?;
     let pictures: Vec<_> = revisions(reader.as_mut())
@@ -63,7 +63,8 @@ fn open(path: &Path) -> Result<Box<dyn FormatReader>> {
     read_container(stream)
 }
 
-/// Every revision, oldest first: `pop` never gives up the last one, so it comes from `current`.
+/// Every revision, oldest first. `pop` never removes the last one, so `current` supplies
+/// it.
 fn revisions(reader: &mut dyn FormatReader) -> Vec<MetadataRevision> {
     let mut metadata = reader.metadata();
     let mut all: Vec<_> = std::iter::from_fn(|| metadata.pop()).collect();
@@ -71,7 +72,7 @@ fn revisions(reader: &mut dyn FormatReader) -> Vec<MetadataRevision> {
     all
 }
 
-/// The first value found wins, as in 2.x.
+/// The first value found wins, as in version 2.
 fn read(revision: &MetadataRevision, tags: &mut Tags) {
     let tracks = revision.per_track.iter().map(|t| &t.metadata);
     for container in [&revision.media].into_iter().chain(tracks) {
