@@ -73,6 +73,12 @@ pub struct Look {
     pub multi: Vec<String>,
     pub reduce_motion: bool,
     pub reduce_blur: bool,
+    /// Icons take the accent, moving when it does; off, they are monochrome.
+    pub tint_icons: bool,
+    /// The button on the full player's cover that jumps to the song's best part.
+    pub best_part: bool,
+    /// Small covers are upscaled, and the song's Canvas is sharpened.
+    pub sharpen: bool,
     /// "simple" or "glassy": the full-screen player's backdrop and the controls everywhere.
     pub full_screen: String,
 }
@@ -120,6 +126,9 @@ impl Look {
             reduce_motion: saved["reduceMotion"] == true,
             // The name Ciel 3's first window used, with the opposite meaning.
             reduce_blur: saved["liquidGlass"] == false,
+            tint_icons: saved["tintIcons"] == true,
+            best_part: saved["bestPart"] != false,
+            sharpen: saved["artworkSharpening"] != false,
             full_screen: match saved["fullScreenTheme"] == "glassy" {
                 true => "glassy".into(),
                 false => "simple".into(),
@@ -138,6 +147,9 @@ impl Look {
         all["accentMulti"] = json!(self.multi.join(","));
         all["reduceMotion"] = json!(self.reduce_motion);
         all["liquidGlass"] = json!(!self.reduce_blur);
+        all["tintIcons"] = json!(self.tint_icons);
+        all["bestPart"] = json!(self.best_part);
+        all["artworkSharpening"] = json!(self.sharpen);
         all["fullScreenTheme"] = json!(self.full_screen);
         online.keep("look", all);
     }
@@ -145,18 +157,27 @@ impl Look {
     /// What fills accent buttons and switches. All but one colour are the phone's moving
     /// pictures.
     pub fn accent_fill(&self) -> String {
+        self.picture(false)
+            .map_or_else(|| "none".into(), |inside| accent_art::css(&inside))
+    }
+
+    /// The accent's moving picture, as the inside of an <svg>; one colour has none.
+    fn picture(&self, for_icons: bool) -> Option<String> {
         let base = match self.accent.as_str() {
+            // No colour chosen: grey paint would only dim the icons.
+            "neutral" if for_icons => return None,
             "neutral" => NEUTRAL_FILL,
             chosen => chosen,
         };
+        let (base, still) = (channels(base), self.reduce_motion);
         match self.accent_style.as_str() {
-            "gradient" => accent_art::gradient(channels(base), self.reduce_motion),
-            "mesh" => accent_art::mesh(channels(base), self.reduce_motion),
+            "gradient" => Some(accent_art::gradient(base, still, for_icons)),
+            "mesh" => Some(accent_art::mesh(base, still, for_icons)),
             "multi" => {
                 let colours: Vec<[u8; 3]> = self.multi.iter().map(|c| channels(c)).collect();
-                accent_art::multi(&colours, channels(base), self.reduce_motion)
+                Some(accent_art::multi(&colours, base, still, for_icons))
             }
-            _ => "none".into(),
+            _ => None,
         }
     }
 
@@ -173,6 +194,20 @@ impl Look {
                 self.accent
             );
         }
+        let paint = self
+            .tint_icons
+            .then(|| self.picture(true))
+            .map(|picture| picture.map(|inside| accent_art::tile(&inside)));
+        let (tint, pattern) = match paint {
+            None => (None, String::new()),
+            Some(None) => (Some("colour"), String::new()),
+            Some(Some(inside)) => (
+                Some("picture"),
+                format!(
+                    "<pattern id='ciel-tint' width='1' height='1' viewBox='0 0 100 100' preserveAspectRatio='none'>{inside}</pattern>"
+                ),
+            ),
+        };
         format!(
             "(() => {{
                 const root = document.documentElement;
@@ -194,6 +229,20 @@ impl Look {
                 root.toggleAttribute('data-reduce-blur', {blur});
                 root.toggleAttribute('data-reduce-motion', {motion});
                 root.toggleAttribute('data-glass', {glass});
+                root.toggleAttribute('data-crisp', {crisp});
+                // The pattern the tinted icons are painted with (see style/mod.rs).
+                let ink = document.getElementById('ciel-ink');
+                if (!ink) {{
+                    ink = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                    ink.id = 'ciel-ink';
+                    ink.setAttribute('aria-hidden', 'true');
+                    ink.style.cssText = 'position:absolute;width:0;height:0';
+                    (document.body || root).appendChild(ink);
+                }}
+                // The second is the sharpening the Canvas is shown through.
+                ink.innerHTML = {pattern} + `<filter id='ciel-crisp' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feConvolveMatrix order='3' kernelMatrix='0 -0.25 0 -0.25 2 -0.25 0 -0.25 0' preserveAlpha='true'/></filter>`;
+                const tint = {tint};
+                tint ? root.setAttribute('data-tint-icons', tint) : root.removeAttribute('data-tint-icons');
             }})();",
             theme = quoted(&self.theme),
             palette = quoted(&self.palette),
@@ -203,6 +252,9 @@ impl Look {
             blur = self.reduce_blur,
             motion = self.reduce_motion,
             glass = self.full_screen == "glassy",
+            crisp = self.sharpen,
+            pattern = quoted(&pattern),
+            tint = json!(tint),
         )
     }
 }
@@ -235,10 +287,26 @@ mod tests {
     }
 
     #[test]
+    fn tinted_icons_take_the_accent_s_picture_or_its_colour() {
+        let script = |saved: Value| Look::from(&saved).script();
+        assert!(script(Value::Null).contains("const tint = null;"));
+        assert!(script(json!({ "tintIcons": true })).contains("const tint = \"picture\";"));
+        assert!(script(json!({ "tintIcons": true })).contains("id='ciel-tint'"));
+        let one = script(json!({ "tintIcons": true, "accentStyle": "single" }));
+        assert!(one.contains("const tint = \"colour\";") && !one.contains("id='ciel-tint'"));
+        assert!(
+            script(json!({ "tintIcons": true, "accent": "neutral" }))
+                .contains("const tint = \"colour\";")
+        );
+    }
+
+    #[test]
     fn glassy_marks_the_whole_page() {
         let script = |theme| Look::from(&json!({ "fullScreenTheme": theme })).script();
         assert!(script("glassy").contains("toggleAttribute('data-glass', true)"));
         assert!(script("simple").contains("toggleAttribute('data-glass', false)"));
+        // Sharpening is on until it is switched off.
+        assert!(script("simple").contains("toggleAttribute('data-crisp', true)"));
     }
 
     #[test]

@@ -19,4 +19,7 @@ pub const CSS: &str = r#"
 [data-glass]:not([data-reduce-blur]) .ciel-scroll-search[data-variant=default][data-floating=true] input[type=search] { -webkit-backdrop-filter: blur(30px) saturate(2.4); backdrop-filter: blur(30px) saturate(2.4); }
 [data-glass] .glass-pill.rounded-pill { background-color: var(--glass-bar); box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 0 0 1px var(--glass-edge), 0 10px 40px var(--glassMaterialShadowColor); }
 [data-glass]:not([data-reduce-blur]) .glass-pill.rounded-pill { -webkit-backdrop-filter: blur(30px) saturate(2.4); backdrop-filter: blur(30px) saturate(2.4); }
+/* The pill on the full player's cover: the bar's glass, dark in either theme as its words are white. */
+[data-glass] .ciel-best-part { background-color: rgb(40 40 46 / .38); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), inset 0 0 0 1px rgb(255 255 255 / .22), 0 8px 24px rgb(0 0 0 / .3); text-shadow: 0 1px 3px rgb(0 0 0 / .55); }
+[data-glass]:not([data-reduce-blur]) .ciel-best-part { -webkit-backdrop-filter: blur(20px) saturate(2.4); backdrop-filter: blur(20px) saturate(2.4); }
 "#;

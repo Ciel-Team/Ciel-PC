@@ -11,6 +11,7 @@ use ciel_core::{
     connect::protocol::{ConnectTrack, Control, Load, State, queue_window},
     model::Track,
     player::{Move, Repeat, Source},
+    spotify,
 };
 
 use super::Engine;
@@ -104,6 +105,15 @@ impl Engine {
 
     /// The queue decided something: the phone is told instead.
     pub(super) fn follow_on_phone(&mut self, step: Move) {
+        // A Spotify song has to be found before the phone can be sent it.
+        if step == Move::Load
+            && let Some(entry) = self.queue.current()
+            && entry.track.video_id.starts_with(spotify::MARK)
+        {
+            self.loader.match_spotify(&entry.track);
+            self.problem = Some("Looking for this on YouTube Music…".into());
+            return;
+        }
         let ids = self.queue_ids();
         let Some(remote) = &mut self.remote else {
             return;

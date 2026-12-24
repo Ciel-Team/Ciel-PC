@@ -310,6 +310,7 @@ fn mixer_rows(heard: &Heard) -> Vec<Row> {
     let stream = heard.stream.as_ref();
     let mut blend = match (heard.mixing, heard.automix) {
         (true, _) => tr("AutoMix Loop Mix").to_owned(),
+        (false, Some(0.0)) => tr("Automix").to_owned(),
         (false, Some(bars)) => fill("AutoMix ({bars} bars)", &[("bars", &bars)]),
         (false, None) if heard.crossfade > 0.0 => format!("Crossfade ({}s)", heard.crossfade),
         _ => tr("Bypassed").to_owned(),

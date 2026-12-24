@@ -6,7 +6,7 @@ use ciel_core::{
     model::{Item, Kind, Layout, Track},
     player::Source,
 };
-use ciel_runtime::Runtime;
+use ciel_runtime::{Runtime, own_library};
 use dioxus::prelude::*;
 
 use crate::i18n::{fill, tr};
@@ -30,7 +30,7 @@ const SUBTITLE: &str = "truncate type-callout text-secondary";
 const OVERLAY: &str = "absolute inset-0 z-1 cursor-pointer rounded-[inherit]";
 const PLATTER: &str = "pointer-events-auto absolute bottom-2.5 left-2.5 grid size-[30px] place-items-center rounded-full bg-thin-material text-white group-hover/art:[backdrop-filter:saturate(180%)_blur(16px)] group-focus-visible/art:[backdrop-filter:saturate(180%)_blur(16px)] hover:bg-key-bg";
 const CARD_MORE: &str = "absolute top-2 right-2 z-3 grid size-7 place-items-center rounded-full bg-thin-material text-white opacity-0 transition-opacity duration-100 ease-in-out group-hover/art:opacity-100 group-hover/art:[backdrop-filter:saturate(180%)_blur(16px)] focus-visible:opacity-100 focus-visible:[backdrop-filter:saturate(180%)_blur(16px)] hover:bg-key-bg";
-const ROW_MORE: &str = "grid size-7 place-items-center rounded-full opacity-0 transition-[opacity,color] duration-100 ease-in-out [color:var(--artist-icon,var(--keyColor))] group-hover/track:opacity-100 focus-visible:opacity-100 hover:bg-quinary";
+const ROW_MORE: &str = "grid size-7 place-items-center rounded-full opacity-0 transition-[opacity,color] duration-100 ease-in-out [color:var(--artist-icon,var(--systemPrimary))] group-hover/track:opacity-100 focus-visible:opacity-100 hover:bg-quinary";
 
 /// Set around an add-on's row: picking a song plays the row from there, as the phone does.
 #[derive(Clone)]
@@ -185,6 +185,13 @@ pub fn Tile(item: Item) -> Element {
 /// A cover with its name under it: square, round or wide.
 #[component]
 pub fn Card(item: Item, layout: Layout) -> Element {
+    let runtime = use_runtime();
+    let mut item = item;
+    if item.kind == Kind::Playlist
+        && let Some(look) = own_library::look(runtime.online(), &item.id)
+    {
+        look.dress_card(&mut item);
+    }
     let nav = use_nav();
     let menu = use_menu();
     let asked = item.track();

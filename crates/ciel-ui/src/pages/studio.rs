@@ -18,7 +18,7 @@ use crate::{
     nav::{Route, use_nav},
     pages::settings::kit::{PRIMARY_BUTTON, SECONDARY_BUTTON},
     state::use_runtime,
-    ui::{dialog::FIELD, header::PageHeader},
+    ui::{dialog::FIELD, header::PageHeader, suggestions::Suggestions},
 };
 
 #[component]
@@ -183,6 +183,10 @@ pub fn Studio() -> Element {
                     onclick: move |_| read.call(()),
                     {tr("Make Playlist")}
                 }
+            }
+            Suggestions {
+                options: studio::sentences(&prompt(), &[], &[]),
+                onpick: move |text| prompt.set(text),
             }
             if !notes.is_empty() {
                 p { class: "type-callout text-secondary", "{notes}" }

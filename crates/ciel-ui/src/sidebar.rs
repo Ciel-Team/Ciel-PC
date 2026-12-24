@@ -18,7 +18,7 @@ const NAV: &str = "glass-pill ciel-glass-sidebar ciel-sidebar absolute inset-y-0
 
 const ITEM: &str = "ciel-nav-item group flex h-10 items-center gap-3 mb-0.5 px-2.5 py-1 rounded-[11px] type-body-reduced text-primary transition-[background-color] duration-150 hover:bg-quinary aria-[current=page]:bg-[color-mix(in_srgb,var(--systemPrimary)_10%,transparent)] cursor-pointer";
 
-const ICON: &str = "inline-grid size-6 flex-none place-items-center transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))] group-aria-[current=page]:[color:var(--artist-icon,var(--keyColor))]";
+const ICON: &str = "inline-grid size-6 flex-none place-items-center transition-colors duration-200 [color:var(--artist-icon,var(--systemPrimary))]";
 
 const LABEL: &str = "sidebar-label min-w-0 truncate";
 

@@ -72,6 +72,7 @@ pub fn playlist(ask: impl Fn(&str, Value) -> Result<Value>, id: &str) -> Result<
     let cover = widest(&about["images"]["items"][0]["sources"]);
     let owner = word(&about["ownerV2"]["data"]["name"]);
     let page = ListPage {
+        owned: false,
         id: format!("{MARK}{id}"),
         title: word(&about["name"]).unwrap_or(name).to_owned(),
         subtitle: "Spotify Playlist".into(),

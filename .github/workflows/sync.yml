@@ -34,4 +34,4 @@ jobs:
           esac
           git clone --bare "https://x-access-token:${TOKEN}@github.com/${SOURCE}.git" source.git
           git -C source.git push --porcelain "https://x-access-token:${TOKEN}@github.com/${twin}.git" \
-            'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
+            'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*' '^refs/tags/nightly-*'

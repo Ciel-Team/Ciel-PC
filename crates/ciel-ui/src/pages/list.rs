@@ -4,25 +4,26 @@ use std::sync::Arc;
 
 use ciel_core::{
     links::{self, Preview},
-    model::{ListPage, Removal, Track},
+    model::{ListPage, Track},
     player::SourceKind,
 };
 use ciel_runtime::own_library;
 use dioxus::prelude::*;
 
+use super::kept::Kept;
 use crate::i18n::{fill, tr};
 use crate::{
     actions,
     icons::Icon,
-    load::{Load, use_page},
+    load::{Kept as Cache, Load, use_page},
     nav::use_nav,
     state::{SavedChanged, use_runtime},
     ui::{
         album_actions::{AlbumActions, Order, matching, sorted},
-        detail::{CIRCLE, DetailHeader, FOOTER, PILL},
+        detail::{DeletePlaylist, DetailHeader, FOOTER},
         motion::{Moving, Of},
         shelf::ShelfRow,
-        states::{Empty, Failed, Loading},
+        states::{Failed, Loading},
         tint::{use_artwork_color, use_page_tint},
         toast::use_toasts,
         tracks::TrackList,
@@ -54,93 +55,49 @@ pub fn Playlist(id: String) -> Element {
     }
 }
 
-/// A playlist kept on this computer.
-#[component]
-fn Kept(id: String) -> Element {
-    let runtime = use_runtime();
-    let nav = use_nav();
-    let mut confirming = use_signal(|| false);
-    // Read again after a song is taken out.
-    let changed = use_context::<SavedChanged>().0;
-    changed();
-    let Some(list) = own_library::playlist(runtime.online(), &id) else {
-        return rsx! { Empty { title: "This playlist is gone", detail: "" } };
-    };
-    let tracks: Vec<Track> = list
-        .songs
-        .iter()
-        .map(|song| Track {
-            removal: Some(Removal {
-                playlist_id: id.clone(),
-                set_video_id: song.video_id.clone(),
-            }),
-            ..song.clone()
-        })
-        .collect();
-    let page = Arc::new(ListPage {
-        id: id.clone(),
-        title: list.title.clone(),
-        subtitle: "On this computer".into(),
-        meta: format!("Songs: {}", tracks.len()),
-        description: None,
-        thumbnail: list.card().thumbnail,
-        artists: Vec::new(),
-        explicit: false,
-        library: None,
-        tracks: Vec::new(),
-        playlist_id: None,
-        more: Vec::new(),
-    });
-    let from = actions::source(&list.title, SourceKind::Playlist, Some(&id));
-    rsx! {
-        DetailHeader {
-            page,
-            tracks: tracks.clone(),
-            from: from.clone(),
-            extra: rsx! {
-                button {
-                    r#type: "button",
-                    class: if confirming() { PILL } else { CIRCLE },
-                    "aria-label": "Delete playlist",
-                    title: "Delete playlist",
-                    onblur: move |_| confirming.set(false),
-                    onclick: move |_| {
-                        if !*confirming.peek() {
-                            confirming.set(true);
-                            return;
-                        }
-                        own_library::delete(runtime.online(), &id);
-                        nav.back();
-                    },
-                    Icon { name: "Xmark", size: 16 }
-                    if confirming() {
-                        span { "Delete Playlist" }
-                    }
-                }
-            },
-        }
-        if tracks.is_empty() {
-            Empty { title: "No songs yet", detail: "Add songs from any song’s menu." }
-        } else {
-            TrackList { tracks, source: from }
-        }
-    }
-}
-
 #[component]
 fn Fetched(id: String) -> Element {
+    let runtime = use_runtime();
+    let cache = use_context::<Cache>();
+    let mut changed = use_context::<SavedChanged>().0;
     let key = format!("playlist {id}");
-    let (page, again) = use_page(key, move |online| {
+    let (page, again) = use_page(key.clone(), move |online| {
         let part = online.youtube()?.playlist(&id)?;
         Ok((Arc::new(part.data), part.next))
     });
+    // The pages kept from before still show what was there.
+    let forget = use_callback(move |()| {
+        cache.borrow_mut().remove(&key);
+        cache.borrow_mut().remove("library Playlists");
+    });
+    let edited = use_callback(move |account: bool| {
+        if account {
+            forget.call(());
+            again.call(());
+        }
+        changed += 1;
+    });
+    // Read so a new name or cover shows at once.
+    changed();
     rsx! {
         match page {
             Load::Waiting => rsx! { Loading {} },
             Load::Failed(why) => rsx! { Failed { why: why.to_string(), again } },
-            Load::Ready(page) => rsx! {
-                List { key: "{page.0.id}", page: page.0.clone(), next: page.1.clone() }
-            },
+            Load::Ready(part) => {
+                let mut page = part.0.clone();
+                if let Some(look) = own_library::look(runtime.online(), &page.id) {
+                    look.dress(Arc::make_mut(&mut page));
+                }
+                rsx! {
+                    List {
+                        key: "{page.id}",
+                        page,
+                        next: part.1.clone(),
+                        onedit: edited,
+                        onchanged: forget,
+                    }
+                }
+            }
         }
     }
 }
@@ -220,18 +177,35 @@ fn Record(page: ReadSignal<Arc<ListPage>>) -> Element {
     }
 }
 
+/// Moves the row at `from` to `to`, and gives the one it now sits before.
+fn moved<T>(rows: &mut Vec<T>, from: usize, to: usize) -> Option<&T> {
+    let row = rows.remove(from);
+    rows.insert(to, row);
+    rows.get(to + 1)
+}
+
 /// Playlist, loading more as you scroll.
 #[component]
-fn List(page: ReadSignal<Arc<ListPage>>, next: Option<String>) -> Element {
+fn List(
+    page: ReadSignal<Arc<ListPage>>,
+    next: Option<String>,
+    onedit: EventHandler<bool>,
+    /// The account's copy changed: deleted, or put in another order.
+    onchanged: EventHandler<()>,
+) -> Element {
     let runtime = use_runtime();
     let toasts = use_toasts();
+    let nav = use_nav();
+    let mut deleting = use_signal(|| false);
+    // Rows dragged here, in turn, over the order the page came in.
+    let mut moves = use_signal(Vec::<(usize, usize)>::new);
     let mut rest = use_signal(Vec::new);
     let mut token = use_signal(|| next);
     let mut busy = use_signal(|| false);
     let mut failed = use_signal(|| false);
     use_page_tint(use_artwork_color(page().thumbnail.clone()));
     let load = use_callback({
-        let runtime = runtime;
+        let runtime = runtime.clone();
         move |()| {
             let Some(asked) = token.peek().clone() else {
                 return;
@@ -267,6 +241,72 @@ fn List(page: ReadSignal<Arc<ListPage>>, next: Option<String>) -> Element {
     let page_now = page();
     let mut tracks = page_now.tracks.clone();
     tracks.extend(rest.read().iter().cloned());
+    for &(start, end) in moves.read().iter() {
+        moved(&mut tracks, start, end);
+    }
+    let owned = page_now.owned;
+    let reorder = use_callback({
+        let runtime = runtime.clone();
+        let tracks = tracks.clone();
+        move |(start, end): (usize, usize)| {
+            let mut order = tracks.clone();
+            let next = moved(&mut order, start, end).cloned();
+            // shortcut: with more songs still to load, the last row shown is not the end,
+            // so nothing is dropped there until they have.
+            if next.is_none() && token.peek().is_some() {
+                return;
+            }
+            let Some(row) = order[end].removal.clone() else {
+                return;
+            };
+            let before = next.and_then(|track| track.removal.clone());
+            moves.write().push((start, end));
+            let online = runtime.online().clone();
+            spawn(async move {
+                let done = tokio::task::spawn_blocking(move || {
+                    let before = before.as_ref().map(|b| b.set_video_id.as_str());
+                    let youtube = online.youtube()?;
+                    youtube.move_in_playlist(&row.playlist_id, &row.set_video_id, before)
+                });
+                match done.await {
+                    Ok(Ok(())) => onchanged.call(()),
+                    _ => {
+                        moves.write().pop();
+                        toasts.say(tr("Couldn’t change the playlist"));
+                    }
+                }
+            });
+        }
+    });
+    let delete = use_callback({
+        let runtime = runtime.clone();
+        move |()| {
+            deleting.set(true);
+            let (online, id) = (runtime.online().clone(), page.peek().id.clone());
+            spawn(async move {
+                let done = tokio::task::spawn_blocking(move || {
+                    online.youtube()?.delete_playlist(&id)?;
+                    // A cover chosen for it goes with it.
+                    let gone = own_library::Look {
+                        id,
+                        ..Default::default()
+                    };
+                    own_library::set_look(&online, gone);
+                    anyhow::Ok(())
+                });
+                match done.await {
+                    Ok(Ok(())) => {
+                        onchanged.call(());
+                        nav.back();
+                    }
+                    _ => {
+                        deleting.set(false);
+                        toasts.say(tr("Couldn’t delete the playlist"));
+                    }
+                }
+            });
+        }
+    });
     let from = actions::source(&page_now.title, SourceKind::Playlist, Some(&page_now.id));
     let shared = page_now.clone();
     let first = tracks.first().and_then(|t| t.thumbnail.clone());
@@ -275,6 +315,7 @@ fn List(page: ReadSignal<Arc<ListPage>>, next: Option<String>) -> Element {
             page,
             tracks: tracks.clone(),
             from: from.clone(),
+            onedit,
             extra: rsx! {
                 button {
                     r#type: "button",
@@ -284,7 +325,8 @@ fn List(page: ReadSignal<Arc<ListPage>>, next: Option<String>) -> Element {
                     onclick: move |_| {
                         let by = shared.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
                         // A generated mosaic is not a real cover; use the first song's.
-                        let cover = shared.thumbnail.clone().filter(|c| !c.contains("/pl_c/"));
+                        // A cover chosen here has no address to share.
+                        let cover = shared.thumbnail.clone().filter(|c| c.starts_with("https://") && !c.contains("/pl_c/"));
                         let art = cover.or_else(|| first.clone()).unwrap_or_default();
                         let about = Preview { title: &shared.title, by: &by, art: &art, album: "" };
                         if let Some(link) = links::share("playlist", &shared.id, about) {
@@ -294,9 +336,16 @@ fn List(page: ReadSignal<Arc<ListPage>>, next: Option<String>) -> Element {
                     },
                     Icon { name: "SquareAndArrowUp", size: 17 }
                 }
+                if owned {
+                    DeletePlaylist { disabled: deleting(), onconfirm: delete }
+                }
             },
         }
-        TrackList { tracks: tracks.clone(), source: from }
+        TrackList {
+            tracks: tracks.clone(),
+            source: from,
+            onmove: owned.then_some(reorder),
+        }
         if token().is_some() {
             div {
                 class: "flex justify-center py-5 type-callout text-secondary",
@@ -312,5 +361,19 @@ fn List(page: ReadSignal<Arc<ListPage>>, next: Option<String>) -> Element {
         footer { class: FOOTER,
             p { "{page_now.meta}" }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::moved;
+
+    #[test]
+    fn a_dragged_row_lands_where_it_was_dropped() {
+        let mut rows = vec!['a', 'b', 'c'];
+        assert_eq!(moved(&mut rows, 0, 2), None);
+        assert_eq!(rows, ['b', 'c', 'a']);
+        assert_eq!(moved(&mut rows, 2, 0), Some(&'b'));
+        assert_eq!(rows, ['a', 'b', 'c']);
     }
 }

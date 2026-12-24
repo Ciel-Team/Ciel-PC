@@ -2,6 +2,7 @@
 //! queue beside.
 
 mod art;
+mod best;
 mod column;
 mod controls;
 mod details;
@@ -23,7 +24,7 @@ use crate::i18n::tr;
 use crate::{
     look::Looks,
     nav::use_nav,
-    panel::{Lyrics, Panels, UpNext},
+    panel::{Lyrics, Panels, Side, UpNext},
     state::Heard,
 };
 
@@ -31,6 +32,8 @@ pub use morph::SCRIPT;
 
 /// How long the pointer rests before a playing music video hides its controls.
 const IDLE: Duration = Duration::from_secs(3);
+/// How long the lyrics or Up Next take to ease away.
+const EASE: Duration = Duration::from_millis(500);
 
 /// The player stays briefly after closing while it shrinks away.
 #[component]
@@ -71,6 +74,8 @@ fn Stage(closing: bool) -> Element {
     pull::use_pull_down();
     use_leave();
     let side = (panels.side)();
+    let panel = use_lingering(panels);
+    let leaving = side.is_none().then_some("true");
     let now = heard.now.read().clone();
     let Some(track) = now.track else {
         return rsx! {};
@@ -79,7 +84,6 @@ fn Stage(closing: bool) -> Element {
     let video = picture.is_some() && watched.read().as_ref() == Some(&track.video_id);
     let glassy = look.read().full_screen == "glassy";
     let layout = Layout::new(video, side, now.playing, idle(), glassy);
-    let (lyrics, up_next) = (layout.lyrics, layout.up_next);
     rsx! {
         div { class: "ciel-full-dim pointer-events-none fixed inset-0 z-[calc(var(--z-contextual-menus)-3)] bg-black opacity-0 transition-opacity duration-150 delay-350", "aria-hidden": "true" }
         div { class: "ciel-full-player fixed inset-0 z-[calc(var(--z-contextual-menus)-2)] isolate overflow-hidden text-primary [contain:strict] [transform:translate3d(0,0,0)]",
@@ -87,6 +91,10 @@ fn Stage(closing: bool) -> Element {
             "aria-modal": "true",
             "aria-label": tr("Now Playing"),
             tabindex: "-1",
+            // Keys, Escape among them, reach the app only while focus is inside it.
+            onmounted: move |event| async move {
+                let _ = event.set_focus(true).await;
+            },
             "data-full-screen": "true",
             "data-closing": closing.then_some("true"),
             class: if closing { "pointer-events-none" },
@@ -96,18 +104,24 @@ fn Stage(closing: bool) -> Element {
             onpointerdown: move |_| wake.call(()),
             onkeydown: move |_| wake.call(()),
             Behind { theater: layout.theater, song: track.video_id.clone(), cover: cover(), thumbnail: track.thumbnail.clone() }
-            Top { layout: layout.clone(), song: track.video_id.clone(), picture, watched }
+            Top { layout: layout.clone(), picture: picture.clone() }
             div { class: layout.body(),
                 "data-lyrics": layout.two_columns().then_some("true"),
-                Column { layout: layout.clone(), track: track.clone(), playing: now.playing }
-                if lyrics && !video {
+                Column { layout: layout.clone(), track: track.clone(), playing: now.playing,
+                    film: picture.as_ref().map(|_| watched),
+                }
+                if panel == Some(Side::Lyrics) && !video {
                     section { class: "flex min-h-0 self-stretch [contain:layout_style] md:pl-6", "aria-label": tr("Lyrics"),
+                        "data-fs-side": "true",
+                        "data-leaving": leaving,
                         Lyrics { full: true }
                     }
                 }
-                if up_next {
-                    section { class: "flex min-h-0 flex-col self-stretch [contain:layout_style] [mask-image:linear-gradient(180deg,#000_calc(100%-80px),transparent)] animate-column-in",
+                if panel == Some(Side::UpNext) {
+                    section { class: "flex min-h-0 flex-col self-stretch [contain:layout_style] [mask-image:linear-gradient(180deg,#000_calc(100%-80px),transparent)]",
                         "aria-label": tr("Up Next"),
+                        "data-fs-side": "true",
+                        "data-leaving": leaving,
                         UpNext {}
                     }
                 }
@@ -141,6 +155,24 @@ fn use_resting() -> (Signal<bool>, Callback<()>) {
     });
     use_hook(move || wake.call(()));
     (idle, wake)
+}
+
+/// The side panel to draw: still the last one for a moment after it is closed.
+fn use_lingering(panels: Panels) -> Option<Side> {
+    let mut last = use_signal(|| None);
+    use_effect(move || match (panels.side)() {
+        Some(side) => last.set(Some(side)),
+        None if last.peek().is_some() => {
+            spawn(async move {
+                tokio::time::sleep(EASE).await;
+                if panels.side.peek().is_none() {
+                    last.set(None);
+                }
+            });
+        }
+        None => {}
+    });
+    (panels.side)().or(last())
 }
 
 /// Closes the player when there is nothing to show or it is in the way.

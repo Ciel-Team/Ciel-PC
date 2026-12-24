@@ -18,6 +18,7 @@ use crate::{
         art::Art,
         cards::PlayingIndicator,
         controls::{ArtistLinks, ExplicitBadge},
+        edit_playlist::EditPlaylist,
         header::BackButton,
         toast::use_toasts,
     },
@@ -43,6 +44,9 @@ pub fn DetailHeader(
     /// At the far end of the row.
     #[props(default)]
     actions: Option<Element>,
+    /// Given for a playlist: yours, or saved to your library, can be changed.
+    #[props(default)]
+    onedit: Option<EventHandler<bool>>,
 ) -> Element {
     let runtime = use_runtime();
     let heard = use_context::<Heard>();
@@ -50,6 +54,7 @@ pub fn DetailHeader(
     let (kind, can_play) = (from.kind, !tracks.is_empty());
     let [playing_it, shuffling] = [(); 2].map(|()| (runtime.clone(), tracks.clone(), from.clone()));
     let page = page();
+    let local = page.id.starts_with(own_library::PLAYLIST);
     let current = {
         let (entries, at) = &*heard.queue.read();
         let source = entries.get(*at).and_then(|entry| entry.source.as_ref());
@@ -120,8 +125,11 @@ pub fn DetailHeader(
                     span { {tr("Play")} }
                 }
                 // A playlist of this computer's is in the library already.
-                if !page.id.starts_with(own_library::PLAYLIST) {
-                    Keep { page: page, kind }
+                if !local {
+                    Keep { page: page.clone(), kind, onedit: onedit.filter(|_| !page.owned) }
+                }
+                if let Some(onsaved) = onedit.filter(|_| local || page.owned) {
+                    EditPlaylist { page: page.clone(), onsaved }
                 }
                 {extra}
                 if actions.is_some() {
@@ -132,9 +140,40 @@ pub fn DetailHeader(
     }
 }
 
+/// Deletes a playlist. It asks once more first.
+#[component]
+pub fn DeletePlaylist(#[props(default)] disabled: bool, onconfirm: EventHandler<()>) -> Element {
+    let mut confirming = use_signal(|| false);
+    rsx! {
+        button {
+            r#type: "button",
+            class: if confirming() { PILL } else { CIRCLE },
+            "aria-label": tr("Delete playlist"),
+            title: tr("Delete playlist"),
+            disabled,
+            onblur: move |_| confirming.set(false),
+            onclick: move |_| {
+                if !*confirming.peek() {
+                    confirming.set(true);
+                    return;
+                }
+                onconfirm.call(());
+            },
+            Icon { name: "Xmark", size: 16 }
+            if confirming() {
+                span { {tr("Delete Playlist")} }
+            }
+        }
+    }
+}
+
 /// Adds the list to the library: the account's when signed in, else this computer's.
 #[component]
-fn Keep(page: ReadSignal<Arc<ListPage>>, kind: SourceKind) -> Element {
+fn Keep(
+    page: ReadSignal<Arc<ListPage>>,
+    kind: SourceKind,
+    onedit: Option<EventHandler<bool>>,
+) -> Element {
     let runtime = use_runtime();
     let toasts = use_toasts();
     let signed_in = runtime.online().cookies().is_some();
@@ -204,6 +243,11 @@ fn Keep(page: ReadSignal<Arc<ListPage>>, kind: SourceKind) -> Element {
             disabled: busy(),
             onclick: toggle,
             Icon { name: glyph, size: 18 }
+        }
+        if saved && kind == SourceKind::Playlist {
+            if let Some(onsaved) = onedit {
+                EditPlaylist { page: page(), onsaved }
+            }
         }
     }
 }

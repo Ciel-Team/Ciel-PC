@@ -35,6 +35,8 @@ pub fn Mark(brand: Brand, size: u32) -> Element {
             view_box: "-3 -3 30 30",
             fill: "currentColor",
             "aria-hidden": "true",
+            // Appearance -> Tint icons colours it with the icons beside it.
+            "data-symbol": "brand",
             path { d: path(brand) }
         }
     }

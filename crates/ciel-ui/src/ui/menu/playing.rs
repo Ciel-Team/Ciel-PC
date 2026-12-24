@@ -1,14 +1,17 @@
 //! Extra items in the player's menu: mini player, other version, settings, log and AI
 //! report.
 
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+
 use ciel_core::{ai_music, choices, model::Track, youtube::Version as OtherCut};
 use ciel_runtime::player::tracklog;
-use dioxus::{core::spawn_forever, prelude::*};
+use dioxus::{core::spawn_forever, desktop::tao::window::Fullscreen, prelude::*};
 
 use super::Page;
 use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
+    panel::Panels,
     player::{MiniMode, MixOpen},
     state::{Heard, use_runtime},
     ui::{
@@ -25,10 +28,43 @@ fn video_of(track: &Track, found: Option<&Found>) -> bool {
     found.map_or(track.album.is_none(), |(video, _)| *video)
 }
 
+/// Set while the window is full screen because of the menu.
+static FILLED: AtomicBool = AtomicBool::new(false);
+
+/// Leaves a full screen the menu entered, and no other.
+pub fn leave_full_screen() {
+    if FILLED.swap(false, Relaxed) {
+        dioxus::desktop::window().window.set_fullscreen(None);
+    }
+}
+
+/// The full player's row that fills the screen and gives it back.
+#[component]
+fn FillScreen(onclose: EventHandler<()>) -> Element {
+    let window = dioxus::desktop::window();
+    let filling = window.window.fullscreen().is_some();
+    let (label, symbol) = match filling {
+        true => (tr("Exit full screen"), "ArrowDownRightAndArrowUpLeft"),
+        false => (tr("Enter full screen"), "ArrowUpLeftAndArrowDownRight"),
+    };
+    rsx! {
+        MenuItem {
+            symbol,
+            onselect: move |()| {
+                onclose.call(());
+                FILLED.store(!filling, Relaxed);
+                window.window.set_fullscreen((!filling).then_some(Fullscreen::Borderless(None)));
+            },
+            "{label}"
+        }
+    }
+}
+
 /// The rows under the quick actions.
 #[component]
 pub fn Top(track: Track, onclose: EventHandler<()>) -> Element {
     let mini = use_context::<MiniMode>();
+    let panels = use_context::<Panels>();
     let runtime = use_runtime();
     let youtube = ciel_runtime::player::local::is_youtube(&track.video_id);
     // In a party everyone hears the same cut.
@@ -63,6 +99,9 @@ pub fn Top(track: Track, onclose: EventHandler<()>) -> Element {
                 mini.open();
             },
             {tr("Open mini player")}
+        }
+        if *panels.full.peek() {
+            FillScreen { onclose }
         }
         if version || copy {
             MenuSeparator {}
@@ -152,7 +191,7 @@ fn Version(track: Track, found: Option<Found>, onclose: EventHandler<()>) -> Ele
         (false, true) => tr("Convert to Audio"),
         (false, false) => tr("Convert to Video"),
     };
-    let symbol = if video { "MusicNote" } else { tr("Video") };
+    let symbol = if video { "MusicNote" } else { "Video" };
     rsx! {
         MenuItem {
             symbol,

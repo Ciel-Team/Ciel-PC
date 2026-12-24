@@ -44,6 +44,33 @@ impl YouTube {
         }
     }
 
+    /// Renames a playlist of the account's own, or changes its words. `None` leaves one as it is.
+    pub fn describe_playlist(
+        &self,
+        playlist_id: &str,
+        name: Option<&str>,
+        about: Option<&str>,
+    ) -> Result<()> {
+        self.edit(playlist_id, described(name, about))
+    }
+
+    pub fn delete_playlist(&self, playlist_id: &str) -> Result<()> {
+        self.must_be_signed_in()?;
+        let id = playlist_id.strip_prefix("VL").unwrap_or(playlist_id);
+        self.call("playlist/delete", json!({ "playlistId": id }))?;
+        Ok(())
+    }
+
+    /// Puts a row before another, or at the end.
+    pub fn move_in_playlist(
+        &self,
+        playlist_id: &str,
+        row: &str,
+        before: Option<&str>,
+    ) -> Result<()> {
+        self.edit(playlist_id, vec![moved(row, before)])
+    }
+
     pub fn remove_from_playlist(&self, video_id: &str, row: &Removal) -> Result<()> {
         let remove = json!({
             "action": "ACTION_REMOVE_VIDEO",
@@ -81,6 +108,23 @@ impl YouTube {
     }
 }
 
+fn moved(row: &str, before: Option<&str>) -> Value {
+    let mut action = json!({ "action": "ACTION_MOVE_VIDEO_BEFORE", "setVideoId": row });
+    if let Some(before) = before {
+        action["movedSetVideoIdSuccessor"] = before.into();
+    }
+    action
+}
+
+fn described(name: Option<&str>, about: Option<&str>) -> Vec<Value> {
+    let name =
+        name.map(|name| json!({ "action": "ACTION_SET_PLAYLIST_NAME", "playlistName": name }));
+    let about = about.map(|about| {
+        json!({ "action": "ACTION_SET_PLAYLIST_DESCRIPTION", "playlistDescription": about })
+    });
+    name.into_iter().chain(about).collect()
+}
+
 /// Songs get into "Liked Music" by being liked, so it isn't offered.
 fn options(reply: &Value) -> Vec<Named> {
     let rows = find_all(reply, "playlistAddToOptionRenderer").into_iter();
@@ -95,6 +139,19 @@ fn options(reply: &Value) -> Vec<Named> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unchanged_description_is_never_sent() {
+        let actions = described(Some("Mine"), None);
+        assert_eq!(actions.len(), 1);
+        assert_eq!(actions[0]["playlistName"], "Mine");
+    }
+
+    #[test]
+    fn a_row_moved_to_the_end_names_no_successor() {
+        assert_eq!(moved("a", Some("b"))["movedSetVideoIdSuccessor"], "b");
+        assert!(moved("a", None).get("movedSetVideoIdSuccessor").is_none());
+    }
 
     #[test]
     fn offers_every_playlist_but_liked_music() {

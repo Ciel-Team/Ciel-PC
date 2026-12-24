@@ -185,6 +185,10 @@ impl Engine {
             return;
         };
         let id = &track.video_id;
+        // The song after is looked up early too, to be ready for a blend.
+        if let Some(next) = self.queue.upcoming() {
+            self.loader.match_spotify(next);
+        }
         self.reporter.finish();
         (self.playing, self.finished, self.from) = (true, false, from);
         (self.problem, self.skip_at) = (None, None);

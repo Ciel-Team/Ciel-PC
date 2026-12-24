@@ -8,7 +8,9 @@ use std::{path::Path, time::Duration};
 use ciel_core::pictures::sized;
 use dioxus::{
     desktop::{
-        DesktopContext, LogicalPosition, LogicalSize, Window, WindowBuilder, WindowConfig, window,
+        DesktopContext, LogicalPosition, LogicalSize, Window, WindowBuilder, WindowConfig,
+        tao::event::{Event, WindowEvent},
+        use_wry_event_handler, window,
     },
     prelude::*,
 };
@@ -21,15 +23,19 @@ use super::{lcd::use_art, small_window};
 use crate::i18n::tr;
 use crate::{
     app_icon, icons,
+    look::Look,
     panel::Side,
     state::{Heard, use_runtime},
     style,
 };
 
 const WIDTH: f64 = 420.0;
+/// Also the card's height in the window's styles.
 const HEIGHT: f64 = 198.0;
 /// With Up Next or the lyrics above the controls.
 const TALL: f64 = 428.0;
+/// The window's height as it opens. On Windows it stays tall and is cut down to size.
+const OPENS: f64 = if cfg!(windows) { TALL } else { HEIGHT };
 
 #[derive(Clone, Copy)]
 pub struct MiniMode {
@@ -67,16 +73,23 @@ pub fn Mini() -> Element {
 #[component]
 fn Desk() -> Element {
     let mode = use_context::<MiniMode>();
-    let profile = use_runtime().online().profile().to_owned();
+    let runtime = use_runtime();
+    let profile = runtime.online().profile().to_owned();
+    let look = Look::read(runtime.online());
     // Read here, because inside the mini player `window()` is the mini one.
     let Main(main) = use_context_provider(|| Main(window()));
-    let config = config(&main, *mode.at.peek(), &profile);
+    let config = config(&main, *mode.at.peek(), &profile, &look);
     rsx! {
         Window { config, onclose: move |()| mode.close(&main), Small {} }
     }
 }
 
-fn config(main: &DesktopContext, at: Option<(f64, f64)>, profile: &Path) -> WindowConfig {
+fn config(
+    main: &DesktopContext,
+    at: Option<(f64, f64)>,
+    profile: &Path,
+    look: &Look,
+) -> WindowConfig {
     // The first time, the bottom right of the main screen.
     let corner = || {
         let screen = main.window.primary_monitor()?;
@@ -86,12 +99,12 @@ fn config(main: &DesktopContext, at: Option<(f64, f64)>, profile: &Path) -> Wind
         // shortcut: the window library has no work area; 48 px clears the taskbar.
         Some((
             origin.x + size.width - WIDTH - 24.0,
-            origin.y + size.height - HEIGHT - 72.0,
+            origin.y + size.height - OPENS - 72.0,
         ))
     };
     let mut frame = WindowBuilder::new()
         .with_title(tr("Ciel Mini Player"))
-        .with_inner_size(LogicalSize::new(WIDTH, HEIGHT))
+        .with_inner_size(LogicalSize::new(WIDTH, OPENS))
         .with_decorations(false)
         .with_transparent(true)
         .with_always_on_top(true)
@@ -103,13 +116,20 @@ fn config(main: &DesktopContext, at: Option<(f64, f64)>, profile: &Path) -> Wind
     #[cfg(windows)]
     {
         use dioxus::desktop::tao::platform::windows::WindowBuilderExtWindows;
-        frame = frame.with_skip_taskbar(true).with_undecorated_shadow(false);
+        // Cut to a part, the window gets Windows' old title bar painted behind the page.
+        // Without a surface of its own there is nothing to paint it on.
+        frame = frame
+            .with_skip_taskbar(true)
+            .with_undecorated_shadow(false)
+            .with_no_redirection_bitmap(true);
     }
     let page = format!(
         "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">\
-         <title>Ciel Mini Player</title><style>{}</style><script>{}</script></head>\
+         <title>Ciel Mini Player</title><style>{}{}</style><script>{}</script><script>{}</script></head>\
          <body><div id=\"root\"></div></body></html>",
         style::MINI,
+        style::TINT,
+        look.script(),
         icons::SCRIPT
     );
     small_window(frame, page, profile)
@@ -122,12 +142,37 @@ fn place(window: &DesktopContext) -> Option<(f64, f64)> {
     Some((at.x, at.y))
 }
 
-/// Makes the window taller or shorter, keeping its bottom edge in place.
-fn resize(height: f64) {
-    let small = window();
+/// Makes room above the controls for a panel, or takes it away. The bottom edge stays put.
+#[cfg(windows)]
+fn room(small: &DesktopContext, tall: bool) {
+    use ciel_platform::shell::screen::{Area, show_only};
+    use dioxus::desktop::tao::platform::windows::WindowExtWindows;
+    // Moving and then growing the window showed as a jump, so it keeps its size. What is
+    // cut away is not drawn and lets clicks through.
+    let size = small.window.inner_size();
+    let cut = ((TALL - HEIGHT) * small.window.scale_factor()).round() as i32;
+    let part = (!tall).then_some(Area {
+        x: 0,
+        y: cut,
+        width: size.width as i32,
+        height: size.height as i32 - cut,
+    });
+    show_only(small.window.hwnd(), part);
+    // Near the top of the screen the panel would be off it.
+    if tall && let Some((x, y)) = place(small).filter(|(_, y)| *y < 0.0) {
+        small
+            .window
+            .set_outer_position(LogicalPosition::new(x, y.max(0.0)));
+    }
+}
+
+/// Makes room above the controls for a panel, or takes it away. The bottom edge stays put.
+#[cfg(not(windows))]
+fn room(small: &DesktopContext, tall: bool) {
+    let height = if tall { TALL } else { HEIGHT };
     let held = small.window.inner_size();
     let held = held.to_logical::<f64>(small.window.scale_factor()).height;
-    if let Some((x, y)) = place(&small) {
+    if let Some((x, y)) = place(small) {
         small
             .window
             .set_outer_position(LogicalPosition::new(x, (y + held - height).max(0.0)));
@@ -147,6 +192,11 @@ fn Small() -> Element {
     let art = use_art();
     // Hide the main window once this one is up.
     use_hook(move || main.window.set_visible(false));
+    let small = use_hook(window);
+    use_hook({
+        let small = small.clone();
+        move || room(&small, false)
+    });
     let mut failed = use_signal(String::new);
     let Drawer {
         open,
@@ -155,15 +205,26 @@ fn Small() -> Element {
         revealed,
         toggle,
     } = use_drawer();
+    // The cut is in the screen's pixels, which change on moving to a sharper screen.
+    use_wry_event_handler(move |event, _| {
+        if let Event::WindowEvent {
+            window_id,
+            event: WindowEvent::Resized(_),
+            ..
+        } = event
+            && *window_id == small.window.id()
+        {
+            room(&small, *tall.peek());
+        }
+    });
     let artwork = art()
         .map(|address| sized(&address, 544))
         .filter(|address| *address != failed());
     let cover = artwork
         .clone()
         .unwrap_or_else(|| app_icon::picture("black-on-white-rounded").to_owned());
-    let expanded = if tall() { "fixed-viewport" } else { "" };
     rsx! {
-        main { class: "mini {expanded}", class: if revealed() { "is-expanded" },
+        main { class: "mini", class: if revealed() { "is-expanded" },
             onmousedown: move |_| window().drag(),
             if let Some(address) = artwork.clone() {
                 img { class: "mini-backdrop", src: "{address}", alt: "", draggable: false, referrerpolicy: "no-referrer" }
@@ -235,7 +296,7 @@ fn use_drawer() -> Drawer {
         if next.is_some() {
             shown.set(next);
             if !*tall.peek() {
-                resize(TALL);
+                room(&window(), true);
                 tall.set(true);
             }
         }
@@ -251,7 +312,7 @@ fn use_drawer() -> Drawer {
                 if *turns.peek() == turn {
                     shown.set(None);
                     tall.set(false);
-                    resize(HEIGHT);
+                    room(&window(), false);
                 }
             }
         });

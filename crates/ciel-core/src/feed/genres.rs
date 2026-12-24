@@ -118,6 +118,15 @@ fn of(name: &str) -> Vec<String> {
 
 /// The three genres heard most, from `(artist, milliseconds)` pairs, most heard first.
 pub fn top(artists: &[(String, u64)]) -> Vec<String> {
+    let found = known(artists);
+    if found.is_empty() {
+        return STARTERS.map(str::to_owned).to_vec();
+    }
+    found
+}
+
+/// The same, empty when nothing is known.
+pub fn known(artists: &[(String, u64)]) -> Vec<String> {
     let mut heard: Vec<(String, u64)> = Vec::new();
     for (artist, ms) in artists.iter().take(ARTISTS) {
         for genre in of(artist) {
@@ -126,9 +135,6 @@ pub fn top(artists: &[(String, u64)]) -> Vec<String> {
                 None => heard.push((genre, *ms)),
             }
         }
-    }
-    if heard.is_empty() {
-        return STARTERS.map(str::to_owned).to_vec();
     }
     heard.sort_by_key(|(_, ms)| std::cmp::Reverse(*ms));
     heard.into_iter().take(3).map(|(genre, _)| genre).collect()

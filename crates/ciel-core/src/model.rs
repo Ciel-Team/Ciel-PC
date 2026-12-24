@@ -171,6 +171,9 @@ pub struct ListPage {
     pub playlist_id: Option<String>,
     #[serde(default)]
     pub more: Vec<Shelf>,
+    /// The account made it, so its name and words can be changed.
+    #[serde(default)]
+    pub owned: bool,
 }
 
 impl ListPage {

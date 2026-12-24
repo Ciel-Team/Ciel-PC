@@ -1,9 +1,11 @@
 //! Artwork sharpening: Real-ESRGAN (realesr-general-x4v3) makes a small cover 4x larger
-//! and cleaner, only when the model is installed and the cover is much smaller than
-//! shown. The original file is never changed.
+//! and cleaner, only when the cover is much smaller than shown. The original file is
+//! never changed.
+
+use std::io::Cursor;
 
 use anyhow::{Result, ensure};
-use image::RgbImage;
+use image::{ImageFormat, RgbImage};
 
 use crate::models::{self, SHARPEN, SHARPEN_WEIGHTS};
 
@@ -12,18 +14,37 @@ const TILE: u32 = 128;
 const SCALE: u32 = 4;
 /// Covers up to this side are sharpened: four tiles at most.
 const LARGEST: u32 = 2 * TILE;
+/// The model's row in `models::MODELS`.
+const ROW: usize = 4;
 
 /// Whether a cover `width` × `height` shown `wanted` pixels wide is worth sharpening.
-pub fn worth(width: u32, height: u32, wanted: u32) -> bool {
+fn worth(width: u32, height: u32, wanted: u32) -> bool {
     let side = width.max(height);
-    side <= LARGEST
-        && wanted as f32 >= side as f32 * 1.5
-        && models::installed(&[&SHARPEN.file, &SHARPEN_WEIGHTS])
+    side <= LARGEST && wanted as f32 >= side as f32 * 1.5
+}
+
+/// A small cover's picture file made four times larger, as a PNG file. `None` when it is
+/// large enough already, or while the model is still on its way.
+pub fn cover(file: &[u8], wanted: u32) -> Option<Vec<u8>> {
+    let small = image::load_from_memory(file).ok()?.into_rgb8();
+    if !worth(small.width(), small.height(), wanted) {
+        return None;
+    }
+    if !models::installed(&[&SHARPEN.file, &SHARPEN_WEIGHTS]) {
+        models::download(ROW);
+        return None;
+    }
+    let sharp = sharpen(&small)
+        .inspect_err(|problem| eprintln!("artwork sharpening: {problem:#}"))
+        .ok()?;
+    let mut png = Cursor::new(Vec::new());
+    sharp.write_to(&mut png, ImageFormat::Png).ok()?;
+    Some(png.into_inner())
 }
 
 // shortcut: tiles meet without overlap, so a seam can show on covers over 128 px; overlap
 // them if it does.
-pub fn sharpen(picture: &RgbImage) -> Result<RgbImage> {
+fn sharpen(picture: &RgbImage) -> Result<RgbImage> {
     let (width, height) = picture.dimensions();
     ensure!(width > 0 && height > 0, "an empty picture");
     let mut out = RgbImage::new(width * SCALE, height * SCALE);
@@ -95,12 +116,18 @@ mod tests {
             "{a:?} vs {b:?}"
         );
         assert!(worth(100, 100, 300));
+        // The same through a picture file, as the full player asks for it.
+        let mut file = Cursor::new(Vec::new());
+        small.write_to(&mut file, ImageFormat::Png).unwrap();
+        let made = cover(file.get_ref(), 1200).expect("a small cover is upscaled");
+        assert_eq!(image::load_from_memory(&made).unwrap().width(), 400);
     }
 
     #[test]
     fn only_small_covers_shown_large_are_worth_it() {
-        // The model is not installed in tests, so nothing is sharpened.
-        assert!(!worth(120, 120, 400));
-        assert!(!worth(600, 600, 400));
+        assert!(worth(120, 120, 400));
+        assert!(!worth(600, 600, 1200));
+        assert!(!worth(120, 120, 150));
+        assert!(cover(b"not a picture", 1200).is_none());
     }
 }

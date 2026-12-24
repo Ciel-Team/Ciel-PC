@@ -190,6 +190,13 @@ impl Queue {
         }
     }
 
+    /// Every entry with this id becomes `song`: a Spotify one, once found on YouTube Music.
+    pub fn matched(&mut self, id: &str, song: &Track) {
+        for entry in self.entries.iter_mut().filter(|e| e.track.video_id == id) {
+            entry.track = song.clone();
+        }
+    }
+
     pub fn jump(&mut self, target: usize) -> Move {
         if target == self.at {
             return Move::Stay;
@@ -336,4 +343,33 @@ impl Queue {
 fn places(entries: &[Entry]) -> HashMap<u64, usize> {
     let ids = entries.iter().map(|entry| entry.id);
     ids.zip(0..).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::player::timeline::SourceKind;
+
+    #[test]
+    fn a_found_spotify_song_takes_its_place_wherever_it_is() {
+        let song = |id: &str| Track {
+            video_id: id.into(),
+            ..Track::default()
+        };
+        let source = Source {
+            title: "Liked Songs".into(),
+            kind: SourceKind::Playlist,
+            id: None,
+        };
+        let mut queue = Queue::new(false, Repeat::Off, false);
+        let listed = vec![song("spotify:a"), song("b"), song("spotify:a")];
+        queue.play_list(listed, 0, &source);
+        queue.matched("spotify:a", &song("yt"));
+        let ids: Vec<&str> = queue
+            .entries()
+            .iter()
+            .map(|e| e.track.video_id.as_str())
+            .collect();
+        assert_eq!(ids, ["yt", "b", "yt"]);
+    }
 }

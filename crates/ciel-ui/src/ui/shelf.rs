@@ -48,7 +48,7 @@ pub const SCRIPT: &str = r#"(() => {
   let drag = null, dragged = false;
   const release = () => {
     if (!drag) return;
-    ['scroll-snap-type', 'cursor', 'user-select'].forEach((p) => drag.ul.style.removeProperty(p));
+    ['scroll-snap-type', 'scroll-behavior', 'cursor', 'user-select'].forEach((p) => drag.ul.style.removeProperty(p));
     drag = null;
   };
   addEventListener('pointerdown', (e) => {
@@ -64,6 +64,8 @@ pub const SCRIPT: &str = r#"(() => {
       drag.on = true;
       drag.ul.setPointerCapture(e.pointerId);
       drag.ul.style.scrollSnapType = 'none';
+      // A shelf that glides would chase the pointer instead of staying under it.
+      drag.ul.style.scrollBehavior = 'auto';
       drag.ul.style.cursor = 'grabbing';
       drag.ul.style.userSelect = 'none';
     }

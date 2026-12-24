@@ -41,25 +41,32 @@ fn stop(at: f64, colour: [u8; 3], opacity: f64) -> String {
     format!("<stop offset='{at}' stop-color='#{r:02x}{g:02x}{b:02x}' stop-opacity='{opacity}'/>")
 }
 
-/// A round glow that fades out, as the phone fades to clear black.
-fn glow(id: &str, parts: &[(String, String)], colour: [u8; 3], opacity: f64) -> String {
+/// A round glow that fades out, as the phone fades to clear black. `bright` fades to the clear
+/// colour instead: on an icon, the black on the way there reads as a dim one.
+fn glow(
+    id: &str,
+    parts: &[(String, String)],
+    colour: [u8; 3],
+    opacity: f64,
+    bright: bool,
+) -> String {
     let (at, animate): (Vec<_>, Vec<_>) = parts.iter().cloned().unzip();
     format!(
         "<radialGradient id='{id}' gradientUnits='userSpaceOnUse' {}>{}{}{}</radialGradient>",
         at.join(" "),
         animate.concat(),
         stop(0.0, colour, opacity),
-        stop(1.0, [0, 0, 0], 0.0),
+        stop(1.0, if bright { colour } else { [0; 3] }, 0.0),
     )
 }
 
 /// The light that wanders over both styles.
-fn shine(base: [u8; 3], still: bool) -> String {
+fn shine(base: [u8; 3], still: bool, bright: bool) -> String {
     let (left, right) = (15.0, 85.0);
     let across = moving(still, "cx", &[left, right, left], 50.0, BREATHE);
     let fixed = |text: String| (text, String::new());
     glow(
-        "s",
+        "ink-s",
         &[
             across,
             fixed("cy='25%'".into()),
@@ -67,17 +74,23 @@ fn shine(base: [u8; 3], still: bool) -> String {
         ],
         blend(base, [255; 3], 0.75),
         0.33,
+        bright,
     )
 }
 
-/// The picture as a CSS background: `ids` are filled over the whole box in turn.
+/// The inside of the picture's <svg>: `ids` are filled over the whole box in turn.
 fn picture(defs: &str, under: &str, ids: &[&str]) -> String {
     let layers: String = ids
         .iter()
         .map(|id| format!("<rect width='100%' height='100%' fill='url(#{id})'/>"))
         .collect();
+    format!("<defs>{defs}</defs>{under}{layers}")
+}
+
+/// A picture as a CSS background.
+pub fn css(inside: &str) -> String {
     let svg = format!(
-        "<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'><defs>{defs}</defs>{under}{layers}</svg>"
+        "<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%'>{inside}</svg>"
     );
     let escaped = svg
         .replace('%', "%25")
@@ -87,8 +100,15 @@ fn picture(defs: &str, under: &str, ids: &[&str]) -> String {
     format!("url(\"data:image/svg+xml,{escaped}\")")
 }
 
-/// Dark, base, light, mid and dark again, on a line that turns round the middle.
-pub fn gradient(base: [u8; 3], still: bool) -> String {
+/// A picture for an SVG pattern with a 0 0 100 100 view box. Per cent would measure the hidden
+/// <svg> that holds the pattern, so the numbers stand alone.
+pub fn tile(inside: &str) -> String {
+    inside.replace('%', "")
+}
+
+/// Dark, base, light, mid and dark again, on a line that turns round the middle. `bright` leaves
+/// out the darkest shade, which would lose an icon against the window.
+pub fn gradient(base: [u8; 3], still: bool, bright: bool) -> String {
     let ends = [
         orbit(still, "x1", |a| 50.0 + 60.0 * a.cos()),
         orbit(still, "y1", |a| 50.0 + 90.0 * a.sin()),
@@ -96,22 +116,26 @@ pub fn gradient(base: [u8; 3], still: bool) -> String {
         orbit(still, "y2", |a| 50.0 - 90.0 * a.sin()),
     ];
     let (at, animate): (Vec<_>, Vec<_>) = ends.into_iter().unzip();
-    let [dark, base_, light, mid] = shades(base);
+    let [dark, base_, light, mid] = shades(base, bright);
     let stops: String = [dark, base_, light, mid, dark]
         .iter()
         .zip([0.0, 0.25, 0.5, 0.75, 1.0])
         .map(|(colour, at)| stop(at, *colour, 1.0))
         .collect();
     let line = format!(
-        "<linearGradient id='f' gradientUnits='userSpaceOnUse' spreadMethod='reflect' {}>{}{stops}</linearGradient>",
+        "<linearGradient id='ink-f' gradientUnits='userSpaceOnUse' spreadMethod='reflect' {}>{}{stops}</linearGradient>",
         at.join(" "),
         animate.concat(),
     );
-    picture(&(line + &shine(base, still)), "", &["f", "s"])
+    picture(
+        &(line + &shine(base, still, bright)),
+        "",
+        &["ink-f", "ink-s"],
+    )
 }
 
 /// Your colours on a slanted line that slides along, mirrored so the loop has no seam.
-pub fn multi(colours: &[[u8; 3]], base: [u8; 3], still: bool) -> String {
+pub fn multi(colours: &[[u8; 3]], base: [u8; 3], still: bool, bright: bool) -> String {
     // The phone's line runs two widths long and travels that far each loop.
     let ends = [
         moving(still, "x1", &[0.0, -200.0], -25.0, LOOP),
@@ -125,45 +149,53 @@ pub fn multi(colours: &[[u8; 3]], base: [u8; 3], still: bool) -> String {
         .map(|(place, colour)| stop(place as f64 / last, *colour, 1.0))
         .collect();
     let line = format!(
-        "<linearGradient id='f' gradientUnits='userSpaceOnUse' spreadMethod='reflect' y1='0%' y2='100%' {}>{}{stops}</linearGradient>",
+        "<linearGradient id='ink-f' gradientUnits='userSpaceOnUse' spreadMethod='reflect' y1='0%' y2='100%' {}>{}{stops}</linearGradient>",
         at.join(" "),
         animate.concat(),
     );
-    picture(&(line + &shine(base, still)), "", &["f", "s"])
+    picture(
+        &(line + &shine(base, still, bright)),
+        "",
+        &["ink-f", "ink-s"],
+    )
 }
 
-/// Three soft blobs drifting over a near-black shade.
-pub fn mesh(base: [u8; 3], still: bool) -> String {
-    let [_, base_, light, mid] = shades(base);
+/// Three soft blobs drifting over a near-black shade, or over the colour itself when `bright`.
+pub fn mesh(base: [u8; 3], still: bool, bright: bool) -> String {
+    let [_, base_, light, mid] = shades(base, bright);
     let size = |part: f64| part * REACH;
-    let blobs: String = [("a", base_, 0.0), ("b", light, 2.1), ("c", mid, 4.2)]
-        .into_iter()
-        .map(|(id, colour, phase): (&str, [u8; 3], f64)| {
-            let (small, large) = (size(0.45), size(0.6));
-            let parts = [
-                orbit(still, "cx", |a| 50.0 + 42.0 * (a + phase).cos()),
-                orbit(still, "cy", |a| 50.0 + 50.0 * (2.0 * a + phase).sin()),
-                moving(still, "r", &[small, large, small], size(0.525), BREATHE),
-            ];
-            glow(id, &parts, colour, 1.0)
-        })
-        .collect();
-    let [r, g, b] = blend(base, [0; 3], 0.8);
+    let blobs: String = [
+        ("ink-a", base_, 0.0),
+        ("ink-b", light, 2.1),
+        ("ink-c", mid, 4.2),
+    ]
+    .into_iter()
+    .map(|(id, colour, phase): (&str, [u8; 3], f64)| {
+        let (small, large) = (size(0.45), size(0.6));
+        let parts = [
+            orbit(still, "cx", |a| 50.0 + 42.0 * (a + phase).cos()),
+            orbit(still, "cy", |a| 50.0 + 50.0 * (2.0 * a + phase).sin()),
+            moving(still, "r", &[small, large, small], size(0.525), BREATHE),
+        ];
+        glow(id, &parts, colour, 1.0, bright)
+    })
+    .collect();
+    let [r, g, b] = blend(base, [0; 3], if bright { 0.0 } else { 0.8 });
     let under = format!("<rect width='100%' height='100%' fill='#{r:02x}{g:02x}{b:02x}'/>");
     picture(
-        &(blobs + &shine(base, still)),
+        &(blobs + &shine(base, still, bright)),
         &under,
-        &["a", "b", "c", "s"],
+        &["ink-a", "ink-b", "ink-c", "ink-s"],
     )
 }
 
 /// Dark, base, light, mid: everything is built from the one picked colour.
-fn shades(base: [u8; 3]) -> [[u8; 3]; 4] {
+fn shades(base: [u8; 3], bright: bool) -> [[u8; 3]; 4] {
     [
-        blend(base, [0; 3], 0.65),
+        blend(base, [0; 3], if bright { 0.0 } else { 0.65 }),
         base,
         blend(base, [255; 3], 0.5),
-        blend(base, [0; 3], 0.3),
+        blend(base, [0; 3], if bright { 0.0 } else { 0.3 }),
     ]
 }
 
@@ -227,12 +259,15 @@ mod tests {
     #[test]
     fn the_pictures_move_unless_motion_is_reduced() {
         for draw in [gradient, mesh] {
-            assert!(draw([43, 69, 216], false).contains("%3Canimate"));
-            assert!(!draw([43, 69, 216], true).contains("%3Canimate"));
+            assert!(css(&draw([43, 69, 216], false, false)).contains("%3Canimate"));
+            assert!(!css(&draw([43, 69, 216], true, false)).contains("%3Canimate"));
+            assert!(!tile(&draw([43, 69, 216], false, true)).contains('%'));
         }
-        assert!(gradient([1, 2, 3], true).contains("spreadMethod='reflect'"));
+        assert!(gradient([1, 2, 3], true, false).contains("spreadMethod='reflect'"));
         let two = [[255, 0, 0], [0, 0, 255]];
-        assert!(multi(&two, [1, 2, 3], false).contains("%3Canimate"));
-        assert!(!multi(&two, [1, 2, 3], true).contains("%3Canimate"));
+        assert!(multi(&two, [1, 2, 3], false, false).contains("<animate"));
+        assert!(!multi(&two, [1, 2, 3], true, false).contains("<animate"));
+        // An icon's picture never passes through black.
+        assert!(!mesh([250, 45, 72], true, true).contains("#000000"));
     }
 }

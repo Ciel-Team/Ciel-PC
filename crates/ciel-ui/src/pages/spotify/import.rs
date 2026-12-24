@@ -16,9 +16,10 @@ use super::playlist::whole;
 use crate::i18n::{fill, tr};
 use crate::{spotify::Spotify, state::use_runtime, ui::states::BUTTON};
 
-/// How many songs are looked up at once, as the phone does.
-const FINDERS: usize = 4;
-/// This many searches failing in a row means YouTube Music is turning them away.
+/// How many songs are looked up at once. More gets the connection refused sooner.
+const FINDERS: usize = 2;
+/// This many searches failing means YouTube Music is turning them away. What was found is
+/// kept, so trying again carries on from there.
 const REFUSED: usize = 5;
 /// YouTube takes a playlist's songs this many at a time.
 const BATCH: usize = 50;
@@ -31,7 +32,7 @@ fn batches(ids: &[String]) -> Vec<Vec<String>> {
 }
 
 /// A new private playlist of these songs. Gives its id.
-pub(super) fn save(youtube: &YouTube, title: &str, ids: &[String]) -> Result<String> {
+fn save(youtube: &YouTube, title: &str, ids: &[String]) -> Result<String> {
     let mut batches = batches(ids).into_iter();
     let first = batches.next().unwrap_or_default();
     let made = youtube.create_playlist(title, tr("Imported from Spotify with Ciel"), &first)?;
@@ -41,9 +42,20 @@ pub(super) fn save(youtube: &YouTube, title: &str, ids: &[String]) -> Result<Str
     Ok(made)
 }
 
+/// Makes a playlist of these YouTube Music songs: a private one on the account, or signed
+/// out, one on this computer. Gives the page to open.
+pub(super) fn playlist_of(online: &Online, title: &str, songs: Vec<Track>) -> Result<String> {
+    anyhow::ensure!(!songs.is_empty(), "none of its songs are on YouTube Music");
+    if online.cookies().is_none() {
+        return Ok(own_library::new_playlist(online, title, songs));
+    }
+    let ids: Vec<String> = songs.into_iter().map(|song| song.video_id).collect();
+    Ok(format!("VL{}", save(&online.youtube()?, title, &ids)?))
+}
+
 /// YouTube Music's songs for these, in their order, and how many have none. Nothing when
 /// searches are refused.
-async fn matched(
+pub(super) async fn matched(
     online: &Online,
     tracks: Vec<Track>,
     mut done: impl FnMut(usize),
@@ -58,22 +70,13 @@ async fn matched(
             && let Some((at, track)) = wanted.next()
         {
             let online = online.clone();
-            looking.spawn_blocking(move || {
-                let youtube = online.youtube();
-                (
-                    at,
-                    youtube.and_then(|y| ciel_runtime::spotify::find(&y, &track)),
-                )
-            });
+            looking.spawn_blocking(move || (at, ciel_runtime::spotify::find(&online, &track)));
         }
         let Some(one) = looking.join_next().await else {
             break;
         };
         match one {
-            Ok((at, Ok(song))) => {
-                failures = 0;
-                songs[at] = song;
-            }
+            Ok((at, Ok(song))) => songs[at] = song,
             Ok((_, Err(problem))) => {
                 eprintln!("spotify: {problem:#}");
                 failures += 1;
@@ -133,15 +136,7 @@ async fn import(
         };
         missing += gone;
         let online = online.clone();
-        let saved = spawn_blocking(move || {
-            anyhow::ensure!(!songs.is_empty(), "none of its songs are on YouTube Music");
-            if online.cookies().is_none() {
-                own_library::new_playlist(&online, &playlist.title, songs);
-                return Ok(());
-            }
-            let ids: Vec<String> = songs.into_iter().map(|song| song.video_id).collect();
-            save(&online.youtube()?, &playlist.title, &ids).map(drop)
-        });
+        let saved = spawn_blocking(move || playlist_of(&online, &playlist.title, songs).map(drop));
         match saved.await {
             Ok(Ok(())) => made += 1,
             _ => failed += 1,

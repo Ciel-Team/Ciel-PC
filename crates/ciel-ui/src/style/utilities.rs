@@ -15,8 +15,10 @@ pub const CSS: &str = r#"
 .shadow-lg { box-shadow: 0 10px 15px -3px #0000001a, 0 4px 6px -4px #0000001a; }
 .text-emerald-300\/95 { color: #6ee7b7f2; }
 .opacity-40 { opacity: .4; }
+.disabled\:opacity-0:disabled { opacity: 0; }
 .left-2 { left: calc(var(--spacing) * 2); }
 .self-center { align-self: center; }
+.top-16 { top: calc(var(--spacing) * 16); }
 .top-full { top: 100%; }
 .w-\[clamp\(312px\,100\%\,380px\)\] { width: clamp(312px, 100%, 380px); }
 .top-auto { top: auto; }

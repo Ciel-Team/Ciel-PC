@@ -17,7 +17,7 @@ use crate::{
     icons::Icon,
     state::use_runtime,
     tray,
-    update::{CODE, CURRENT, Updates},
+    update::{CODE, CURRENT, NIGHTLY_UPDATES, Updates, wants_nightly},
 };
 
 fn keep() -> &'static str {
@@ -177,6 +177,11 @@ fn Versions() -> Element {
     let mut found = use_signal(Vec::<Update>::new);
     let mut said = use_signal(String::new);
     let mut asking = use_signal(|| false);
+    let runtime = use_runtime();
+    let mut nightly = use_signal({
+        let runtime = runtime.clone();
+        move || wants_nightly(runtime.online())
+    });
     let list = move |_| async move {
         asking.set(true);
         said.set(String::new());
@@ -198,6 +203,26 @@ fn Versions() -> Element {
     rsx! {
         h2 { class: HEADING, {tr("Versions")} }
         section { class: GROUP,
+            Toggle {
+                label: tr("Nightly updates"),
+                detail: tr("Offer test builds of the newest changes, before they are released."),
+                icon: "Sparkles",
+                checked: nightly(),
+                onchange: move |on| {
+                    runtime.online().keep_desktop_switch(NIGHTLY_UPDATES, on);
+                    nightly.set(on);
+                    if !on {
+                        return;
+                    }
+                    // Looked for at once, not at the next six-hourly check.
+                    spawn(async move {
+                        let found = tokio::task::spawn_blocking(|| updates::check(CURRENT, true));
+                        if let Ok(Ok(Some(update))) = found.await {
+                            offers.offer(update, true);
+                        }
+                    });
+                },
+            }
             div { class: "{ROW} gap-3",
                 span { class: ROW_TEXT,
                     span { "Ciel {CURRENT} ({CODE})" }

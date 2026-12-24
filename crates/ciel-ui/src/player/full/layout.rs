@@ -73,28 +73,11 @@ impl Layout {
         if self.glassy() { GLASSY_PILL } else { PILL }
     }
 
-    /// A button at a corner.
-    pub fn corner(&self) -> String {
-        format!(
-            "absolute z-3 {} transition-[background-color,color,opacity,right] duration-300 ease-panel{}",
-            self.chrome(),
-            self.hidden()
-        )
-    }
-
-    /// Where the full-screen toggle sits: clear of the lyrics over a video.
+    /// Where the video quality menu sits: clear of the lyrics over a video.
     pub fn right(&self) -> &'static str {
         match self.video_lyrics() {
             true => "right-5 sm:right-[360px]",
             false => "right-5",
-        }
-    }
-
-    /// Where the video quality menu sits, beside that toggle.
-    pub fn quality_right(&self) -> &'static str {
-        match self.video_lyrics() {
-            true => "right-15 sm:right-[400px]",
-            false => "right-15",
         }
     }
 

@@ -57,11 +57,6 @@ pub fn Content() -> Element {
                     value: "Make one from a description",
                     onclick: move |()| nav.go(Route::Studio),
                 }
-                LinkRow {
-                    title: "Year by Year",
-                    value: "Pick a favourite from each year",
-                    onclick: move |()| nav.go(Route::YearByYear),
-                }
                 // The text model Studio ranks with.
                 ModelRow { at: 3 }
             }

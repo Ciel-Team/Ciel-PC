@@ -5,6 +5,7 @@ mod browse;
 mod downloads;
 mod explore;
 mod home;
+mod kept;
 mod library;
 mod list;
 mod local;

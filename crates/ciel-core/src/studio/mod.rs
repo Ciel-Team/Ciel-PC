@@ -8,12 +8,14 @@ mod parse;
 mod plan;
 mod rank;
 mod run;
+mod suggest;
 
 pub use lexicon::energy_of;
 pub use parse::parse;
 pub use plan::plan;
 pub use rank::{Draft, Query, QueryKind, Taste, artist_key_of};
 pub use run::{Progress, Scorer, generate};
+pub use suggest::{Heard, artists, names, sentences};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Curve {

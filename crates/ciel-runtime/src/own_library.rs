@@ -1,10 +1,15 @@
 //! Your library on this computer, as the phone's: signed out,
 //! likes, saves, follows and playlists stay here and fill Library.
 
+use std::io::Cursor;
+
+use anyhow::Result;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ciel_core::{
-    model::{Item, Kind, Track},
+    model::{Item, Kind, ListPage, Track},
     presence,
 };
+use image::{ImageFormat, imageops::FilterType};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::json;
 
@@ -51,6 +56,72 @@ impl List {
     }
 }
 
+/// A name, words and cover chosen for a playlist, over the ones it came with.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Look {
+    /// The playlist's page.
+    pub id: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub about: Option<String>,
+    /// A picture, as a `data:` address.
+    #[serde(default)]
+    pub cover: Option<String>,
+}
+
+impl Look {
+    pub fn dress(&self, page: &mut ListPage) {
+        if let Some(title) = &self.title {
+            page.title.clone_from(title);
+        }
+        if self.about.is_some() {
+            page.description.clone_from(&self.about);
+        }
+        if self.cover.is_some() {
+            page.thumbnail.clone_from(&self.cover);
+        }
+    }
+
+    pub fn dress_card(&self, card: &mut Item) {
+        if let Some(title) = &self.title {
+            card.title.clone_from(title);
+        }
+        if self.cover.is_some() {
+            card.thumbnail.clone_from(&self.cover);
+        }
+    }
+}
+
+/// What was chosen for a playlist's page. Read for every card, so it parses only its own.
+pub fn look(online: &Online, page: &str) -> Option<Look> {
+    let store = online.store();
+    let looks = store.settings.get(KEY)?["looks"].as_array()?;
+    let one = looks.iter().find(|one| one["id"] == page)?;
+    Look::deserialize(one).ok()
+}
+
+/// Keeps it in place of the one before. One with nothing chosen is forgotten.
+pub fn set_look(online: &Online, look: Look) {
+    let mut own = read(online);
+    own.looks.retain(|kept| kept.id != look.id);
+    if look.title.is_some() || look.about.is_some() || look.cover.is_some() {
+        own.looks.push(look);
+    }
+    keep(online, &own);
+}
+
+/// A chosen picture, made square and small enough to keep with the library.
+pub fn cover(picture: &[u8]) -> Result<String> {
+    const SIDE: u32 = 544;
+    let picture = image::load_from_memory(picture)?;
+    let picture = picture.resize_to_fill(SIDE, SIDE, FilterType::Lanczos3);
+    let mut jpeg = Cursor::new(Vec::new());
+    picture.to_rgb8().write_to(&mut jpeg, ImageFormat::Jpeg)?;
+    let jpeg = STANDARD.encode(jpeg.into_inner());
+    Ok(format!("data:image/jpeg;base64,{jpeg}"))
+}
+
 /// Everything kept, newest first.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Own {
@@ -67,6 +138,8 @@ pub struct Own {
     /// Year by Year games.
     #[serde(default)]
     pub challenges: Vec<Challenge>,
+    #[serde(default)]
+    pub looks: Vec<Look>,
 }
 
 /// One list, without whatever in it can't be read.
@@ -84,6 +157,7 @@ pub fn read(online: &Online) -> Own {
         followed: list(&saved, "followed"),
         playlists: list(&saved, "playlists"),
         challenges: list(&saved, "challenges"),
+        looks: list(&saved, "looks"),
     }
 }
 
@@ -166,9 +240,14 @@ pub fn unlist(online: &Online, page: &str, video_id: &str) {
     });
 }
 
+pub fn rename(online: &Online, page: &str, title: &str) {
+    change(online, page, |list| title.clone_into(&mut list.title));
+}
+
 pub fn delete(online: &Online, page: &str) {
     let mut own = read(online);
     own.playlists.retain(|list| list.page_id() != page);
+    own.looks.retain(|look| look.id != page);
     keep(online, &own);
 }
 
@@ -195,6 +274,33 @@ mod tests {
         assert_eq!(list, [3, 1, 2]);
         toggle(&mut list, 1, |a, b| a == b);
         assert_eq!(list, [3, 2]);
+    }
+
+    #[test]
+    fn a_chosen_picture_becomes_a_small_square_and_only_what_was_chosen_shows() {
+        let mut png = Cursor::new(Vec::new());
+        image::RgbImage::new(900, 600)
+            .write_to(&mut png, ImageFormat::Png)
+            .unwrap();
+        let chosen = cover(png.get_ref()).unwrap();
+        let jpeg = STANDARD.decode(chosen.split(',').nth(1).unwrap()).unwrap();
+        let back = image::load_from_memory(&jpeg).unwrap();
+        assert_eq!((back.width(), back.height()), (544, 544));
+        assert!(cover(b"not a picture").is_err());
+
+        let mut card = Item {
+            title: "Theirs".into(),
+            ..Item::default()
+        };
+        let look = Look {
+            cover: Some(chosen.clone()),
+            ..Look::default()
+        };
+        look.dress_card(&mut card);
+        assert_eq!(
+            (card.title.as_str(), card.thumbnail),
+            ("Theirs", Some(chosen))
+        );
     }
 
     #[test]

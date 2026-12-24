@@ -24,8 +24,23 @@ pub static LOGO: LazyLock<String> = LazyLock::new(|| {
     )
 });
 
+/// Appearance -> Tint icons, for every window that shows icons.
+pub const TINT: &str = r#"
+/* Appearance -> Tint icons. Off, icons are monochrome; a switch that is on still says so in colour. */
+:root:not([data-tint-icons]) .text-key svg[data-symbol] { color: var(--systemPrimary); }
+:root[data-tint-icons] svg[data-symbol] { color: var(--keyColor, var(--ciel-key)); }
+:root[data-tint-icons=picture] svg[data-symbol] { fill: url(#ciel-tint); }
+:root[data-tint-icons=picture] svg[data-symbol] path[stroke=currentColor]:not(mask path) { stroke: url(#ciel-tint); }
+/* On an accent fill, or where an icon is white over artwork or a colour, a tinted one would vanish. */
+:root[data-tint-icons] :is(.bg-key, .bg-key-bg, .ciel-switch-on, .home-chips button[aria-pressed=true], .text-white) svg[data-symbol] { color: inherit; fill: currentColor; }
+:root[data-tint-icons] svg[data-symbol].text-white { color: #fff; fill: currentColor; }
+:root[data-tint-icons] :is(.bg-key, .bg-key-bg, .ciel-switch-on, .text-white, svg.text-white) path[stroke=currentColor]:not(mask path) { stroke: currentColor; }
+"#;
+
 /// Extra styles this window needs: resize edges, and a dark logo on the light theme.
 const OWN: &str = r#"
+/* Appearance -> Sharpen artwork: the full player's Canvas goes through the filter look.rs adds. */
+:root[data-crisp] [data-full-art] video[data-song-clip] { filter: url(#ciel-crisp); }
 .edge { position: fixed; z-index: var(--z-modal); }
 .edge.north, .edge.south { left: 6px; right: 6px; height: 4px; cursor: ns-resize; }
 .edge.east, .edge.west { top: 6px; bottom: 6px; width: 4px; cursor: ew-resize; }
@@ -67,6 +82,13 @@ body:has([data-modal]) .ciel-full-dim:has(+ .ciel-full-player:not(:has([data-mod
 .ciel-full-player[data-shaping] [data-fs-art-slot] { view-transition-name: ciel-art; }
 .ciel-full-player[data-shaping] [data-fs-player] > :last-child { view-transition-name: ciel-controls; }
 ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: ease-in-out; }
+/* Lyrics and Up Next beside the cover ease in and out (morph.rs moves the rest). */
+.ciel-full-player [data-fs-side] { animation: column-in .5s ease-in-out backwards; }
+.ciel-full-player [data-fs-side][data-leaving] { animation: ciel-side-out .5s ease-in-out forwards; pointer-events: none; }
+@keyframes ciel-side-out { to { opacity: 0; translate: 28px; } }
+.ciel-full-player aside.animate-slide-in { animation-timing-function: ease-in-out; }
+:root[data-reduce-motion] .ciel-full-player [data-leaving] { display: none; }
+@media (prefers-reduced-motion: reduce) { .ciel-full-player [data-fs-side] { animation: none; } .ciel-full-player [data-fs-side][data-leaving] { display: none; } }
 /* A signature's ink follows the page it is on, its own tint before the theme. */
 [data-theme=dark], [data-tint=dark] { --ciel-ink: 1; }
 [data-theme=light], [data-tint=light] { --ciel-ink: 0; }
@@ -118,6 +140,7 @@ pub fn sheet() -> String {
         utilities::CSS,
         glass::CSS,
         OWN,
+        TINT,
         lyrics::CSS,
     ]
     .concat()

@@ -11,6 +11,8 @@ As of 23 December 2026. The full feature table, with source files, is in `HANDOF
 | JioSaavn | Its song links are scrambled (DES) and have to be unscrambled. |
 | Age-restricted songs, Premium 256 kbps | Needs YouTube's anti-bot token and signature solving. The "Premium audio" switch is there but changes nothing. |
 | Spotify playlist transfer by forged token | Ciel reads Spotify's own page instead. |
+| Spotify's own audio | It is DRM protected. Ciel reads your lists from Spotify and plays each song from YouTube Music, so when YouTube Music refuses searches, unmatched songs wait. |
+| AI upscaling of the Spotify Canvas | It is a video, and the model works in 128-pixel tiles: far too slow for every frame. The Canvas is sharpened with a light filter instead. |
 
 A real MusicKit player or Qobuz partner credentials would be the proper route. Neither is built.
 
@@ -20,7 +22,7 @@ These are in `Ciel.zip` or `Ciel1.zip` but not in your Electron app. **Tell me w
 
 - AirPlay and Chromecast (you asked for the phone and TV apps instead)
 - On-device and account lyrics translation (only Google translation works)
-- 22 other languages (the whole app is English)
+- Languages beyond the 20 the computer has (the phone is English only)
 - SponsorBlock (skip non-music parts)
 - A-B loop, trimming, wheel seeking and the egui app's other player extras
 - Global shortcuts, command palette, remappable keys
@@ -53,6 +55,7 @@ These are in `Ciel.zip` or `Ciel1.zip` but not in your Electron app. **Tell me w
 - **Sync** covers liked songs, saved items and followed artists. Other playlists don't go
   across, and downloads aren't fetched by themselves.
 - **From a TV** you can only send the song that is playing, and only if it is saved on the TV.
+- **Tint icons** is on the phone and the computer only. The TV has no accent setting to tint with.
 - **Android 9 and older** can receive files only if Ciel already has storage access.
 
 ## Home and Explore, compared with the phone
@@ -75,9 +78,11 @@ function or class (`PlaybackService` about 8,500 lines, `CielApp` 4,900, `Settin
 
 The phone has these and the computer doesn't:
 
-- Library: Subscriptions and Podcasts, Cached songs, WebDAV and SMB folders, pinning playlists.
-- Signed out, Dislike stays off (the phone records it as taste; the computer has no such store),
-  and playlists kept on the computer can't be renamed.
+- Library: Subscriptions and Podcasts, Cached songs, WebDAV and SMB folders, pinning playlists,
+  reordering the songs of a playlist kept on the computer.
+- Signed out, Dislike stays off (the phone records it as taste; the computer has no such store).
+- A phone backup restored on the computer brings the listening history, not the playlists the
+  phone kept.
 - Importing a Spotify playlist by pasting its link. Library › Spotify imports the signed-in
   account's own.
 - Studio: More like this, Less like this, and the new-to-you, underground and energy controls.
@@ -101,7 +106,6 @@ there, so each can get a screen again.
 - Speed, pitch and keep-pitch controls (a value saved earlier still applies)
 - The visualizer
 - Local Music by album, artist and genre
-- Sharpening of small covers (no longer applied)
 
 ## Smaller differences from Electron
 

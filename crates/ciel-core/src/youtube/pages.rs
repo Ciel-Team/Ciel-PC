@@ -91,6 +91,11 @@ fn header(id: &str, reply: &Value) -> ListPage {
         tracks: Vec::new(),
         playlist_id: None,
         more: Vec::new(),
+        owned: !find(
+            &reply["contents"],
+            "musicEditablePlaylistDetailHeaderRenderer",
+        )
+        .is_null(),
     }
 }
 
@@ -364,6 +369,14 @@ fn both<'a>(reply: &'a Value, first: &str, later: &str) -> Vec<&'a Value> {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+
+    #[test]
+    fn a_playlist_is_your_own_when_its_header_can_be_edited() {
+        let header = json!({ "musicResponsiveHeaderRenderer": {} });
+        let edit = json!({ "musicEditablePlaylistDetailHeaderRenderer": { "header": header } });
+        assert!(super::header("VLa", &json!({ "contents": edit })).owned);
+        assert!(!super::header("VLa", &json!({ "contents": header })).owned);
+    }
 
     #[test]
     fn a_live_broadcast_is_not_a_song() {

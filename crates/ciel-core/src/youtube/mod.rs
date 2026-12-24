@@ -1,6 +1,7 @@
 //! YouTube Music: its pages, the account, and where a song's sound is.
 
 mod artist_catalog;
+mod best_part;
 mod catalogue;
 mod charts;
 mod client;

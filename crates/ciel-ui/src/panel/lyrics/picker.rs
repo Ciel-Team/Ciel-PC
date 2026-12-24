@@ -71,7 +71,7 @@ pub fn Picker(
         let top = if cfg!(target_os = "macos") {
             "top-0"
         } else {
-            "top-11"
+            "top-16"
         };
         format!("pointer-events-none absolute inset-x-0 {top} z-10 flex justify-center px-4 pt-1.5")
     };

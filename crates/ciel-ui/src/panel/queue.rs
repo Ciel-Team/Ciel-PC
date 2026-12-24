@@ -16,7 +16,9 @@ use crate::{
     },
 };
 
-const CIRCLE: &str = "grid size-8 flex-none place-items-center rounded-full bg-quinary text-primary transition-colors duration-100 hover:bg-quaternary aria-pressed:text-key";
+const CIRCLE: &str = "grid size-8 flex-none place-items-center rounded-full bg-quinary text-primary transition-colors duration-100 hover:bg-quaternary";
+/// A switch that is on is filled, which shows whatever colour the icons are.
+const LIT: &str = "grid size-8 flex-none place-items-center rounded-full bg-key text-white";
 const ROW: &str = "group/row relative grid h-[55px] grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-x-3 rounded-row px-2.5 [contain:layout_style] [content-visibility:auto] [contain-intrinsic-size:auto_55px] hover:bg-quinary data-dragging:opacity-40 data-over:before:absolute data-over:before:inset-x-2.5 data-over:before:-top-px data-over:before:border-t-2 data-over:before:border-t-key";
 
 const CROSSFADES: [u32; 5] = [0, 3, 6, 9, 12];
@@ -63,7 +65,7 @@ pub fn UpNext(
     } else {
         "pt-[23px]"
     };
-    let [clearing, toggling] = [(); 2].map(|()| runtime.clone());
+    let [clearing, toggling, mixing] = [(); 3].map(|()| runtime.clone());
     let listed = rsx! {
         ol { class: "flex flex-col",
             for (place, entry) in ahead {
@@ -97,12 +99,23 @@ pub fn UpNext(
                 button { class: "mr-1 type-title-3 text-key", onclick: move |_| clearing.clear(), {tr("Clear")} }
             }
             button {
-                class: CIRCLE,
+                class: if autoplay { LIT } else { CIRCLE },
                 "aria-label": "AutoPlay",
                 title: tr("AutoPlay: keep playing similar music when the queue ends"),
                 "aria-pressed": "{autoplay}",
                 onclick: move |_| toggling.toggle_autoplay(),
                 Icon { name: "Infinity", size: 18 }
+            }
+            button {
+                class: if automix { LIT } else { CIRCLE },
+                "aria-label": tr("Automix"),
+                title: tr("Automix"),
+                "aria-pressed": "{automix}",
+                onclick: move |_| match automix {
+                    true => mixing.player().set_automix(false),
+                    false => turn_on.call(()),
+                },
+                Icon { name: "Waveform", size: 18 }
             }
             button {
                 class: CIRCLE,

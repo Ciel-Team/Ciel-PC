@@ -76,6 +76,10 @@ impl Analyser {
 
     /// Asks for `id` to be analysed, ahead of anything already waiting.
     pub fn request(&self, id: &str) {
+        // A Spotify song has no sound of its own; it is analysed once found.
+        if id.starts_with(ciel_core::spotify::MARK) {
+            return;
+        }
         let mut shared = self.shared();
         match shared.states.get(id) {
             Some(State::Done(_) | State::Waiting) => return,

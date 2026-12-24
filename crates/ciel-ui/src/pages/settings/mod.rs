@@ -87,7 +87,7 @@ pub fn Settings() -> Element {
     let playback = any_of(&["Playback", "Bit-Perfect", "Bit Perfect", "DAC", "WASAPI"]);
     let content = matches("Content Preference");
     let appearance = matches("Appearance");
-    let desktop = any_of(&["Desktop", "Tray", "Menu Bar"]);
+    let desktop = any_of(&["Desktop", "Tray", "Menu Bar", "Nightly updates"]);
     let replay = matches("Wrapped");
     let rollback = any_of(&[
         "Miscellaneous",

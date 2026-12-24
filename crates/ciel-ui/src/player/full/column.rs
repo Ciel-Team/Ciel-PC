@@ -5,13 +5,15 @@ use dioxus::prelude::*;
 
 use super::{
     art::Cover,
-    controls::{Scrubber, Transport},
+    best::BestPart,
+    controls::{Film, Scrubber, Transport},
     details::Names,
     layout::Layout,
 };
 use crate::i18n::{fill, tr};
 use crate::{
     icons::Icon,
+    look::Looks,
     player::{buttons::Favorite, lcd::use_art, video::Surface},
     state::use_runtime,
     ui::{
@@ -23,13 +25,20 @@ use crate::{
 const MOVING: &str = "absolute inset-0 size-full rounded-[inherit] object-cover opacity-0 transition-opacity duration-600 ease-in-out data-ready:opacity-100";
 
 #[component]
-pub(super) fn Column(layout: Layout, track: Track, playing: bool) -> Element {
+pub(super) fn Column(
+    layout: Layout,
+    track: Track,
+    playing: bool,
+    /// The song whose video was asked for, when this one has a video.
+    film: Option<Signal<Option<String>>>,
+) -> Element {
     let columns = layout.two_columns();
     let width = match layout.theater {
         true => "w-[min(720px,100%)]",
         false => "w-(--art)",
     };
     let narrow_hidden = if columns { "max-md:hidden" } else { "" };
+    let song = track.video_id.clone();
     rsx! {
         section { class: "flex min-w-0 flex-col {width}",
             class: if columns { "max-md:order-2 max-md:w-full" },
@@ -44,7 +53,11 @@ pub(super) fn Column(layout: Layout, track: Track, playing: bool) -> Element {
                 Name { layout: layout.clone(), track }
                 div { class: "mt-3.5", Scrubber {} }
                 div { class: "mt-[clamp(8px,1.6vh,16px)] w-[clamp(312px,100%,380px)] self-center",
-                    Transport { chrome: layout.chrome() }
+                    Transport { chrome: layout.chrome(),
+                        if let Some(watched) = film {
+                            Film { chrome: layout.chrome(), song, video: layout.video, watched }
+                        }
+                    }
                 }
             }
         }
@@ -55,6 +68,7 @@ pub(super) fn Column(layout: Layout, track: Track, playing: bool) -> Element {
 #[component]
 fn Artwork(track: Track, playing: bool, video: bool, theater: bool) -> Element {
     let cover = use_art()();
+    let jumps = use_context::<Looks>().0.read().best_part && !theater;
     let paused = if playing { "" } else { "scale-92" };
     let shape = match video {
         true => "aspect-video overflow-hidden bg-black",
@@ -78,6 +92,11 @@ fn Artwork(track: Track, playing: bool, video: bool, theater: bool) -> Element {
                 }
             } else if !theater {
                 Surface { id: track.video_id.clone(), class: "absolute inset-0 block size-full object-cover" }
+            }
+            if jumps {
+                for song in [track.clone()] {
+                    BestPart { key: "{song.video_id}", track: song }
+                }
             }
         }
     }

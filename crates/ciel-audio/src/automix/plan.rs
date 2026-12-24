@@ -4,7 +4,7 @@
 // From AutoMix (https://github.com/heydavidf/automix), Copyright (C) 2026 David Finnegan.
 // AGPL-3.0-only: see LICENSE-AGPL and NOTICE.txt in this folder.
 
-use super::{Grid, Track, grid::BEATS_PER_BAR};
+use super::{Grid, Track, grid::BEATS_PER_BAR, length::chosen_bars};
 
 /// Below this a beat match is more likely wrong than right.
 pub const MIN_GRID_CONFIDENCE: f64 = 0.2;
@@ -83,7 +83,7 @@ pub fn stretch_allowed(rate: f64) -> bool {
 }
 
 /// Half or double time, whichever needs the smallest speed change.
-fn folded(raw: f64) -> f64 {
+pub(super) fn folded(raw: f64) -> f64 {
     [raw / 2.0, raw * 2.0].into_iter().fold(raw, |best, r| {
         if (r - 1.0).abs() < (best - 1.0).abs() {
             r
@@ -99,6 +99,7 @@ fn usable(track: &Track) -> Option<Grid> {
 
 /// How many bars these two will be mixed over, so the mix-out is timed to match.
 pub fn planned_bars(requested: f64, from: &Track, to: Option<&Track>, out_rate: f64) -> f64 {
+    let requested = chosen_bars(requested, from, to);
     let Some(to) = to else {
         return effective_blend_bars(requested, from.grid_confidence, 1.0);
     };
@@ -138,6 +139,7 @@ fn natural_mix_out(from: &Track, grid: &Grid, input: f64) -> f64 {
 /// The mix from `from` into `to`. `force` starts at the outgoing song's next downbeat
 /// instead of the best point.
 pub fn plan(from: &Track, to: &Track, requested: f64, now: Now, force: bool) -> Plan {
+    let requested = chosen_bars(requested, from, Some(to));
     let Some(from_grid) = usable(from) else {
         return fallback(to, now, Some("this song has no beat grid at its end"));
     };

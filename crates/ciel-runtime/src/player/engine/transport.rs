@@ -1,6 +1,6 @@
 //! The play, pause and seek buttons, and what the queue decides.
 
-use ciel_core::player::Move;
+use ciel_core::{model::Track, player::Move};
 
 use super::Engine;
 
@@ -23,6 +23,27 @@ impl Engine {
                 }
             }
             Move::Stay => {}
+        }
+    }
+
+    /// A Spotify song's YouTube Music one arrived, or none did. The queue holds that now.
+    pub(super) fn matched(&mut self, id: &str, song: Option<Box<Track>>) {
+        // A phone can't be sent the song until it is found.
+        let waited =
+            self.remote.is_some() && self.queue.current().is_some_and(|e| e.track.video_id == id);
+        let Some(song) = song else {
+            if waited {
+                self.problem = Some("Not found on YouTube Music, or searches are refused".into());
+            }
+            return;
+        };
+        if let Some(next) = self.next.as_mut().filter(|next| next.id == id) {
+            next.id.clone_from(&song.video_id);
+        }
+        self.queue.matched(id, &song);
+        if waited {
+            self.problem = None;
+            self.follow(Move::Load, 0.0);
         }
     }
 

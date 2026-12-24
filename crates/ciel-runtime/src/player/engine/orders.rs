@@ -98,6 +98,7 @@ impl Engine {
             Order::ExclusiveDevice(device) => self.set_exclusive_device(device),
             Order::AccountChanged => self.reporter.finish(),
             Order::Loaded(ticket, song) => self.arrived(ticket, song),
+            Order::Matched(id, song) => self.matched(&id, song),
             Order::AutoPlay(wanted, Ok(radio)) => {
                 self.queue.add_autoplay(&wanted, &radio);
                 if self.finished && self.queue.has_next() {

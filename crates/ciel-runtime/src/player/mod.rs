@@ -83,6 +83,8 @@ enum Order {
     Close,
     /// Results sent back by helper threads.
     Loaded(u64, Result<Loaded>),
+    /// The YouTube Music song for the Spotify one with this id, or none.
+    Matched(String, Option<Box<Track>>),
     AutoPlay(Wanted, Result<Radio>),
     Radio(Track, Result<Radio>),
     PlayOpened(String, Option<Play>),

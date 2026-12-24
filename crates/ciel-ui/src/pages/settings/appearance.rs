@@ -132,6 +132,15 @@ fn Colors(look: Look, change: Callback<Look>) -> Element {
                 }
             }
             AccentPicker { look: look.clone(), onchange: move |to| change.call(to) }
+            div { class: "-mx-4 -mb-4 mt-4",
+                Toggle {
+                    label: tr("Tint icons"),
+                    detail: tr("Paint the icons with the accent, moving when it does. Off keeps them monochrome."),
+                    icon: "Sparkles",
+                    checked: look.tint_icons,
+                    onchange: move |on| change.call(Look { tint_icons: on, ..look.clone() }),
+                }
+            }
         }
     }
 }
@@ -149,6 +158,8 @@ fn Artwork(look: Look, change: Callback<Look>) -> Element {
         pictures.set(to);
     });
     let now = pictures();
+    let starring = look.clone();
+    let sharpening = look.clone();
     rsx! {
         section { class: "{GROUP} mt-3",
             Toggle {
@@ -205,7 +216,21 @@ fn Artwork(look: Look, change: Callback<Look>) -> Element {
                     },
                 }
             }
-            // Artwork sharpening.
+            Toggle {
+                label: tr("Best part button"),
+                detail: tr("A button on the cover that jumps to the section people replay most"),
+                icon: "StarFill",
+                checked: starring.best_part,
+                onchange: move |best_part| change.call(Look { best_part, ..starring.clone() }),
+            }
+            Toggle {
+                label: tr("Sharpen artwork"),
+                detail: tr("Crisper small covers and Spotify Canvas"),
+                icon: "Photo",
+                checked: sharpening.sharpen,
+                onchange: move |sharpen| change.call(Look { sharpen, ..sharpening.clone() }),
+            }
+            // The model that upscales the covers.
             ModelRow { at: 4 }
         }
     }

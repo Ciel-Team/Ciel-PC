@@ -20,11 +20,11 @@ use crate::{
 const CELL: &str = "flex h-full min-w-0 items-center";
 const COLUMNS: &str =
     "grid-cols-[minmax(0,36.5fr)_minmax(0,25.25fr)_minmax(0,25.25fr)_minmax(0,13fr)]";
-const ROW: &str = "group/row relative grid items-center bg-transparent [contain:layout_style] hover:bg-tracklist-hover data-unavailable:cursor-default data-current:bg-[color-mix(in_srgb,var(--systemPrimary)_12%,transparent)] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:border-t-[0.5px] before:border-t-divider hover:before:border-t-transparent data-current:before:border-t-transparent [&:hover+&]:before:border-t-transparent [&[data-current]+&]:before:border-t-transparent";
+const ROW: &str = "group/row relative grid items-center bg-transparent [contain:layout_style] hover:bg-tracklist-hover data-current:bg-[color-mix(in_srgb,var(--systemPrimary)_12%,transparent)] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:border-t-[0.5px] before:border-t-divider hover:before:border-t-transparent data-current:before:border-t-transparent [&:hover+&]:before:border-t-transparent [&[data-current]+&]:before:border-t-transparent";
 const ALBUM_ROW: &str = "h-[46px] grid-cols-[minmax(0,1fr)_auto] rounded-row [content-visibility:auto] [contain-intrinsic-size:auto_46px]";
 const PLAYLIST_ROW: &str = "h-[54px] rounded-[12px] [content-visibility:auto] [contain-intrinsic-size:auto_54px] max-md:grid-cols-[minmax(0,1fr)_auto]";
-/// A row from another catalogue with no YouTube Music song (yet) is dimmed.
-const DIMMED: &str = "group-data-unavailable/row:opacity-45";
+/// Marks on a row being dragged, and on the one it is over.
+const DRAGGED: &str = "data-dragging:opacity-40 data-over:before:absolute data-over:before:inset-x-2.5 data-over:before:-top-px data-over:before:border-t-2 data-over:before:border-t-key";
 const LINK: &str =
     "cursor-pointer text-inherit hover:underline group-data-current/row:text-primary";
 
@@ -32,6 +32,14 @@ const LINK: &str =
 /// from there. An album numbers its rows; anything else shows each song's cover and album.
 // shortcut: version 2 virtualised lists over 80 rows; here the browser just skips drawing
 // off-screen ones.
+/// Drag a row to another place in the list.
+#[derive(Clone, Copy, PartialEq)]
+struct Reorder {
+    from: Signal<Option<usize>>,
+    over: Signal<Option<usize>>,
+    done: EventHandler<(usize, usize)>,
+}
+
 #[component]
 pub fn TrackList(
     tracks: Vec<Track>,
@@ -40,11 +48,13 @@ pub fn TrackList(
     /// What a row plays, when the rows are only part of a list.
     #[props(default)]
     queue: Option<Vec<Track>>,
-    /// By row: "matching" or "missing" where there is nothing to play.
+    /// Given when the rows can be dragged into another order: from, to.
     #[props(default)]
-    unavailable: Vec<Option<&'static str>>,
+    onmove: Option<EventHandler<(usize, usize)>>,
 ) -> Element {
     let runtime = use_runtime();
+    let (from, over) = (use_signal(|| None), use_signal(|| None));
+    let reorder = onmove.map(|done| Reorder { from, over, done });
     rsx! {
         div {
             class: "mx-(--body-gutter) type-callout text-secondary",
@@ -67,18 +77,12 @@ pub fn TrackList(
                     track,
                     place,
                     numbered,
-                    unavailable: unavailable.get(place).copied().flatten(),
+                    reorder,
                     onplay: {
                         let (runtime, source) = (runtime.clone(), source.clone());
-                        // Rows with nothing to play stay out of the queue.
-                        let list = queue.clone().unwrap_or_else(|| {
-                            let playable = tracks.iter().enumerate();
-                            let playable = playable
-                                .filter(|(at, _)| unavailable.get(*at).copied().flatten().is_none());
-                            playable.map(|(_, track)| track.clone()).collect()
-                        });
+                        let list = queue.clone().unwrap_or_else(|| tracks.clone());
                         let id = tracks[place].video_id.clone();
-                        let at = match queue.is_some() || !unavailable.is_empty() {
+                        let at = match queue.is_some() {
                             true => list.iter().position(|t| t.video_id == id).unwrap_or(0),
                             false => place,
                         };
@@ -95,7 +99,7 @@ fn Row(
     track: Track,
     place: usize,
     numbered: bool,
-    unavailable: Option<&'static str>,
+    reorder: Option<Reorder>,
     onplay: EventHandler<()>,
 ) -> Element {
     let runtime = use_runtime();
@@ -112,15 +116,9 @@ fn Row(
     };
     // The playing song's button pauses it; any other starts the list from here.
     let press = use_callback(move |()| match current {
-        _ if unavailable.is_some() => {}
         true => runtime.player().play_pause(),
         false => onplay.call(()),
     });
-    let hint = unavailable.map(|why| match why {
-        "matching" => tr("Looking for this on YouTube Music…"),
-        _ => tr("Not found on YouTube Music"),
-    });
-    let lost = unavailable == Some("missing");
     let columns = if numbered { "" } else { COLUMNS };
     let height = if numbered { ALBUM_ROW } else { PLAYLIST_ROW };
     let lead = if numbered { "" } else { "ms-[7px]" };
@@ -137,23 +135,51 @@ fn Row(
     );
     let glyph = if playing { "PauseFill" } else { "PlayFill" };
     let number = track.index.unwrap_or(place as u32 + 1);
-    let length = match lost {
-        true => tr("Not found").to_owned(),
-        false => track.duration_sec.map(clock).unwrap_or_default(),
-    };
+    let length = track.duration_sec.map(clock).unwrap_or_default();
     let (for_menu, for_context) = (track.clone(), track.clone());
     rsx! {
         div {
-            class: "{ROW} {columns} {height}",
+            class: "{ROW} {columns} {height} {DRAGGED}",
             "data-current": current.then_some("true"),
-            "data-unavailable": unavailable,
-            title: hint,
+            "data-over": reorder.is_some_and(|r| (r.over)() == Some(place)).then_some("true"),
+            "data-dragging": reorder.is_some_and(|r| (r.from)() == Some(place)).then_some("true"),
+            draggable: if reorder.is_some() { "true" } else { "false" },
+            ondragstart: move |_| {
+                if let Some(mut r) = reorder {
+                    r.from.set(Some(place));
+                }
+            },
+            ondragover: move |event| {
+                let Some(mut r) = reorder else {
+                    return;
+                };
+                event.prevent_default();
+                if *r.over.peek() != Some(place) {
+                    r.over.set(Some(place));
+                }
+            },
+            ondragend: move |_| {
+                if let Some(mut r) = reorder {
+                    r.from.set(None);
+                    r.over.set(None);
+                }
+            },
+            ondrop: move |event| {
+                event.prevent_default();
+                let Some(mut r) = reorder else {
+                    return;
+                };
+                if let Some(start) = r.from.take()
+                    && start != place
+                {
+                    r.done.call((start, place));
+                }
+                r.over.set(None);
+            },
             ondoubleclick: move |_| press.call(()),
             oncontextmenu: move |event| {
                 event.prevent_default();
-                if unavailable.is_none() {
-                    menu.show(for_context.clone(), &event);
-                }
+                menu.show(for_context.clone(), &event);
             },
             div { class: "{CELL} gap-3",
                 div {
@@ -169,15 +195,14 @@ fn Row(
                         span { class: "type-body text-secondary group-hover/row:invisible", "{number}" }
                     }
                     button {
-                        class: "absolute inset-0 grid place-items-center rounded-artwork-sm opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 group-data-unavailable/row:hidden {tone}",
+                        class: "absolute inset-0 grid place-items-center rounded-artwork-sm opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 {tone}",
                         "aria-label": "{press_label}",
-                        disabled: unavailable.is_some(),
                         onclick: move |_| press.call(()),
                         Icon { name: glyph, size: if numbered { 16 } else { 18 } }
                     }
                 }
                 div {
-                    class: "flex min-w-0 flex-col {DIMMED} group-data-[unavailable=matching]/row:animate-matching motion-reduce:group-data-[unavailable=matching]/row:animate-none",
+                    class: "flex min-w-0 flex-col",
                     div { class: "flex min-w-0 items-center",
                         span { class: "truncate type-body text-primary", "{track.title}" }
                         if track.explicit {
@@ -191,10 +216,10 @@ fn Row(
                 }
             }
             if !numbered {
-                div { class: "{CELL} pe-2.5 max-md:hidden {DIMMED}",
+                div { class: "{CELL} pe-2.5 max-md:hidden",
                     span { class: "truncate type-body", Artists { track: track.clone() } }
                 }
-                div { class: "{CELL} pe-4 max-md:hidden {DIMMED}",
+                div { class: "{CELL} pe-4 max-md:hidden",
                     span { class: "truncate type-body",
                         if let Some(album) = track.album.clone() {
                             if let Some(id) = album.id {
@@ -212,20 +237,18 @@ fn Row(
                 }
             }
             div {
-                class: "{CELL} relative justify-end type-body tabular-nums {end} {DIMMED}",
+                class: "{CELL} relative justify-end type-body tabular-nums {end}",
                 // The "…" takes the time's place on hover.
                 span {
-                    class: if unavailable.is_none() { "group-focus-within/row:invisible group-hover/row:invisible" },
+                    class: "group-focus-within/row:invisible group-hover/row:invisible",
                     "{length}"
                 }
-                if unavailable.is_none() {
-                    button {
-                        class: "absolute end-2.5 hidden size-7 place-items-center rounded-full text-key group-focus-within/row:grid group-hover/row:grid hover:bg-quinary",
-                        "aria-label": fill("More options for {title}", &[("title", &track.title)]),
-                        "aria-haspopup": "menu",
-                        onclick: move |event| menu.show(for_menu.clone(), &event),
-                        Icon { name: "Ellipsis", size: 16 }
-                    }
+                button {
+                    class: "absolute end-2.5 hidden size-7 place-items-center rounded-full text-key group-focus-within/row:grid group-hover/row:grid hover:bg-quinary",
+                    "aria-label": fill("More options for {title}", &[("title", &track.title)]),
+                    "aria-haspopup": "menu",
+                    onclick: move |event| menu.show(for_menu.clone(), &event),
+                    Icon { name: "Ellipsis", size: 16 }
                 }
             }
         }

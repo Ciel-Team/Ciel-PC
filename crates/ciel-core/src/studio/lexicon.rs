@@ -136,7 +136,7 @@ pub(crate) const GENRES: &[&str] = &[
     "flamenco",
 ];
 
-const MOODS: &[(&str, f32)] = &[
+pub(super) const MOODS: &[(&str, f32)] = &[
     ("late-night drive", 0.4),
     ("late night drive", 0.4),
     ("late-night", 0.3),

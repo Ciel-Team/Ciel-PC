@@ -1,5 +1,6 @@
 //! The New Playlist row and its dialog.
 
+use ciel_core::studio;
 use ciel_runtime::own_library;
 use dioxus::prelude::*;
 
@@ -8,7 +9,10 @@ use crate::{
     i18n::tr,
     nav::{Route, use_nav},
     state::use_runtime,
-    ui::dialog::{Dialog, DialogButton, FIELD},
+    ui::{
+        dialog::{Dialog, DialogButton, FIELD},
+        suggestions::Suggestions,
+    },
 };
 
 /// Makes a playlist and opens it: a private one on YouTube Music, or signed out, one here.
@@ -82,6 +86,10 @@ pub(super) fn NewPlaylist() -> Element {
                             create.call(());
                         }
                     },
+                }
+                Suggestions {
+                    options: studio::names(&name(), &[], &[]),
+                    onpick: move |text| name.set(text),
                 }
             }
         }

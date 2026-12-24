@@ -1,6 +1,6 @@
 //! Animates the full-screen player growing from the player bar and shrinking back, with
 //! the cover moving to and from the thumbnail. Also eases the player into the shape of a
-//! Canvas and back.
+//! Canvas and back, and aside for the lyrics or Up Next.
 
 /// Watches for the player opening or closing. Runs before the first frame, so it never
 /// flashes full size.
@@ -68,9 +68,47 @@ pub const SCRIPT: &str = r#"
     if (tall) reshape(player, true);
     else player.leaving ||= setTimeout(() => reshape(player, false), 1500);
   };
+  // Lyrics or Up Next opening or closing: the cover and controls glide to their new places
+  // instead of jumping. Where they were is read as the press or key arrives, before
+  // anything has changed.
+  let before = null, gliding = [];
+  const parts = player => ['[data-fs-art-slot]', '[data-fs-player] > :last-child', '[data-fs-side]']
+    .map(one => player.querySelector(one));
+  const remember = () => {
+    const player = document.querySelector('.ciel-full-player');
+    before = player && parts(player).map(one => one?.getBoundingClientRect());
+  };
+  addEventListener('click', remember, true);
+  addEventListener('keydown', remember, true);
+  const glide = () => {
+    const player = document.querySelector('.ciel-full-player');
+    const was = before;
+    before = null;
+    if (!player || !was) return;
+    gliding.splice(0).forEach(a => a.cancel());
+    const [art, controls, side] = parts(player);
+    // A panel on its way out stays where it was and takes no room.
+    if (side?.hasAttribute('data-leaving') && was[2]) {
+      const { left, top, width, height } = was[2];
+      Object.assign(side.style, { position: 'absolute', left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+    } else if (side) side.style.cssText = '';
+    if (still()) return;
+    [art, controls].forEach((one, at) => {
+      const from = was[at], to = one?.getBoundingClientRect();
+      if (!to?.width) return;
+      // The cover changes size as it moves; the controls only move.
+      const size = at === 0 && from?.width ? ` scale(${from.width / to.width}, ${from.height / to.height})` : '';
+      const frames = from?.width
+        ? [{ transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)${size}` }, { transformOrigin: '0 0', transform: 'none' }]
+        : [{ opacity: 0 }, { opacity: 1 }];
+      gliding.push(one.animate(frames, { duration: 500, easing: 'ease-in-out' }));
+    });
+  };
   new MutationObserver(records => {
+    let moved = false;
     for (const record of records) {
       if (record.type === 'attributes') {
+        if (record.attributeName === 'data-lyrics' || record.attributeName === 'data-leaving') moved = true;
         if (record.attributeName !== 'data-closing') continue;
         record.target.hasAttribute('data-closing') ? shrink(record.target) : grow(record.target);
         continue;
@@ -82,6 +120,7 @@ pub const SCRIPT: &str = r#"
       }
     }
     shape();
-  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-closing', 'data-tall'] });
+    if (moved) glide();
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-closing', 'data-tall', 'data-lyrics', 'data-leaving'] });
 })();
 "#;

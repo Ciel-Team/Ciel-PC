@@ -2,11 +2,12 @@
 
 use std::{fs::File, io, path::Path, sync::mpsc::Sender, thread};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use ciel_audio::{RemoteFile, Song, Voice};
 use ciel_core::{
     addons,
     model::Track,
+    spotify,
     youtube::{Download, YouTube},
 };
 
@@ -63,8 +64,27 @@ impl Loader {
             return ticket;
         }
         let (online, orders, track) = (self.online.clone(), self.orders.clone(), track.clone());
-        thread::spawn(move || takeover::youtube_or_addon(&online, &orders, ticket, &track, from));
+        thread::spawn(move || match track.video_id.starts_with(spotify::MARK) {
+            true => open_spotify(&online, &orders, ticket, &track, from),
+            false => takeover::youtube_or_addon(&online, &orders, ticket, &track, from),
+        });
         ticket
+    }
+
+    /// Looks a Spotify song up ahead of its turn, so that it can be blended into or sent to
+    /// a phone. `Order::Matched` brings the answer.
+    pub fn match_spotify(&self, track: &Track) {
+        if !track.video_id.starts_with(spotify::MARK) {
+            return;
+        }
+        let (online, orders, track) = (self.online.clone(), self.orders.clone(), track.clone());
+        thread::spawn(move || {
+            let song = crate::spotify::find(&online, &track)
+                .inspect_err(|problem| eprintln!("spotify: {problem:#}"))
+                .ok()
+                .flatten();
+            let _ = orders.send(Order::Matched(track.video_id, song.map(Box::new)));
+        });
     }
 
     /// Asks YouTube something, and gives the answer to the player as an order.
@@ -79,6 +99,20 @@ impl Loader {
             let _ = orders.send(order(answer));
         });
     }
+}
+
+/// Finds a Spotify song on YouTube Music, tells the queue, and opens it.
+fn open_spotify(online: &Online, orders: &Sender<Order>, ticket: u64, wanted: &Track, from: f64) {
+    let problem = match crate::spotify::find(online, wanted) {
+        Ok(Some(song)) => {
+            let found = Some(Box::new(song.clone()));
+            let _ = orders.send(Order::Matched(wanted.video_id.clone(), found));
+            return takeover::youtube_or_addon(online, orders, ticket, &song, from);
+        }
+        Ok(None) => anyhow!("This song isn’t on YouTube Music"),
+        Err(problem) => problem.context("YouTube Music isn’t answering searches. Try again later"),
+    };
+    let _ = orders.send(Order::Loaded(ticket, heard(&wanted.video_id, Err(problem))));
 }
 
 /// Notes how a song's loading went, for its Copy log.

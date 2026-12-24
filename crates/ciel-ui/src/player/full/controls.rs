@@ -17,7 +17,7 @@ use crate::{
 };
 
 const BUTTON: &str = "grid place-items-center rounded-full transition-[background-color,scale] duration-100 ease-in-out enabled:hover:bg-quinary enabled:active:scale-90 disabled:opacity-40";
-const TOGGLE: &str = "size-9 text-tertiary aria-pressed:text-primary";
+const TOGGLE: &str = "size-9 text-tertiary aria-pressed:bg-quinary aria-pressed:text-primary";
 const SKIP: &str = "size-12 text-primary";
 
 /// Gets thicker on hover, with the times at the ends and the quality between.
@@ -79,9 +79,9 @@ pub(super) fn Scrubber() -> Element {
 }
 
 /// Lyrics, shuffle, previous, play or pause, next, repeat and Up Next, with the volume
-/// under that last one.
+/// under that last one and whatever `children` puts under the first.
 #[component]
-pub(super) fn Transport(chrome: &'static str) -> Element {
+pub(super) fn Transport(chrome: &'static str, children: Element) -> Element {
     let panels = use_context::<Panels>();
     let side = (panels.side)();
     let lyrics = side == Some(Side::Lyrics);
@@ -131,6 +131,26 @@ pub(super) fn Transport(chrome: &'static str) -> Element {
                 Icon { name: "ListBullet", size: 18 }
             }
             Level { chrome }
+            {children}
+        }
+    }
+}
+
+/// Under Lyrics: switches between the cover and the song's music video.
+#[component]
+pub(super) fn Film(
+    chrome: &'static str,
+    song: String,
+    video: bool,
+    watched: Signal<Option<String>>,
+) -> Element {
+    let symbol = if video { "Photo" } else { "Film" };
+    rsx! {
+        button { class: "{chrome} absolute top-full left-0 z-3",
+            "aria-label": if video { tr("Show artwork") } else { tr("Show music video") },
+            "aria-pressed": "{video}",
+            onclick: move |_| watched.set((!video).then(|| song.clone())),
+            Icon { name: symbol, size: 18 }
         }
     }
 }

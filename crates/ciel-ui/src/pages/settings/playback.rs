@@ -35,10 +35,7 @@ pub fn Playback() -> Element {
     let in_party = use_hook(|| runtime.party().watch().borrow().code.is_some());
     let held = if in_party { HELD } else { "" };
     let fade = now.crossfade.round();
-    let choice = match now.automix {
-        true => "automix".to_owned(),
-        false => fade.to_string(),
-    };
+    let choice = fade.to_string();
     let mut fades: Vec<(String, String)> = FADES
         .iter()
         .map(|&seconds| match seconds {
@@ -49,21 +46,20 @@ pub fn Playback() -> Element {
             ),
         })
         .collect();
-    fades.push(("automix".to_owned(), tr("Automix").to_owned()));
     // A crossfade length set elsewhere still shows as itself.
     if !fades.iter().any(|(value, _)| *value == choice) {
         fades.push((choice.clone(), fill("{fade} seconds", &[("fade", &fade)])));
     }
-    let bars: Vec<(String, String)> = BLENDS
-        .iter()
-        .map(|&bars| {
+    // 0 is the automatic length.
+    let bars: Vec<(String, String)> = std::iter::once(("0".to_owned(), tr("Automatic").to_owned()))
+        .chain(BLENDS.iter().map(|&bars| {
             (
                 bars.to_string(),
                 fill("Up to {bars} bars", &[("bars", &bars)]),
             )
-        })
+        }))
         .collect();
-    let [endless, fading, blending] = [(); 3].map(|()| runtime.clone());
+    let [endless, mixing, fading, blending] = [(); 4].map(|()| runtime.clone());
     rsx! {
         Frame { title: tr("Playback"),
             section { class: GROUP,
@@ -74,30 +70,41 @@ pub fn Playback() -> Element {
                     checked: now.autoplay,
                     onchange: move |_| endless.toggle_autoplay(),
                 }
-                label { class: "{CONTROL_ROW} {held}",
-                    span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "Waveform", size: 18 } }
-                    span { class: ROW_TEXT,
-                        span { {tr("Crossfade")} }
-                        if in_party {
-                            span { class: ROW_DETAIL, {tr("Off during a Listen Together party, so everyone changes track together")} }
-                        }
-                    }
-                    Select {
-                        label: tr("Crossfade"),
-                        value: choice,
-                        options: fades,
-                        disabled: in_party,
-                        onchange: move |value: String| {
-                            if value == "automix" {
-                                turn_on.call(());
-                            } else if let Ok(seconds) = value.parse() {
-                                fading.player().set_automix(false);
-                                fading.player().set_crossfade(seconds);
-                            }
-                        },
-                    }
+                Toggle {
+                    label: tr("Automix"),
+                    detail: tr("Blends songs on the beat, matching tempo and key. Based on AutoMix by David Finnegan (AGPL-3.0)."),
+                    icon: "Waveform",
+                    checked: now.automix,
+                    disabled: in_party,
+                    onchange: move |on| match on {
+                        true => turn_on.call(()),
+                        false => mixing.player().set_automix(false),
+                    },
                 }
                 {dialog}
+                // Automix takes the plain fade's place.
+                if !now.automix {
+                    label { class: "{CONTROL_ROW} {held}",
+                        span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "Waveform", size: 18 } }
+                        span { class: ROW_TEXT,
+                            span { {tr("Crossfade")} }
+                            if in_party {
+                                span { class: ROW_DETAIL, {tr("Off during a Listen Together party, so everyone changes track together")} }
+                            }
+                        }
+                        Select {
+                            label: tr("Crossfade"),
+                            value: choice,
+                            options: fades,
+                            disabled: in_party,
+                            onchange: move |value: String| {
+                                if let Ok(seconds) = value.parse() {
+                                    fading.player().set_crossfade(seconds);
+                                }
+                            },
+                        }
+                    }
+                }
                 if now.automix {
                     label { class: "{CONTROL_ROW} {held}",
                         span { class: ROW_ICON, "aria-hidden": "true", Icon { name: "Waveform", size: 18 } }
@@ -132,11 +139,6 @@ pub fn Playback() -> Element {
                     detail: tr("Sync your song across Desktop and Mobile Application logged in with same Account"),
                     icon: "Desktopcomputer",
                     otherwise: true,
-                }
-            }
-            if now.automix {
-                p { class: "{FOOTER} {held}",
-                    {tr("Blends songs on the beat, matching tempo and key. Based on AutoMix by David Finnegan (AGPL-3.0).")}
                 }
             }
             if cfg!(windows) {
