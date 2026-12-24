@@ -8,6 +8,17 @@ use ciel_core::{
 use super::session::{Session, lock};
 
 impl Session {
+    pub(super) fn take_on(&self, from: &str) -> bool {
+        let mut inner = lock(&self.inner);
+        // A phone following this computer's own music sends controls without ever having
+        // sent a queue: it becomes the remote, unless another device already has that part.
+        let free = inner.serving_for.is_none() && inner.remote.is_none();
+        if free {
+            (inner.serving_for, inner.force) = (Some(from.to_owned()), true);
+        }
+        free
+    }
+
     pub(super) fn obey(&self, control: Control) {
         let player = &self.player;
         match control.action.as_str() {
