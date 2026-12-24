@@ -8,7 +8,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-use super::deezer;
+use super::{apple, deezer};
 
 /// Runs `script` as `origin`'s page, after `page` has set up that site's globals, asks it
 /// `asks` in turn, and gives what it posted back. Nothing, with a note, without Node.
@@ -132,6 +132,60 @@ fn deezer_reads_a_list_a_page_at_a_time() {
 #[test]
 fn deezer_says_when_nobody_is_signed_in() {
     let Some(said) = ask_deezer(0, &[("lists", json!({}))]) else {
+        return;
+    };
+    assert_eq!(reply(&said, 0)["status"], 401);
+}
+
+/// Apple's MusicKit, `signed` in or not. Playlist `p.empty` isn't found.
+fn apple_page(signed: bool) -> String {
+    format!(
+        r#"
+globalThis.setTimeout = (done) => Promise.resolve().then(done);
+const song = (id) => ({{ id, attributes: {{ name: 'A', artistName: 'X', albumName: 'L', durationInMillis: 200000 }} }});
+const road = {{ id: 'p.1', attributes: {{ name: 'Road', artwork: {{ url: 'a/{{w}}x{{h}}.jpg' }} }} }};
+window.MusicKit = {{ getInstance: () => ({{
+  isAuthorized: {signed},
+  api: {{ music: async (path, asked) => {{
+    if (path.includes('p.empty')) throw {{ status: 404 }};
+    if (path.endsWith('/playlists')) return {{ data: {{ data: [road] }} }};
+    return {{ data: {{ data: [song(path)], next: asked.offset ? undefined : '/more' }} }};
+  }} }},
+}}) }};
+"#
+    )
+}
+
+fn ask_apple(signed: bool, asks: &[(&str, Value)]) -> Option<Vec<Value>> {
+    let origin = "https://music.apple.com";
+    run(origin, &apple_page(signed), apple::SITE.script, asks)
+}
+
+#[test]
+fn apple_gives_the_library_first_and_reads_its_songs() {
+    let asks = [
+        ("lists", json!({})),
+        ("songs", json!({"id": "p.empty", "from": 0})),
+        ("songs", json!({"id": "library", "from": 0})),
+    ];
+    let Some(said) = ask_apple(true, &asks) else {
+        return;
+    };
+    assert_eq!(ids(&body(&said, 0)["lists"]), ["library", "p.1"]);
+    assert_eq!(body(&said, 0)["lists"][1]["picture"], "a/300x300.jpg");
+    let empty = body(&said, 1);
+    assert_eq!(ids(&empty["songs"]).len(), 0);
+    assert!(empty["next"].is_null());
+    let song = &body(&said, 2)["songs"][0];
+    assert_eq!(song["id"], "/v1/me/library/songs");
+    assert_eq!(song["artist"], "X");
+    assert_eq!(song["seconds"], 200);
+    assert_eq!(body(&said, 2)["next"], 1);
+}
+
+#[test]
+fn apple_says_when_nobody_is_signed_in() {
+    let Some(said) = ask_apple(false, &[("lists", json!({}))]) else {
         return;
     };
     assert_eq!(reply(&said, 0)["status"], 401);
