@@ -5,7 +5,6 @@ mod script;
 
 use std::{
     collections::HashMap,
-    path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
@@ -24,9 +23,6 @@ pub const SITE: Site = Site {
     host: "open.spotify.com",
     script: script::SCRIPT,
 };
-/// The account name, kept while signed in.
-pub const NAME: &str = "spotify.name";
-
 pub fn signed_in(runtime: &Runtime) -> bool {
     web_player::signed_in(runtime, &SITE)
 }
@@ -86,11 +82,6 @@ impl Spotify {
     }
 }
 
-/// Where Spotify's page keeps its files, the sign-in among them.
-pub fn folder(profile: &Path) -> PathBuf {
-    web_player::folder(profile, &SITE)
-}
-
 /// Makes Spotify's page available everywhere.
 pub fn use_spotify() {
     let page = use_web_player(&SITE);
@@ -101,12 +92,13 @@ pub fn use_spotify() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     /// Sign-ins saved by earlier versions are found under these.
     #[test]
     fn spotify_keeps_its_folder_and_saved_name() {
-        assert_eq!(web_player::name_key(&SITE), NAME);
+        assert_eq!(web_player::name_key(&SITE), "spotify.name");
         let profile = Path::new("profile");
-        assert_eq!(folder(profile), profile.join("spotify"));
+        assert_eq!(web_player::folder(profile, &SITE), profile.join("spotify"));
     }
 }

@@ -15,13 +15,15 @@ use tokio::task::{JoinSet, spawn_blocking};
 use crate::i18n::{fill, tr};
 use crate::{state::use_runtime, ui::states::BUTTON};
 
+/// A list's songs. Waits, so it is called away from the window.
+pub type Read = dyn Fn(&str) -> Result<Vec<Track>> + Send + Sync;
+
 /// Where the playlists are read from.
 #[derive(Clone)]
 pub struct Source {
     /// As people know it.
     pub name: &'static str,
-    /// A list's songs. Waits, so it is called away from the window.
-    pub read: Arc<dyn Fn(&str) -> Result<Vec<Track>> + Send + Sync>,
+    pub read: Arc<Read>,
 }
 
 impl PartialEq for Source {
