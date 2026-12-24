@@ -176,6 +176,11 @@ doesn't call phones or TVs that way.
   don't play (the Premium switch therefore changes nothing).
 - **Sign-in** (Google, Spotify, Discord) is the service's own page in a WebView. Testing used a
   signed-out preview profile, so **nothing that needs an account has been tried** in this UI.
+- **Apple Music, Deezer and Qobuz** lists are read from each one's own web player, as
+  Spotify's are. No signed-in reply has been seen, so some field names are from memory, and
+  their terms haven't been checked. On macOS, Disconnect may leave you signed in (not tried):
+  wry ignores a page's folder there and keeps cookies in the system's shared store. This
+  holds for Spotify too.
 - **Spotify** is read from Spotify's own page, open out of sight. Spotify's terms don't allow
   automated reading, as was so with 2.x.
 - **Apple Music**: the public catalogue, artist pictures and moving covers. No playback.
@@ -220,6 +225,7 @@ built; *Win* = Windows only. **State** is one of *ported*, *already implemented*
 | Premium audio, age-restricted songs | W `app/src/playback/youtube/premium.ts`, `botguard.ts` | no | none | anti-bot token | none | n/a | blocked: needs forged tokens |
 | Music videos, video versions, quality | W `app/src/playback/youtube/videoDeck.ts`, `app/src/shell/VideoQuality.tsx` | yes | `core/youtube/versions.rs`, `platform/remux.rs`, `video.rs` · `ui/player/video` | system decoder | app, live | Win, macOS | ported |
 | Spotify sign-in, library, playlists, search, matching, import | W `app/src/pages/SpotifyPage.tsx`, `app/src/data/spotify/` | yes | `core/spotify.rs`, `runtime/spotify.rs` · `ui/spotify`, `ui/pages/spotify` | Spotify account | unit; signed in untried | Win, macOS | ported |
+| Playlists and liked songs from Apple Music, Deezer and Qobuz | none: new here | no | `core/accounts.rs` · `ui/accounts`, `ui/pages/accounts.rs` | an account there | app (stand-in pages under Node), unit; signed in untried | Win, macOS | new |
 | JioSaavn | W `desktop/src/jiosaavn.ts`, `app/src/addons/jiosaavn.ts`; E `src/sources.rs` | no | none | decrypting stream links | none | n/a | blocked: links are DES-scrambled |
 | Add-on servers: list, health, verification, search, play | W `app/src/addons/`, `desktop/src/addons.ts` | partly | `core/addons.rs`, `addons/` · `ui/pages/settings/addons.rs` | a server | app (test server), unit | all | ported |
 | Play from add-ons, Upgrade and Revert, add-on downloads | W `app/src/addons/resolve.ts`, `upgrade.ts` | no | `core/addons/takeover.rs`, `runtime/player/loading` · song menu | a server | app, unit | all | ported |

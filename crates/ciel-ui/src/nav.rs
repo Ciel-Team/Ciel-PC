@@ -32,6 +32,8 @@ pub enum Route {
     Party,
     Spotify,
     SpotifyPlaylist(String),
+    Import,
+    ImportFrom(String),
 }
 
 impl Route {

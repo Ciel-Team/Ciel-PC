@@ -1,5 +1,5 @@
-//! Copies chosen Spotify playlists into the signed-in YouTube Music account, or signed
-//! out, into playlists on this computer.
+//! Copies chosen playlists, from Spotify or another service, into the signed-in YouTube
+//! Music account, or signed out, into playlists on this computer.
 
 use std::{collections::HashSet, sync::Arc};
 
@@ -12,9 +12,25 @@ use ciel_runtime::{online::Online, own_library};
 use dioxus::prelude::*;
 use tokio::task::{JoinSet, spawn_blocking};
 
-use super::playlist::whole;
 use crate::i18n::{fill, tr};
-use crate::{spotify::Spotify, state::use_runtime, ui::states::BUTTON};
+use crate::{state::use_runtime, ui::states::BUTTON};
+
+/// A list's songs. Waits, so it is called away from the window.
+pub type Read = dyn Fn(&str) -> Result<Vec<Track>> + Send + Sync;
+
+/// Where the playlists are read from.
+#[derive(Clone)]
+pub struct Source {
+    /// As people know it.
+    pub name: &'static str,
+    pub read: Arc<Read>,
+}
+
+impl PartialEq for Source {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name
+    }
+}
 
 /// How many songs are looked up at once. More gets the connection refused sooner.
 const FINDERS: usize = 2;
@@ -32,10 +48,14 @@ fn batches(ids: &[String]) -> Vec<Vec<String>> {
 }
 
 /// A new private playlist of these songs. Gives its id.
-fn save(youtube: &YouTube, title: &str, ids: &[String]) -> Result<String> {
+fn save(youtube: &YouTube, title: &str, ids: &[String], service: &str) -> Result<String> {
     let mut batches = batches(ids).into_iter();
     let first = batches.next().unwrap_or_default();
-    let made = youtube.create_playlist(title, tr("Imported from Spotify with Ciel"), &first)?;
+    let about = fill(
+        "Imported from {service} with Ciel",
+        &[("service", &service)],
+    );
+    let made = youtube.create_playlist(title, &about, &first)?;
     for more in batches {
         youtube.add_to_playlist(&made, &more)?;
     }
@@ -44,13 +64,21 @@ fn save(youtube: &YouTube, title: &str, ids: &[String]) -> Result<String> {
 
 /// Makes a playlist of these YouTube Music songs: a private one on the account, or signed
 /// out, one on this computer. Gives the page to open.
-pub(super) fn playlist_of(online: &Online, title: &str, songs: Vec<Track>) -> Result<String> {
+pub(super) fn playlist_of(
+    online: &Online,
+    title: &str,
+    songs: Vec<Track>,
+    service: &str,
+) -> Result<String> {
     anyhow::ensure!(!songs.is_empty(), "none of its songs are on YouTube Music");
     if online.cookies().is_none() {
         return Ok(own_library::new_playlist(online, title, songs));
     }
     let ids: Vec<String> = songs.into_iter().map(|song| song.video_id).collect();
-    Ok(format!("VL{}", save(&online.youtube()?, title, &ids)?))
+    Ok(format!(
+        "VL{}",
+        save(&online.youtube()?, title, &ids, service)?
+    ))
 }
 
 /// YouTube Music's songs for these, in their order, and how many have none. Nothing when
@@ -97,7 +125,7 @@ pub(super) async fn matched(
 /// Imports one after another, saying how far it is. Gives the closing words.
 async fn import(
     online: Online,
-    spotify: Spotify,
+    source: Source,
     wanted: Vec<Item>,
     mut said: Signal<String>,
 ) -> String {
@@ -112,17 +140,20 @@ async fn import(
                 ("name", &playlist.title),
             ],
         );
-        said.set(fill("{place}: reading from Spotify", &[("place", &place)]));
+        said.set(fill(
+            "{place}: reading from {service}",
+            &[("place", &place), ("service", &source.name)],
+        ));
         let listed = spawn_blocking({
-            let (spotify, id) = (spotify.clone(), playlist.id.clone());
-            move || whole(&spotify, &id)
+            let (read, id) = (source.read.clone(), playlist.id.clone());
+            move || read(&id)
         });
-        let Ok(Ok(page)) = listed.await else {
+        let Ok(Ok(tracks)) = listed.await else {
             failed += 1;
             continue;
         };
-        let songs = page.tracks.len();
-        let found = matched(&online, page.tracks, |done| {
+        let songs = tracks.len();
+        let found = matched(&online, tracks, |done| {
             said.set(fill(
                 "{place}: {done} of {songs} songs",
                 &[("place", &place), ("done", &done), ("songs", &songs)],
@@ -135,8 +166,9 @@ async fn import(
             );
         };
         missing += gone;
-        let online = online.clone();
-        let saved = spawn_blocking(move || playlist_of(&online, &playlist.title, songs).map(drop));
+        let (online, service) = (online.clone(), source.name);
+        let saved =
+            spawn_blocking(move || playlist_of(&online, &playlist.title, songs, service).map(drop));
         match saved.await {
             Ok(Ok(())) => made += 1,
             _ => failed += 1,
@@ -157,9 +189,8 @@ async fn import(
 }
 
 #[component]
-pub fn Importer(playlists: Arc<Vec<Item>>, onclose: EventHandler<()>) -> Element {
+pub fn Importer(playlists: Arc<Vec<Item>>, source: Source, onclose: EventHandler<()>) -> Element {
     let runtime = use_runtime();
-    let spotify = use_context::<Spotify>();
     let mut chosen = use_signal(HashSet::<String>::new);
     let account = runtime.online().cookies().is_some();
     let mut said = use_signal(move || match account {
@@ -174,11 +205,11 @@ pub fn Importer(playlists: Arc<Vec<Item>>, onclose: EventHandler<()>) -> Element
         move |_| {
             let wanted = playlists.iter().filter(|p| chosen.peek().contains(&p.id));
             let wanted: Vec<Item> = wanted.cloned().collect();
-            let (online, spotify) = (runtime.online().clone(), spotify.clone());
+            let (online, source) = (runtime.online().clone(), source.clone());
             busy.set(true);
             // shortcut: leaving the page stops it; move it into the app's state if that bites.
             spawn(async move {
-                let end = import(online, spotify, wanted, said).await;
+                let end = import(online, source, wanted, said).await;
                 said.set(end);
                 busy.set(false);
             });

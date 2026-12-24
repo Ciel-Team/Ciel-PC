@@ -3,6 +3,7 @@
 
 mod accent_art;
 mod account;
+mod accounts;
 mod actions;
 mod announce;
 mod app;
@@ -29,6 +30,7 @@ mod style;
 mod tray;
 mod ui;
 mod update;
+mod web_player;
 mod welcome;
 
 use std::{env, sync::Arc};
@@ -56,10 +58,8 @@ fn main() {
 fn run() -> Result<()> {
     let args: Vec<String> = env::args().skip(1).collect();
     // The sign-in window is another Ciel process, not the main one that plays music.
-    if let [flag, folder, ..] = args.as_slice()
-        && (flag == sign_in::FLAG || flag == sign_in::SPOTIFY_FLAG)
-    {
-        return sign_in::show(folder.into(), flag == sign_in::SPOTIFY_FLAG);
+    if let Some((who, folder)) = sign_in::asked(&args) {
+        return sign_in::show(folder, who);
     }
     let exe = env::current_exe()?;
     let identity = Identity::new(&args, Identity::installed(&exe));

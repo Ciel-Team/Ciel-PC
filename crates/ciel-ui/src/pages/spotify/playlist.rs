@@ -182,7 +182,7 @@ fn Import(title: String, songs: Vec<Track>) -> Element {
                         toasts.say(said.trim().to_owned());
                     }
                     let made = tokio::task::spawn_blocking(move || {
-                        super::import::playlist_of(&online, &title, songs)
+                        super::import::playlist_of(&online, &title, songs, "Spotify")
                     });
                     let made = made.await;
                     making.set(None);

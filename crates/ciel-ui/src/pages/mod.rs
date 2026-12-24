@@ -1,5 +1,6 @@
 //! The pages, one for each route.
 
+mod accounts;
 mod artist;
 mod browse;
 mod downloads;
@@ -45,6 +46,10 @@ pub fn Page(route: Route) -> Element {
         Route::Spotify => rsx! { spotify::SpotifyHome {} },
         Route::SpotifyPlaylist(id) => {
             rsx! { spotify::SpotifyPlaylist { key: "{id}", id: id } }
+        }
+        Route::Import => rsx! { accounts::Import {} },
+        Route::ImportFrom(service) => {
+            rsx! { accounts::ImportFrom { key: "{service}", service: service } }
         }
         Route::Settings => rsx! { settings::Settings {} },
         Route::Setting(which) => rsx! { settings::Setting { which } },

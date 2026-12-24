@@ -12,6 +12,7 @@ use crate::player::{TASKBAR, Taskbar, TaskbarOn};
 use crate::ui::christmas::Snow;
 use crate::{
     account::Epoch,
+    accounts::use_accounts,
     announce::use_announcements,
     app_icon::{self, AppIcon},
     chrome::Chrome,
@@ -221,6 +222,7 @@ fn use_shared() -> Shared {
     use_phones();
     use_link();
     use_spotify();
+    use_accounts();
     let invited = use_signal(String::new);
     use_context_provider(move || Invited(invited));
     let open = use_signal(|| false);

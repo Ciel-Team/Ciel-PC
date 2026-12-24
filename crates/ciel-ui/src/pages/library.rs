@@ -112,6 +112,11 @@ pub fn Library() -> Element {
                     brand: Brand::Spotify,
                     onclick: move |()| nav.go(Route::Spotify),
                 }
+                Row {
+                    title: tr("Import from another service"),
+                    icon: "TextBadgePlus",
+                    onclick: move |()| nav.go(Route::Import),
+                }
                 NewPlaylist {}
             }
             if signed_in {
