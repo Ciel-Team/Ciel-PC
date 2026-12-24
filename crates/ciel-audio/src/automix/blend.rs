@@ -7,7 +7,10 @@ use std::{
     f64::consts::FRAC_PI_2,
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering::Relaxed},
+        atomic::{
+            AtomicBool, AtomicU64,
+            Ordering::{Acquire, Relaxed, Release},
+        },
     },
 };
 
@@ -28,19 +31,30 @@ const GLIDE_STEP_SEC: f64 = 3.0;
 
 /// Frames since the mix started, for the app; `u64::MAX` before it starts.
 #[derive(Debug)]
-pub struct Clock(AtomicU64);
+pub struct Clock {
+    frames: AtomicU64,
+    over: AtomicBool,
+}
 
 impl Default for Clock {
     fn default() -> Self {
-        Self(AtomicU64::new(u64::MAX))
+        Self {
+            frames: AtomicU64::new(u64::MAX),
+            over: AtomicBool::new(false),
+        }
     }
 }
 
 impl Clock {
     /// Seconds since the mix started, or nothing before then.
     pub fn seconds(&self) -> Option<f64> {
-        let frames = self.0.load(Relaxed);
+        let frames = self.frames.load(Relaxed);
         (frames != u64::MAX).then(|| frames as f64 / f64::from(RATE))
+    }
+
+    /// Whether the mix is done. The count stops there, so it can't be told from the time.
+    pub fn over(&self) -> bool {
+        self.over.load(Acquire)
     }
 }
 
@@ -139,12 +153,13 @@ impl Mix {
     /// over.
     pub(crate) fn next(&mut self, front: &mut Option<Source>) -> Frame {
         let Some(out) = front else { return [0.0; 2] };
-        if self.done || out.heard() < self.start_at {
+        // A song that runs out before its mix point starts the mix now, or it never would.
+        if self.done || (out.heard() < self.start_at && !out.ran_out()) {
             return out.next();
         }
         let t = self.t as f64 / f64::from(RATE);
         self.t += 1;
-        self.clock.0.store(self.t, Relaxed);
+        self.clock.frames.store(self.t, Relaxed);
         let (frame, over) = match &mut self.playing {
             Playing::Blend { plan, incoming } => blend(
                 plan,
@@ -188,6 +203,7 @@ impl Mix {
         };
         if over {
             self.done = true;
+            self.clock.over.store(true, Release);
             *front = match std::mem::replace(
                 &mut self.playing,
                 Playing::Blend {

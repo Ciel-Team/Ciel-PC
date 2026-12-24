@@ -95,8 +95,12 @@ impl Source {
     }
 
     /// Its song has nothing more to give.
-    fn ran_out(&self) -> bool {
-        matches!(self, Self::Voice(voice) if voice.heard.ended.load(Relaxed))
+    pub fn ran_out(&self) -> bool {
+        match self {
+            Self::Voice(voice) => voice.heard.ended.load(Relaxed),
+            Self::Deck(deck) => deck.ran_out(),
+            Self::Silent => false,
+        }
     }
 
     /// Frames of its song played so far.

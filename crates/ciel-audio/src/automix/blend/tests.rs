@@ -189,3 +189,31 @@ fn the_mix_after_a_stretched_one_lands_on_the_beat_too() {
     let worst = inside.iter().map(nearest).fold(0.0, f64::max);
     assert!(worst < 0.010, "{:.1} ms off", worst * 1000.0);
 }
+
+/// The player waits for a mix to be over before it moves on by itself.
+#[test]
+fn a_mix_is_over_even_when_the_song_ran_out_before_it() {
+    let frames = |seconds: f64| (seconds * f64::from(RATE)) as u64;
+    // A song with time to spare, then one that ends before the mix was due.
+    for (first_seconds, start_at) in [(3.0, 0), (0.5, frames(2.0))] {
+        let plan = Plan {
+            style: Style::Crossfade,
+            mix_out: 0.0,
+            mix_in: 0.0,
+            duration: 1.0,
+            rate: 1.0,
+            swap_db: 0.0,
+            bar: 0.5,
+            reason: None,
+        };
+        let sound = vec![[0.1; 2]; frames(3.0) as usize];
+        let (orders, receive): (Sender<Order>, _) = channel();
+        let mut mixer = Mixer::new(receive);
+        let first = voice(&sound[..frames(first_seconds) as usize]);
+        orders.send(Order::Play(first)).unwrap();
+        let (mix, clock) = Mix::blend(plan, Incoming::plain(voice(&sound)), start_at);
+        orders.send(Order::Mix(Box::new(mix))).unwrap();
+        mixer.fill(&mut vec![0.0; frames(3.0) as usize * 2]);
+        assert!(clock.over(), "{first_seconds} s: {:?}", clock.seconds());
+    }
+}

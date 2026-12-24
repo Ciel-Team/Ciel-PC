@@ -322,7 +322,8 @@ impl Engine {
             // The queue changed, so this mix would lead to the wrong song.
             return self.leave_mix();
         }
-        let Some(seconds) = running.clock.seconds() else {
+        // `over` is read first, so that a mix that is over has its last time read.
+        let (over, Some(seconds)) = (running.clock.over(), running.clock.seconds()) else {
             return;
         };
         self.automix.window = None;
@@ -336,7 +337,7 @@ impl Engine {
             self.front = Some(Front { song, seconds });
             self.queue.started();
         }
-        if seconds >= running.plan.duration + 0.3 {
+        if over {
             self.automix.running = None;
             self.automix.pair = None;
         }

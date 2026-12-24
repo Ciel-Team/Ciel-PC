@@ -198,6 +198,11 @@ impl Deck {
         }
     }
 
+    /// Whether the song on the deck has nothing more to give.
+    pub(crate) fn ran_out(&self) -> bool {
+        matches!(&self.feed, Feed::Song(voice) if voice.heard.ended.load(Relaxed))
+    }
+
     pub fn into_voice(self) -> Option<Voice> {
         match self.feed {
             Feed::Song(voice) => Some(voice),
