@@ -47,7 +47,7 @@ fn card(row: &Value) -> Option<Item> {
     let title = match id {
         "liked" => "Liked Songs",
         "library" => "Library Songs",
-        _ => row["title"].as_str()?,
+        _ => row["title"].as_str().filter(|title| !title.is_empty())?,
     };
     Some(Item {
         kind: Kind::Playlist,
@@ -98,6 +98,14 @@ mod tests {
         assert_eq!(ids, ["deezer:1", "deezer:3"]);
         assert_eq!(found[0].duration_sec, Some(200.0));
         assert_eq!(found[0].artists[0].name, "X");
+    }
+
+    #[test]
+    fn a_playlist_with_no_name_is_left_out() {
+        let found = lists(|_, _| {
+            Ok(json!({"lists": [{"id": "1", "title": ""}, {"id": "2", "title": "Road"}]}))
+        });
+        assert_eq!(found.unwrap().len(), 1);
     }
 
     #[test]

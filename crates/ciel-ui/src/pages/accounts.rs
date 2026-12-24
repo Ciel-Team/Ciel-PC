@@ -124,7 +124,7 @@ pub fn ImportFrom(service: String) -> Element {
     let runtime = use_runtime();
     let nav = use_nav();
     let toasts = use_toasts();
-    let (asked, forgot) = (player.clone(), player.clone());
+    let (asked, forgot, closed) = (player.clone(), player.clone(), player.clone());
     let Session {
         mut name,
         waiting,
@@ -132,7 +132,11 @@ pub fn ImportFrom(service: String) -> Element {
         sign_out,
     } = use_account(
         site,
-        move |folder| sign_in::service(folder, site.key),
+        move |folder| {
+            // A page opened before this sign-in wouldn't know of it.
+            closed.close();
+            sign_in::service(folder, site.key)
+        },
         move || accounts::name(|operation, variables| asked.ask(operation, variables)),
         move || forgot.forget(),
     );

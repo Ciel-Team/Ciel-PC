@@ -10,15 +10,20 @@ pub const SITE: Site = Site {
     script: script!(
         "https://music.apple.com",
         r#"
-  // The site sets MusicKit up, and reads the sign-in, after the page has loaded.
-  const signedIn = async () => {
-    let kit;
-    for (let tries = 0; tries < 20; tries++) {
-      kit = window.MusicKit?.getInstance?.();
-      if (kit?.isAuthorized) return kit;
+  // The site sets MusicKit up, and reads the sign-in, after the page has loaded. Each gets
+  // its own time, so a slow page isn't taken for being signed out.
+  const until = async (found, tries) => {
+    for (; tries > 0; tries--) {
+      const it = found();
+      if (it) return it;
       await new Promise((done) => setTimeout(done, 500));
     }
-    throw kit ? { status: 401 } : { problem: 'Apple Music didn’t load' };
+  };
+  const signedIn = async () => {
+    const kit = await until(() => window.MusicKit?.getInstance?.(), 50);
+    if (!kit) throw { problem: 'Apple Music didn’t load' };
+    if (!(await until(() => kit.isAuthorized, 20))) throw { status: 401 };
+    return kit;
   };
   const page = async (path, from) => {
     const kit = await signedIn();
@@ -39,15 +44,17 @@ pub const SITE: Site = Site {
     const rows = reply.data.data ?? [];
     return { rows, next: reply.data.next && rows.length ? from + rows.length : null };
   };
+  // A row may come without the parts expected of it; the others still count.
   const card = (it) => ({
     id: it.id,
-    title: it.attributes.name,
-    picture: it.attributes.artwork?.url.replace('{w}', 300).replace('{h}', 300) ?? null,
+    title: it.attributes?.name ?? '',
+    picture: it.attributes?.artwork?.url?.replace('{w}', 300).replace('{h}', 300) ?? null,
   });
 
   const operations = {
+    // Asked of the server, so a sign-in it no longer takes doesn't count.
     me: async () => {
-      await signedIn();
+      await page('/v1/me/library/playlists', 0);
       return { name: '' };
     },
     lists: async () => {
@@ -67,10 +74,10 @@ pub const SITE: Site = Site {
       return {
         songs: rows.map((it) => ({
           id: it.id,
-          title: it.attributes.name,
-          artist: it.attributes.artistName,
-          album: it.attributes.albumName ?? null,
-          seconds: it.attributes.durationInMillis / 1000 || null,
+          title: it.attributes?.name ?? '',
+          artist: it.attributes?.artistName ?? null,
+          album: it.attributes?.albumName ?? null,
+          seconds: it.attributes?.durationInMillis / 1000 || null,
         })),
         next,
       };

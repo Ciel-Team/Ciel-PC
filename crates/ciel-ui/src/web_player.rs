@@ -66,6 +66,7 @@ enum Order {
         script: String,
         tell: mpsc::Sender<Value>,
     },
+    Close,
     Forget,
 }
 
@@ -100,6 +101,10 @@ impl WebPlayer {
         let sent = self.orders.send(order);
         sent.map_err(|_| anyhow!("Ciel is closing"))?;
         let said = hear.recv_timeout(PATIENCE);
+        if matches!(said, Err(mpsc::RecvTimeoutError::Timeout)) {
+            // It may have left its own site, where the script isn't.
+            self.close();
+        }
         let mut said = said.map_err(|_| anyhow!("{name} didn’t answer"))?;
         match said["status"].as_u64() {
             Some(200) => Ok(said["body"].take()),
@@ -108,6 +113,11 @@ impl WebPlayer {
             Some(0) | None => bail!("{name} didn’t answer: {}", said["problem"]),
             Some(status) => bail!("{name} answered with error {status}"),
         }
+    }
+
+    /// Closes the page, keeping its files. The next question opens it anew.
+    pub fn close(&self) {
+        let _ = self.orders.send(Order::Close);
     }
 
     /// Closes the page and deletes its files, the sign-in with them.
@@ -232,6 +242,7 @@ async fn serve(site: &'static Site, folder: PathBuf, mut orders: UnboundedReceiv
         tokio::select! {
             order = orders.recv() => match order {
                 None => break,
+                Some(Order::Close) => (page, asked) = (None, None),
                 Some(Order::Forget) => {
                     (page, asked) = (None, None);
                     remove(site, folder.clone());

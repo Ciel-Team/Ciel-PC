@@ -191,16 +191,24 @@ fn apple_says_when_nobody_is_signed_in() {
     assert_eq!(reply(&said, 0)["status"], 401);
 }
 
-/// Qobuz's API, which wants both headers. The player sends them itself once `signed` in.
-fn qobuz_page(signed: bool) -> String {
-    let player = match signed {
-        true => {
-            r#"setTimeout(() => {
-  new XMLHttpRequest().setRequestHeader('X-App-Id', 'app');
-  window.fetch(API + 'user/login', { headers: { 'X-User-Auth-Token': 'secret-token' } });
-}, 10);"#
-        }
-        false => "globalThis.setTimeout = (done) => Promise.resolve().then(done);",
+/// Qobuz's API, which wants both headers. Its `player` is signed in, signed out, holding
+/// a token that ran out, or never loads.
+fn qobuz_page(player: &str) -> String {
+    let id = "new XMLHttpRequest().setRequestHeader('X-App-Id', 'app');";
+    let token = |token| {
+        format!(
+            "window.fetch(API + 'user/login', {{ headers: {{ 'X-User-Auth-Token': '{token}' }} }});"
+        )
+    };
+    let quick = "globalThis.setTimeout = (done) => Promise.resolve().then(done);";
+    let player = match player {
+        "in" => format!(
+            "setTimeout(() => {{ {id} {} }}, 10);",
+            token("secret-token")
+        ),
+        "stale" => format!("setTimeout(() => {{ {id} {} }}, 10);", token("old-token")),
+        "out" => format!("{quick}\nsetTimeout(() => {{ {id} }});"),
+        _ => quick.to_owned(),
     };
     format!(
         r#"
@@ -220,9 +228,9 @@ window.fetch = async (url, init) => {{
     )
 }
 
-fn ask_qobuz(signed: bool, asks: &[(&str, Value)]) -> Option<Vec<Value>> {
+fn ask_qobuz(player: &str, asks: &[(&str, Value)]) -> Option<Vec<Value>> {
     let origin = "https://play.qobuz.com";
-    run(origin, &qobuz_page(signed), qobuz::SITE.script, asks)
+    run(origin, &qobuz_page(player), qobuz::SITE.script, asks)
 }
 
 #[test]
@@ -232,7 +240,7 @@ fn qobuz_reads_with_the_headers_its_own_page_sends() {
         ("songs", json!({"id": "7", "from": 0})),
         ("songs", json!({"id": "liked", "from": 1})),
     ];
-    let Some(said) = ask_qobuz(true, &asks) else {
+    let Some(said) = ask_qobuz("in", &asks) else {
         return;
     };
     assert_eq!(ids(&body(&said, 0)["lists"]), ["liked", "7"]);
@@ -251,8 +259,71 @@ fn qobuz_reads_with_the_headers_its_own_page_sends() {
 
 #[test]
 fn qobuz_says_when_no_sign_in_was_seen() {
-    let Some(said) = ask_qobuz(false, &[("lists", json!({}))]) else {
+    let Some(said) = ask_qobuz("out", &[("lists", json!({}))]) else {
         return;
     };
     assert_eq!(reply(&said, 0)["status"], 401);
+}
+
+#[test]
+fn a_qobuz_that_never_loaded_is_not_signed_out() {
+    let Some(said) = ask_qobuz("silent", &[("lists", json!({}))]) else {
+        return;
+    };
+    assert_eq!(reply(&said, 0)["status"], 0);
+}
+
+#[test]
+fn a_qobuz_token_that_ran_out_is_not_a_sign_in() {
+    let Some(said) = ask_qobuz("stale", &[("me", json!({}))]) else {
+        return;
+    };
+    assert_eq!(reply(&said, 0)["status"], 401);
+}
+
+/// Apple's page with `change` made to the fake, asked `asks`.
+fn ask_apple_but(change: &str, asks: &[(&str, Value)]) -> Option<Vec<Value>> {
+    let page = format!(
+        "{}\nconst kit = window.MusicKit.getInstance();\n\
+         window.MusicKit.getInstance = () => kit;\n{change}",
+        apple_page(true)
+    );
+    run("https://music.apple.com", &page, apple::SITE.script, asks)
+}
+
+#[test]
+fn a_slow_apple_music_is_waited_for() {
+    // MusicKit turns up late, and reads the sign-in later still.
+    let slow = "let looks = 0, seen = 0;\n\
+        window.MusicKit.getInstance = () => (++looks < 18 ? undefined\n\
+          : { api: kit.api, get isAuthorized() { return ++seen > 6; } });";
+    let Some(said) = ask_apple_but(slow, &[("lists", json!({}))]) else {
+        return;
+    };
+    assert_eq!(reply(&said, 0)["status"], 200);
+}
+
+#[test]
+fn apple_is_asked_before_it_counts_as_signed_in() {
+    let refused = "kit.api.music = async () => { throw { status: 401 }; };";
+    let Some(said) = ask_apple_but(refused, &[("me", json!({}))]) else {
+        return;
+    };
+    assert_eq!(reply(&said, 0)["status"], 401);
+}
+
+#[test]
+fn an_odd_apple_row_does_not_lose_the_others() {
+    let odd = "kit.api.music = async (path) => ({ data: { data: path.endsWith('/playlists')\n\
+        ? [{ id: 'p.0' }, { id: 'p.1', attributes: { name: 'Road', artwork: {} } }]\n\
+        : [{ id: 's.0' }] } });";
+    let asks = [
+        ("lists", json!({})),
+        ("songs", json!({"id": "p.1", "from": 0})),
+    ];
+    let Some(said) = ask_apple_but(odd, &asks) else {
+        return;
+    };
+    assert_eq!(ids(&body(&said, 0)["lists"]), ["library", "p.0", "p.1"]);
+    assert_eq!(ids(&body(&said, 1)["songs"]), ["s.0"]);
 }

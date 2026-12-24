@@ -29,11 +29,12 @@ pub const SITE: Site = Site {
     return ask(input, init);
   };
   const signedIn = async () => {
-    for (let tries = 0; tries < 30; tries++) {
+    for (let tries = 0; tries < 60; tries++) {
       if (sent['x-app-id'] && sent['x-user-auth-token']) return;
       await new Promise((done) => setTimeout(done, 500));
     }
-    throw { status: 401 };
+    // The player's requests were seen with no account on them, or none were seen.
+    throw sent['x-app-id'] ? { status: 401 } : { problem: 'Qobuz didn’t load' };
   };
   const call = async (path) => {
     await signedIn();
@@ -41,13 +42,16 @@ pub const SITE: Site = Site {
       'X-App-Id': sent['x-app-id'],
       'X-User-Auth-Token': sent['x-user-auth-token'],
     } });
+    // A token that has run out is dropped, and the next one waited for.
+    if (answer.status === 401) delete sent['x-user-auth-token'];
     if (!answer.ok) throw { status: answer.status };
     return answer.json();
   };
 
   const operations = {
+    // Asked of the server, so a token that has run out doesn't count.
     me: async () => {
-      await signedIn();
+      await call('playlist/getUserPlaylists?limit=1');
       return { name: '' };
     },
     lists: async () => {

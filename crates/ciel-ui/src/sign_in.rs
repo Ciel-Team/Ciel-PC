@@ -169,8 +169,10 @@ pub fn show(folder: PathBuf, who: Who) -> Result<()> {
     let builder = match who {
         Who::Service(site) => {
             let signed = signed.clone();
-            // Pop-ups stay pop-ups here, so a sign-in in one can talk back.
             builder
+                // Without a handler wry blocks pop-ups. A sign-in in one needs to stay a
+                // pop-up, to talk back to its page.
+                .with_new_window_req_handler(|_, _| NewWindowResponse::Allow)
                 .with_initialization_script(site.script)
                 .with_ipc_handler(move |said| {
                     if said.uri().host() == Some(site.host) && worked(said.body()) {
