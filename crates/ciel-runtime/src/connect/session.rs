@@ -234,7 +234,7 @@ impl Session {
         let serving = lock(&self.inner).serving_for.as_deref() == Some(from);
         match message {
             Message::Load(load) => self.load_here(from, load),
-            Message::Control(control) if serving => self.obey(control),
+            Message::Control(control) if serving || self.take_on(from) => self.obey(control),
             Message::Release { .. } if serving => {
                 lock(&self.inner).serving_for = None;
                 self.player.set_playing(false);
@@ -261,6 +261,17 @@ impl Session {
             }
             _ => {}
         }
+    }
+
+    fn take_on(&self, from: &str) -> bool {
+        let mut inner = lock(&self.inner);
+        // A phone following this computer's own music sends controls without ever having
+        // sent a queue: it becomes the remote, unless another device already has that part.
+        let free = inner.serving_for.is_none() && inner.remote.is_none();
+        if free {
+            (inner.serving_for, inner.force) = (Some(from.to_owned()), true);
+        }
+        free
     }
 
     fn load_here(&self, from: &str, load: Load) {
