@@ -46,8 +46,17 @@ const SIGNED_IN: &str = "signed in\n";
 
 /// Shows Spotify's own sign-in and waits for it. Whether it finished.
 pub fn spotify(folder: &Path) -> Result<bool> {
+    waited(&[SPOTIFY_FLAG], folder)
+}
+
+/// Shows another service's own sign-in and waits for it. Whether it finished.
+pub fn service(folder: &Path, key: &str) -> Result<bool> {
+    waited(&[SERVICE_FLAG, key], folder)
+}
+
+fn waited(args: &[&str], folder: &Path) -> Result<bool> {
     let shown = Command::new(env::current_exe()?)
-        .arg(SPOTIFY_FLAG)
+        .args(args)
         .arg(folder)
         .output()
         .context("Couldn’t open the sign-in window")?;

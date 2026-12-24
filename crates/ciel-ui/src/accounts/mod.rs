@@ -1,7 +1,9 @@
 //! Apple Music, Deezer and Qobuz: each one's web player, hidden while Ciel reads your
 //! lists, as Spotify's is. `ciel_core::accounts` reads what their scripts answer.
 
-use crate::web_player::Site;
+use dioxus::prelude::*;
+
+use crate::web_player::{Site, WebPlayer, use_web_player};
 
 /// Wraps a service's `operations` in what every script shares: it runs on its own site
 /// only, posts each reply, and says when it is ready.
@@ -39,3 +41,20 @@ mod tests;
 
 /// Every service Ciel reads besides Spotify.
 pub const SITES: &[&Site] = &[&deezer::SITE];
+
+/// Each service's page, in the order of `SITES`.
+#[derive(Clone)]
+struct Players(Vec<WebPlayer>);
+
+/// Makes every service's page available everywhere.
+pub fn use_accounts() {
+    let players: Vec<WebPlayer> = SITES.iter().copied().map(use_web_player).collect();
+    use_context_provider(move || Players(players));
+}
+
+/// The service called `key`, and its page.
+pub fn use_player(key: &str) -> Option<(&'static Site, WebPlayer)> {
+    let players = use_context::<Players>();
+    let at = SITES.iter().position(|site| site.key == key)?;
+    Some((SITES[at], players.0[at].clone()))
+}

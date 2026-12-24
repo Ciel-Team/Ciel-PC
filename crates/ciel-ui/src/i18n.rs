@@ -128,6 +128,26 @@ mod tests {
         assert_eq!(words_for("nl-NL"), None);
     }
 
+    /// The phrases account import brought are in every language.
+    #[test]
+    fn account_import_is_translated() {
+        let phrases = [
+            "Import from another service",
+            "Sign in to {service}",
+            "Ciel uses the {service} account you sign in to here.",
+            "{place}: reading from {service}",
+            "Imported from {service} with Ciel",
+            "Disconnect",
+            "Library Songs",
+        ];
+        for (name, text) in LANGUAGES {
+            let words: HashMap<String, String> = serde_json::from_str(text).unwrap();
+            for phrase in phrases {
+                assert!(words.contains_key(phrase), "{name}: {phrase:?}");
+            }
+        }
+    }
+
     #[test]
     fn values_are_filled_in() {
         assert_eq!(fill("{count} songs", &[("count", &3)]), "3 songs");

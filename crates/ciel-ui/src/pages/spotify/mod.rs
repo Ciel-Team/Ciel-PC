@@ -2,105 +2,46 @@
 
 use std::sync::Arc;
 
-mod import;
+pub(super) mod import;
 mod playlist;
 
 use ciel_core::{
     model::{Item, Layout},
     spotify::{self, SignedOut},
 };
-use ciel_runtime::Runtime;
 use dioxus::prelude::*;
 
 pub use playlist::SpotifyPlaylist;
 
 use crate::i18n::tr;
 use crate::{
-    pages::{Header, browse::GRID, library::Row},
+    pages::{
+        Header,
+        accounts::{Session, use_account},
+        browse::GRID,
+        library::Row,
+    },
     sign_in,
-    spotify::{NAME, Spotify, folder},
+    spotify::{SITE, Spotify},
     state::use_runtime,
     ui::{
         cards::Card,
         states::{BUTTON, Empty, Failed, Loading, STATE},
         toast::use_toasts,
     },
+    web_player,
 };
 
-fn kept_name(runtime: &Runtime) -> Option<String> {
-    let store = runtime.online().store();
-    store.extension.get(NAME)?.as_str().map(str::to_owned)
-}
-
-fn keep_name(runtime: &Runtime, name: Option<&str>) {
-    let mut store = runtime.online().store();
-    match name {
-        Some(name) => store.extension.set(NAME, name.into()),
-        None => store.extension.remove(NAME),
-    }
-    if let Err(problem) = store.extension.save() {
-        eprintln!("spotify: {problem:#}");
-    }
-}
-
 /// The Spotify account signed in here, and the ways in and out.
-#[derive(Clone, Copy)]
-pub struct Session {
-    pub name: Signal<Option<String>>,
-    pub waiting: Signal<bool>,
-    pub sign_in: Callback<()>,
-    pub sign_out: Callback<()>,
-}
-
 pub fn use_session() -> Session {
-    let runtime = use_runtime();
     let spotify = use_context::<Spotify>();
-    let toasts = use_toasts();
-    let mut name = use_signal({
-        let runtime = runtime.clone();
-        move || kept_name(&runtime)
-    });
-    let mut waiting = use_signal(|| false);
-    let sign_in = use_callback({
-        let (runtime, spotify) = (runtime.clone(), spotify.clone());
-        move |()| {
-            if *waiting.peek() {
-                return;
-            }
-            waiting.set(true);
-            let (runtime, spotify) = (runtime.clone(), spotify.clone());
-            spawn(async move {
-                let done = tokio::task::spawn_blocking(move || {
-                    if !sign_in::spotify(&folder(runtime.online().profile()))? {
-                        return anyhow::Ok(None);
-                    }
-                    let name =
-                        spotify::name(|operation, variables| spotify.ask(operation, variables))?;
-                    keep_name(&runtime, Some(&name));
-                    Ok(Some(name))
-                })
-                .await;
-                waiting.set(false);
-                match done {
-                    Ok(Ok(Some(found))) => name.set(Some(found)),
-                    Ok(Ok(None)) => {}
-                    Ok(Err(problem)) => toasts.say(format!("{problem:#}")),
-                    Err(problem) => eprintln!("spotify: {problem}"),
-                }
-            });
-        }
-    });
-    let sign_out = use_callback(move |()| {
-        spotify.forget();
-        keep_name(&runtime, None);
-        name.set(None);
-    });
-    Session {
-        name,
-        waiting,
-        sign_in,
-        sign_out,
-    }
+    let (asked, forgot) = (spotify.clone(), spotify);
+    use_account(
+        &SITE,
+        sign_in::spotify,
+        move || spotify::name(|operation, variables| asked.ask(operation, variables)),
+        move || forgot.forget(),
+    )
 }
 
 #[component]
@@ -136,6 +77,13 @@ fn Playlists(name: Signal<Option<String>>) -> Element {
     let toasts = use_toasts();
     let mut name = name;
     let mut importing = use_signal(|| false);
+    let source = use_hook(|| {
+        let spotify = spotify.clone();
+        import::Source {
+            name: "Spotify",
+            read: Arc::new(move |id: &str| playlist::whole(&spotify, id).map(|page| page.tracks)),
+        }
+    });
     // Signed out, an import becomes a playlist on this computer.
     let account = runtime.online().cookies().is_some();
     let copied = match account {
@@ -151,7 +99,7 @@ fn Playlists(name: Signal<Option<String>>) -> Element {
                 found.map(Arc::new).map_err(|problem| {
                     let ended = problem.is::<SignedOut>();
                     if ended {
-                        keep_name(&runtime, None);
+                        web_player::keep_name(&runtime, &SITE, None);
                     }
                     (ended, format!("{problem:#}"))
                 })
@@ -171,7 +119,7 @@ fn Playlists(name: Signal<Option<String>>) -> Element {
             Failed { why, again: move |()| found.restart() }
         },
         Some(Ok(playlists)) if importing() => rsx! {
-            import::Importer { playlists, onclose: move |()| importing.set(false) }
+            import::Importer { playlists, source: source.clone(), onclose: move |()| importing.set(false) }
         },
         Some(Ok(playlists)) => rsx! {
             if playlists.is_empty() {

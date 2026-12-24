@@ -132,6 +132,28 @@ pub fn signed_in(runtime: &Runtime, site: &Site) -> bool {
     store.extension.get(&name_key(site)).is_some()
 }
 
+/// The account's name, kept while signed in.
+pub fn kept_name(runtime: &Runtime, site: &Site) -> Option<String> {
+    let store = runtime.online().store();
+    store
+        .extension
+        .get(&name_key(site))?
+        .as_str()
+        .map(str::to_owned)
+}
+
+/// Keeps the account's name, or with `None` forgets the sign-in happened.
+pub fn keep_name(runtime: &Runtime, site: &Site, name: Option<&str>) {
+    let mut store = runtime.online().store();
+    match name {
+        Some(name) => store.extension.set(&name_key(site), name.into()),
+        None => store.extension.remove(&name_key(site)),
+    }
+    if let Err(problem) = store.extension.save() {
+        eprintln!("{}: {problem:#}", site.key);
+    }
+}
+
 /// Makes the site's page available. A hook: call it where the app starts.
 pub fn use_web_player(site: &'static Site) -> WebPlayer {
     let runtime = use_runtime();
