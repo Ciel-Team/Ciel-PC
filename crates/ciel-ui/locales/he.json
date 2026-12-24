@@ -1142,5 +1142,10 @@
   "Delete Playlist": "מחיקת הפלייליסט",
   "Couldn’t delete the playlist": "לא ניתן למחוק את הפלייליסט",
   "Nightly updates": "עדכוני nightly",
-  "Offer test builds of the newest changes, before they are released.": "הצעת גרסאות ניסיון עם השינויים האחרונים, לפני שחרורם."
+  "Offer test builds of the newest changes, before they are released.": "הצעת גרסאות ניסיון עם השינויים האחרונים, לפני שחרורם.",
+  "Snow": "שלג",
+  "Falling snow on Home, until 5 January": "שלג יורד במסך הבית, עד 5 בינואר",
+  "Play Christmas music": "ניגון מוזיקת חג המולד",
+  "Finding Christmas music…": "מחפש מוזיקת חג המולד…",
+  "Couldn’t load Christmas music": "לא ניתן היה לטעון את מוזיקת חג המולד"
 }

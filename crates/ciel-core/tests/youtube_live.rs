@@ -216,3 +216,14 @@ fn studio_makes_a_playlist() {
     }
     assert!(draft.len() >= 15, "{}", draft.len());
 }
+
+#[test]
+#[ignore = "needs the internet"]
+fn the_christmas_mix_has_songs() {
+    let youtube = YouTube::connect().unwrap();
+    let tracks = ciel_core::christmas::mix(&youtube).unwrap();
+    for track in tracks.iter().take(5) {
+        println!("{track:?}");
+    }
+    assert!(tracks.len() > 10, "{}", tracks.len());
+}

@@ -6,6 +6,7 @@ pub mod artist_actions;
 pub mod automix;
 pub mod capture;
 pub mod cards;
+pub mod christmas;
 pub mod controls;
 pub mod detail;
 pub mod devices;

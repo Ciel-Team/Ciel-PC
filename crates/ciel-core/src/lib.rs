@@ -6,6 +6,7 @@ pub mod apple;
 pub mod backup;
 pub mod canvas;
 pub mod choices;
+pub mod christmas;
 pub mod connect;
 pub mod downloads;
 pub mod feed;

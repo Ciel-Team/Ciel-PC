@@ -1141,5 +1141,10 @@
   "Delete Playlist": "Supprimer la playlist",
   "Couldn’t delete the playlist": "Impossible de supprimer la playlist",
   "Nightly updates": "Mises à jour nightly",
-  "Offer test builds of the newest changes, before they are released.": "Proposer des versions de test avec les dernières nouveautés, avant leur sortie."
+  "Offer test builds of the newest changes, before they are released.": "Proposer des versions de test avec les dernières nouveautés, avant leur sortie.",
+  "Snow": "Neige",
+  "Falling snow on Home, until 5 January": "Chute de neige sur l’accueil, jusqu’au 5 janvier",
+  "Play Christmas music": "Lancer la musique de Noël",
+  "Finding Christmas music…": "Recherche de musique de Noël…",
+  "Couldn’t load Christmas music": "Impossible de charger la musique de Noël"
 }

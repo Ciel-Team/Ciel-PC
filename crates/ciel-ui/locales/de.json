@@ -1141,5 +1141,10 @@
   "Delete Playlist": "Playlist löschen",
   "Couldn’t delete the playlist": "Die Playlist konnte nicht gelöscht werden",
   "Nightly updates": "Nightly-Updates",
-  "Offer test builds of the newest changes, before they are released.": "Testversionen mit den neuesten Änderungen anbieten, bevor sie veröffentlicht werden."
+  "Offer test builds of the newest changes, before they are released.": "Testversionen mit den neuesten Änderungen anbieten, bevor sie veröffentlicht werden.",
+  "Snow": "Schnee",
+  "Falling snow on Home, until 5 January": "Schneefall auf der Startseite, bis zum 5. Januar",
+  "Play Christmas music": "Weihnachtsmusik abspielen",
+  "Finding Christmas music…": "Weihnachtsmusik wird gesucht…",
+  "Couldn’t load Christmas music": "Weihnachtsmusik konnte nicht geladen werden"
 }

@@ -21,6 +21,7 @@ const TOP_SONGS: usize = 20;
 const ONLY_SONGS: &str = "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D";
 const ONLY_VIDEOS: &str = "EgWKAQIQAWoKEAkQChAFEAMQBA%3D%3D";
 const ONLY_ALBUMS: &str = "EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D";
+const ONLY_PLAYLISTS: &str = "EgWKAQIoAWoKEAkQChAFEAMQBA==";
 const ONLY_ARTISTS: &str = "EgWKAQIgAWoKEAkQBRAKEAMQBA%3D%3D";
 /// The same on YouTube's own site.
 const SITE_VIDEOS: &str = "EgIQAQ==";
@@ -136,6 +137,17 @@ impl YouTube {
 
     pub fn search_songs(&self, query: &str) -> Result<Vec<Track>> {
         self.search_only(query, ONLY_SONGS)
+    }
+
+    pub fn search_playlists(&self, query: &str) -> Result<Vec<Item>> {
+        let reply = self.call(
+            "search",
+            json!({ "query": query, "params": ONLY_PLAYLISTS }),
+        )?;
+        Ok(pages::found_items(&reply)
+            .into_iter()
+            .filter(|item| item.kind == Kind::Playlist)
+            .collect())
     }
 
     pub fn search_albums(&self, query: &str) -> Result<Vec<Item>> {

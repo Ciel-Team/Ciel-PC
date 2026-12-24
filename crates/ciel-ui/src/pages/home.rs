@@ -53,6 +53,7 @@ pub fn Home() -> Element {
         _ => rsx! { Loading {} },
     };
     rsx! {
+        crate::ui::christmas::Snow {}
         PageHeader { title: tr("Listen now") }
         if let Load::Ready(feed) = feed && !no_chips {
             Chips { chips: feed.chips.clone(), filter }

@@ -1142,5 +1142,10 @@
   "Delete Playlist": "प्लेलिस्ट हटाएँ",
   "Couldn’t delete the playlist": "प्लेलिस्ट हटाई नहीं जा सकी",
   "Nightly updates": "नाइटली अपडेट",
-  "Offer test builds of the newest changes, before they are released.": "रिलीज़ से पहले नए बदलावों वाले टेस्ट बिल्ड पाएँ।"
+  "Offer test builds of the newest changes, before they are released.": "रिलीज़ से पहले नए बदलावों वाले टेस्ट बिल्ड पाएँ।",
+  "Snow": "बर्फ़",
+  "Falling snow on Home, until 5 January": "होम पर गिरती बर्फ़, 5 जनवरी तक",
+  "Play Christmas music": "क्रिसमस संगीत चलाएँ",
+  "Finding Christmas music…": "क्रिसमस संगीत खोजा जा रहा है…",
+  "Couldn’t load Christmas music": "क्रिसमस संगीत लोड नहीं हो सका"
 }

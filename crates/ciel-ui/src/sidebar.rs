@@ -9,6 +9,7 @@ use crate::{
     nav::{Route, use_nav},
     state::use_runtime,
     style,
+    ui::{christmas, toast::use_toasts},
     update::{Stage, Updates},
 };
 
@@ -28,6 +29,15 @@ const LIST: &str = "relative z-1 min-h-0 flex-1 overflow-y-auto overscroll-conta
 pub fn Sidebar(collapsed: bool, oncollapse: EventHandler<bool>) -> Element {
     let nav = use_nav();
     let here = nav.here();
+    let runtime = use_runtime();
+    let toasts = use_toasts();
+    // On Home the mark has nowhere to go, so in season it plays Christmas music.
+    let carols = here == Route::Home && christmas::is_on();
+    let brand = if carols {
+        tr("Play Christmas music")
+    } else {
+        tr("Ciel, Home")
+    };
     let toggle = if collapsed {
         tr("Expand sidebar")
     } else {
@@ -48,9 +58,16 @@ pub fn Sidebar(collapsed: bool, oncollapse: EventHandler<bool>) -> Element {
             div { class: "sidebar-heading relative z-1 flex items-center justify-between px-4.5 {heading_height()}",
                 a {
                     class: "sidebar-brand inline-flex items-center gap-2 rounded-[6px] cursor-pointer",
-                    "aria-label": tr("Ciel, Home"),
+                    "aria-label": brand,
+                    title: carols.then_some(brand),
                     tabindex: "0",
-                    onclick: move |_| nav.go(Route::Home),
+                    onclick: move |_| {
+                        if carols {
+                            spawn(christmas::play(runtime.clone(), toasts));
+                        } else {
+                            nav.go(Route::Home);
+                        }
+                    },
                     img {
                         src: "{*style::LOGO}",
                         width: "22",

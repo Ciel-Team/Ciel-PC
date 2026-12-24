@@ -1141,5 +1141,10 @@
   "Delete Playlist": "Ta bort spellistan",
   "Couldn’t delete the playlist": "Det gick inte att ta bort spellistan",
   "Nightly updates": "Nattliga uppdateringar",
-  "Offer test builds of the newest changes, before they are released.": "Erbjud testversioner med de senaste ändringarna innan de släpps."
+  "Offer test builds of the newest changes, before they are released.": "Erbjud testversioner med de senaste ändringarna innan de släpps.",
+  "Snow": "Snö",
+  "Falling snow on Home, until 5 January": "Fallande snö på Start, till den 5 januari",
+  "Play Christmas music": "Spela julmusik",
+  "Finding Christmas music…": "Letar efter julmusik…",
+  "Couldn’t load Christmas music": "Julmusiken kunde inte laddas"
 }

@@ -96,7 +96,8 @@ pub fn Settings() -> Element {
         "Downgrade",
     ]);
     let reset = any_of(&["Miscellaneous", "Reset Ciel"]);
-    let misc = rollback || reset;
+    let snow = crate::ui::christmas::is_on() && any_of(&["Miscellaneous", "Snow"]);
+    let misc = snow || rollback || reset;
     let accounts = account || together || connect;
     let general = sources || downloads || playback || audio || content || appearance || desktop;
 
@@ -216,6 +217,10 @@ pub fn Settings() -> Element {
             if misc {
                 h2 { class: HEADING, {tr("Miscellaneous")} }
                 section { class: "{GROUP} mb-4",
+                    if snow {
+                        kit::Stored { name: "snow", icon: "Sparkles", otherwise: true,
+                            label: tr("Snow"), detail: tr("Falling snow on Home, until 5 January") }
+                    }
                     if rollback {
                         desktop::Rollback {}
                     }

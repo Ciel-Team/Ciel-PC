@@ -1142,5 +1142,10 @@
   "Delete Playlist": "プレイリストを削除",
   "Couldn’t delete the playlist": "プレイリストを削除できませんでした",
   "Nightly updates": "ナイトリー更新",
-  "Offer test builds of the newest changes, before they are released.": "リリース前の最新の変更を含むテスト版を提示します。"
+  "Offer test builds of the newest changes, before they are released.": "リリース前の最新の変更を含むテスト版を提示します。",
+  "Snow": "雪",
+  "Falling snow on Home, until 5 January": "1月5日まで、ホームに雪を降らせます",
+  "Play Christmas music": "クリスマス音楽を再生",
+  "Finding Christmas music…": "クリスマス音楽を探しています…",
+  "Couldn’t load Christmas music": "クリスマス音楽を読み込めませんでした"
 }

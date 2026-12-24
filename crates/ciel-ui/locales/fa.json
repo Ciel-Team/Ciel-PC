@@ -1142,5 +1142,10 @@
   "Delete Playlist": "حذف فهرست پخش",
   "Couldn’t delete the playlist": "فهرست پخش حذف نشد",
   "Nightly updates": "به‌روزرسانی‌های شبانه",
-  "Offer test builds of the newest changes, before they are released.": "ارائهٔ نسخه‌های آزمایشی با تازه‌ترین تغییرات، پیش از انتشار."
+  "Offer test builds of the newest changes, before they are released.": "ارائهٔ نسخه‌های آزمایشی با تازه‌ترین تغییرات، پیش از انتشار.",
+  "Snow": "برف",
+  "Falling snow on Home, until 5 January": "بارش برف در خانه، تا ۵ ژانویه",
+  "Play Christmas music": "پخش آهنگ‌های کریسمس",
+  "Finding Christmas music…": "در حال یافتن آهنگ‌های کریسمس…",
+  "Couldn’t load Christmas music": "بارگذاری آهنگ‌های کریسمس ممکن نشد"
 }
