@@ -1,4 +1,4 @@
-//! Home's snow and the logo's music, until the season ends.
+//! The snow and the logo's music, until the season ends.
 
 use std::collections::HashSet;
 

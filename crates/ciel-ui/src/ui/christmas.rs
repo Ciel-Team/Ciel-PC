@@ -1,4 +1,4 @@
-//! The season's snow on Home, and the music behind the sidebar's logo.
+//! The season's snow, and the music behind the sidebar's logo.
 
 use std::sync::Arc;
 
@@ -10,39 +10,62 @@ use crate::i18n::tr;
 use crate::{
     actions,
     look::Looks,
+    pages::settings::kit::Toggle,
     state::use_runtime,
     ui::{moods, toast::Toasts},
 };
 
 const FLAKES: u32 = 60;
 
+/// The Miscellaneous switch once touched, so the snow follows it at once.
+static TURNED: GlobalSignal<Option<bool>> = Signal::global(|| None);
+
 pub fn is_on() -> bool {
     christmas::is_on(moods::now())
 }
 
-/// A light fall of snow. CSS moves it, and it takes no clicks.
-#[component]
-pub fn Snow() -> Element {
-    let runtime = use_runtime();
-    let Looks(looks) = use_context();
-    let wanted = use_hook(move || {
+fn wanted(runtime: &Runtime) -> bool {
+    TURNED().unwrap_or_else(|| {
         let store = runtime.online().store();
         store
             .settings
             .get("snow")
             .and_then(serde_json::Value::as_bool)
             != Some(false)
-    });
-    if !wanted || !is_on() || looks.read().reduce_motion {
+    })
+}
+
+/// The row in Settings > Miscellaneous.
+#[component]
+pub fn SnowSwitch() -> Element {
+    let runtime = use_runtime();
+    let on = wanted(&runtime);
+    rsx! {
+        Toggle {
+            label: tr("Snow"),
+            detail: tr("Falling snow, until 5 January"),
+            icon: "Sparkles",
+            checked: on,
+            onchange: move |to| {
+                runtime.online().keep("snow", serde_json::json!(to));
+                *TURNED.write() = Some(to);
+            },
+        }
+    }
+}
+
+/// A light fall of snow over every screen. CSS moves it, and it takes no clicks.
+#[component]
+pub fn Snow() -> Element {
+    let runtime = use_runtime();
+    let Looks(looks) = use_context();
+    if !wanted(&runtime) || !is_on() || looks.read().reduce_motion {
         return rsx! {};
     }
     rsx! {
-        // The outer box sticks to the top of the page, so the snow stays while Home scrolls.
         div { class: "ciel-snow", "aria-hidden": "true",
-            div {
-                for index in 0..FLAKES {
-                    i { key: "{index}", style: flake(index) }
-                }
+            for index in 0..FLAKES {
+                i { key: "{index}", style: flake(index) }
             }
         }
     }

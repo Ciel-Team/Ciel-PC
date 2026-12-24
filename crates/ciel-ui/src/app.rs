@@ -9,6 +9,7 @@ use serde_json::Value;
 use crate::i18n::{fill, tr};
 #[cfg(windows)]
 use crate::player::{TASKBAR, Taskbar, TaskbarOn};
+use crate::ui::christmas::Snow;
 use crate::{
     account::Epoch,
     announce::use_announcements,
@@ -78,6 +79,7 @@ pub fn App() -> Element {
             Chrome {}
             Welcome { ondone: welcome }
             ToastHost {}
+            Snow {}
             TrayPopup {}
         };
     }
@@ -111,6 +113,7 @@ pub fn App() -> Element {
             UpdateDialog {}
             SupportPrompt {}
             ToastHost {}
+            Snow {}
         }
     }
 }

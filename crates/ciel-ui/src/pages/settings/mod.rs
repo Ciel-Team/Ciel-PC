@@ -218,8 +218,7 @@ pub fn Settings() -> Element {
                 h2 { class: HEADING, {tr("Miscellaneous")} }
                 section { class: "{GROUP} mb-4",
                     if snow {
-                        kit::Stored { name: "snow", icon: "Sparkles", otherwise: true,
-                            label: tr("Snow"), detail: tr("Falling snow on Home, until 5 January") }
+                        crate::ui::christmas::SnowSwitch {}
                     }
                     if rollback {
                         desktop::Rollback {}

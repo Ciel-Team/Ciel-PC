@@ -54,9 +54,8 @@ const OWN: &str = r#"
 .edge.south.east { bottom: 0; right: 0; left: auto; top: auto; cursor: nwse-resize; }
 .edge.south.west { bottom: 0; left: 0; right: auto; top: auto; cursor: nesw-resize; }
 :root[data-theme=light] img.ciel-logo { filter: invert(1); }
-/* Christmas: snow over Home. */
-.ciel-snow { position: sticky; top: 0; height: 0; pointer-events: none; z-index: 5; }
-.ciel-snow > div { position: relative; height: 100vh; overflow: hidden; }
+/* Christmas: snow over every screen. */
+.ciel-snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 9999; }
 .ciel-snow i { position: absolute; top: -10px; border-radius: 50%; background: rgb(255 255 255 / .55); animation: ciel-snow linear infinite; }
 :root[data-theme=light] .ciel-snow i { background: rgb(143 180 220 / .75); }
 @keyframes ciel-snow { 0% { transform: translate(0, 0); } 50% { transform: translate(18px, 51vh); } 100% { transform: translate(0, 102vh); } }
