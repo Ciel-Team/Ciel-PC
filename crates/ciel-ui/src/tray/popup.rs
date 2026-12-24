@@ -72,7 +72,7 @@ fn Held() -> Element {
 }
 
 fn config(profile: &Path) -> WindowConfig {
-    let mut frame = WindowBuilder::new()
+    let frame = WindowBuilder::new()
         .with_title("Ciel Tray")
         .with_inner_size(LogicalSize::new(WIDTH, TALL))
         .with_visible(false)
@@ -82,10 +82,10 @@ fn config(profile: &Path) -> WindowConfig {
         .with_resizable(false)
         .with_maximizable(false);
     #[cfg(windows)]
-    {
+    let frame = {
         use dioxus::desktop::tao::platform::windows::WindowBuilderExtWindows;
-        frame = frame.with_skip_taskbar(true).with_undecorated_shadow(false);
-    }
+        frame.with_skip_taskbar(true).with_undecorated_shadow(false)
+    };
     let page = format!(
         "<!DOCTYPE html><html {}><head><meta charset=\"utf-8\"><title>Ciel Tray</title>\
          <style>{CSS}</style></head><body><div id=\"root\"></div></body></html>",

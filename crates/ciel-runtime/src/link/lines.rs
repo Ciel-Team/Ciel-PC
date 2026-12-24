@@ -23,8 +23,8 @@ impl Inner {
     pub(super) fn open_bluetooth(self: &Arc<Self>, wanted: bool) {
         let open = lock(&self.state).bluetooth.is_some();
         if !wanted {
-            let closed = lock(&self.state).bluetooth.take();
-            drop(closed);
+            // Taken out under the lock, and closed after the lock is let go.
+            let _closed = lock(&self.state).bluetooth.take();
         } else if !open && bluetooth::SUPPORTED {
             let inner = Arc::downgrade(self);
             let listener = bluetooth::listen(BLUETOOTH_SERVICE, move |mut line| {

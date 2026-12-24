@@ -52,10 +52,13 @@ jobs:
           shopt -s nullglob
           # Out as soon as this system has built, whatever the others are still doing.
           gh release upload "$TAG" target/dist/*.exe target/dist/*.dmg target/dist/*.tar.gz --clobber
-          # Every release carries every AI model, copied from the phone's public release of
-          # them. They are the same for every system, so one job sends them.
+          # Every release carries all that Ciel downloads on demand: the AI models, copied
+          # from the phone's public release of them, and the engine that runs them, which
+          # packaging fetched. The models are the same for every system and only Windows
+          # downloads the engine, so one job sends them.
           if [ "$RUNNER_OS" = Windows ]; then
             gh release download aimodels -R diimhaze/Ciel -D models \
               -p '*.onnx' -p '*.data' -p '*vocab.txt' -p MODEL_LICENSES.txt
-            gh release upload "$TAG" models/* --clobber
+            gh release upload "$TAG" models/* target/dist/onnxruntime.dll \
+              target/dist/ENGINE_LICENSES.txt --clobber
           fi

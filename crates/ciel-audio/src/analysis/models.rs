@@ -15,6 +15,7 @@ use std::{
 use anyhow::{Context, Result};
 use ort::{session::Session, value::Tensor};
 
+use super::engine::environment;
 use super::spectra::{
     BEAT_HOP, BEAT_MELS, BEAT_RATE, VOCAL_BINS, VOCAL_HOP, VOCAL_RATE, beat_spectrogram,
     vocal_spectrogram,
@@ -55,7 +56,7 @@ pub struct ModelFile {
 pub static MODEL_FILES: [&ModelFile; 2] = [&BEATS.file, &VOCALS.file];
 
 type Finder = Box<dyn Fn(&ModelFile) -> Result<PathBuf> + Send + Sync>;
-static FINDER: OnceLock<Finder> = OnceLock::new();
+pub(super) static FINDER: OnceLock<Finder> = OnceLock::new();
 
 /// Where to get a model's file from: the app says, once, at start.
 pub fn find_models_with(finder: impl Fn(&ModelFile) -> Result<PathBuf> + Send + Sync + 'static) {
@@ -98,11 +99,7 @@ impl Model {
 
     /// Hands the loaded session to `work`, for inputs `run` can't give.
     pub fn with<T>(&self, work: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
-        static ENVIRONMENT: OnceLock<Option<ort::environment::Environment>> = OnceLock::new();
-        let environment = ENVIRONMENT
-            .get_or_init(|| ort::init().with_name("ciel").build().ok())
-            .as_ref()
-            .context("the models' runtime didn't start")?;
+        let environment = environment()?;
         let mut loaded = self.loaded.lock().unwrap_or_else(PoisonError::into_inner);
         let session = match &mut *loaded {
             Some(session) => session,

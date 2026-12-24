@@ -1,4 +1,5 @@
 use super::*;
+use crate::analysis::{ENGINE, ENGINE_FOLDER};
 
 #[test]
 fn peaks_merge_and_land_between_frames() {
@@ -22,8 +23,14 @@ fn a_steady_grid_is_trusted() {
 
 /// The models in this repository, the same files every release carries.
 fn here(file: &ModelFile) -> Result<PathBuf> {
+    // The engine isn't kept in the repository: `cargo xtask check` fetches it.
+    let folder = if ENGINE.iter().any(|engine| engine.name == file.name) {
+        format!("../../target/{ENGINE_FOLDER}")
+    } else {
+        "models".to_owned()
+    };
     Ok(PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("models")
+        .join(folder)
         .join(file.name))
 }
 
@@ -31,7 +38,7 @@ fn here(file: &ModelFile) -> Result<PathBuf> {
 #[test]
 fn the_pinned_sums_are_the_files_in_the_repository() {
     use sha2::{Digest, Sha256};
-    for file in MODEL_FILES {
+    for &file in MODEL_FILES.iter().chain(ENGINE) {
         let bytes = std::fs::read(here(file).unwrap()).unwrap();
         let sum: String = Sha256::digest(&bytes)
             .iter()

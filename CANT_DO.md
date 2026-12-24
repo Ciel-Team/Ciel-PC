@@ -128,8 +128,11 @@ there, so each can get a screen again.
   Together.
 - **Discord, Last.fm, ListenBrainz, Resonance** with the real services.
 - **By ear:** mixes, karaoke, effects.
-- **macOS (both kinds) and Linux:** never run on a real computer. GitHub had no Mac machine
-  free for the builds of 24 December, so whether they build is not known until one is.
+- **macOS and Linux:** never run on a real computer.
+- **Intel Macs:** can't be built. ONNX Runtime has no ready-made library for them, so it
+  would have to be built from source, loaded at run time, or left out with the AI features.
+- **Apple Silicon Macs:** no download yet. GitHub has not given `diimhaze/Ciel-PC` a Mac
+  machine; the twin copy gets one, so Mac errors show in its checks.
 - **Installer:** its shortcuts carry no Windows app ID, so notifications may not show, and it
   doesn't check for the WebView2 runtime.
 - **Updater and model downloads:** not yet tried against a published release.

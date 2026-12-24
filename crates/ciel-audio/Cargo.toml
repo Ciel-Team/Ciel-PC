@@ -14,11 +14,18 @@ anyhow.workspace = true
 cpal = "0.18.2"
 fastrand = "2"
 ropus = "0.14"
-# The prebuilt ONNX Runtime it fetches needs a processor with AVX2 (2013 on).
-ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "copy-dylibs", "tls-native", "api-31"] }
 symphonia = { version = "0.6.1", default-features = false, features = ["aac", "aiff", "alac", "flac", "id3v1", "id3v2", "isomp4", "mkv", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 serde.workspace = true
 rustfft = "6.4.1"
+
+# Windows downloads ONNX Runtime like a model, which keeps the program small. Elsewhere it is
+# built in: Microsoft publishes none for Intel Macs.
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-31"] }
+
+# The prebuilt ONNX Runtime it fetches needs a processor with AVX2 (2013 on).
+[target.'cfg(not(all(windows, target_arch = "x86_64")))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "copy-dylibs", "tls-native", "api-31"] }
 
 [dev-dependencies]
 sha2 = "0.11"

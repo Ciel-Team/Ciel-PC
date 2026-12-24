@@ -139,7 +139,8 @@ pub fn Rollback() -> Element {
         asking.set(true);
         said.set(tr("Looking…").to_owned());
         spawn(async move {
-            match tokio::task::spawn_blocking(|| updates::versions(CURRENT)).await {
+            // Full releases only: rolling back shouldn't land on a test build.
+            match tokio::task::spawn_blocking(|| updates::versions(CURRENT, false)).await {
                 Ok(Ok(all)) => {
                     let mut older = all.into_iter();
                     match older.find(|one| updates::is_newer(CURRENT, &one.version)) {
@@ -184,7 +185,8 @@ fn Versions() -> Element {
     let list = move |_| async move {
         asking.set(true);
         said.set(String::new());
-        match tokio::task::spawn_blocking(|| updates::versions(CURRENT)).await {
+        let tests = nightly();
+        match tokio::task::spawn_blocking(move || updates::versions(CURRENT, tests)).await {
             Ok(Ok(versions)) => {
                 if versions.is_empty() {
                     said.set(tr("No other versions have an installer for this computer.").into());
@@ -210,6 +212,8 @@ fn Versions() -> Element {
                 onchange: move |on| {
                     runtime.online().keep_desktop_switch(NIGHTLY_UPDATES, on);
                     nightly.set(on);
+                    // The list was made for the other setting.
+                    found.set(Vec::new());
                     if !on {
                         return;
                     }

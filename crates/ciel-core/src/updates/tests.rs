@@ -17,7 +17,7 @@ fn versions_compare_by_number_and_a_beta_comes_first() {
 #[test]
 #[ignore = "asks GitHub"]
 fn ciel_desktop_2_can_be_gone_back_to() {
-    let found = versions("3.0.0").unwrap();
+    let found = versions("3.0.0", false).unwrap();
     println!("{:?}", found.iter().map(|u| &u.version).collect::<Vec<_>>());
     let two = found
         .iter()
@@ -35,10 +35,29 @@ fn older_versions_with_an_installer_can_be_gone_back_to() {
         release("v2.0.5", "Ciel-2.0.5-win-x64.exe"),
         release("v2.0.4", "Ciel-2.0.4-mac-x64.dmg"),
     ]);
-    let found = read_versions(&releases, "3.0.0", WINDOWS);
+    let found = read_versions(&releases, "3.0.0", WINDOWS, false);
     let versions: Vec<&str> = found.iter().map(|u| u.version.as_str()).collect();
     // Not the one running, and not one without a Windows installer.
     assert_eq!(versions, ["2.0.5"]);
+}
+
+#[test]
+fn test_builds_are_listed_only_when_asked_for() {
+    let digest = format!("sha256:{}", "d".repeat(64));
+    let release = |tag: &str, pre: bool| json!({ "tag_name": tag, "prerelease": pre, "assets": [{ "name": "Ciel-3.0.0-win-x64.exe", "browser_download_url": "https://x", "digest": digest }] });
+    let releases = json!([
+        release("nightly-3.0.0-1", true),
+        release("aimodels", true),
+        release("v2.0.5", false),
+    ]);
+    let listed = |current, nightly| {
+        let found = read_versions(&releases, current, WINDOWS, nightly);
+        found.into_iter().map(|u| u.version).collect::<Vec<_>>()
+    };
+    assert_eq!(listed("3.0.0", false), ["2.0.5"]);
+    assert_eq!(listed("3.0.0", true), ["3.0.0-nightly.1", "2.0.5"]);
+    // Not the test build that is running.
+    assert_eq!(listed("3.0.0-nightly.1", true), ["2.0.5"]);
 }
 
 #[test]
@@ -78,6 +97,12 @@ fn a_nightly_sits_between_the_stables_around_it() {
     assert!(is_newer("3.0.1-nightly.10", "3.0.1-nightly.9"));
     assert!(is_newer("3.0.1", "3.0.1-nightly.10"));
     assert!(!is_newer("3.0.1-nightly.2", "3.0.1"));
+}
+
+#[test]
+fn a_build_knows_its_own_release() {
+    assert_eq!(release_tag("3.0.0"), "v3.0.0");
+    assert_eq!(release_tag("3.0.1-nightly.12"), "nightly-3.0.1-12");
 }
 
 #[test]

@@ -78,11 +78,12 @@ jobs:
               --notes "A test build of main at $GITHUB_SHA." --prerelease --latest=false ||
             gh release view "$TAG" >/dev/null
           gh release upload "$TAG" target/dist/*.exe target/dist/*.dmg target/dist/*.tar.gz --clobber
-          # Every release carries the AI models, as release.yml does.
+          # Every release carries the AI models and engine, as release.yml does.
           if [ "$RUNNER_OS" = Windows ]; then
             gh release download aimodels -R diimhaze/Ciel -D models \
               -p '*.onnx' -p '*.data' -p '*vocab.txt' -p MODEL_LICENSES.txt
-            gh release upload "$TAG" models/* --clobber
+            gh release upload "$TAG" models/* target/dist/onnxruntime.dll \
+              target/dist/ENGINE_LICENSES.txt --clobber
           fi
 
   tidy:

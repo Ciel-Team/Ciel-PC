@@ -9,6 +9,7 @@ use std::{
 
 use anyhow::{Context, Result, bail, ensure};
 
+mod engine;
 #[cfg(target_os = "macos")]
 mod mac;
 mod package;
@@ -35,6 +36,10 @@ fn main() -> Result<()> {
         "-D",
         "warnings",
     ])?;
+    // The model tests run on it.
+    if cfg!(all(windows, target_arch = "x86_64")) {
+        engine::fetch()?;
+    }
     cargo(&["test", "--locked"])?;
     println!("Everything is in order.");
     Ok(())

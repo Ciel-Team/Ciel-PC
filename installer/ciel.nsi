@@ -74,11 +74,12 @@ Section
   Delete "$INSTDIR\libGLESv2.dll"
   Delete "$INSTDIR\vk_swiftshader.dll"
   Delete "$INSTDIR\vulkan-1.dll"
+  ; Ciel 3.0.0 carried it; the engine is downloaded now and doesn't need it.
+  Delete "$INSTDIR\DirectML.dll"
   ; How Ciel knows it is installed (identity.rs).
   CreateDirectory "$INSTDIR\resources"
 
   File "/oname=Ciel.exe" "${APP}\ciel.exe"
-  File "${APP}\DirectML.dll"
   File "/oname=LICENSE.txt" "${LICENSE}"
   File "${APP}\NOTICES.txt"
   WriteUninstaller "$INSTDIR\Uninstall Ciel.exe"
@@ -123,7 +124,6 @@ SectionEnd
 ; Leaves the profile and the Music folder alone: they are the person's.
 Section "Uninstall"
   !insertmacro WaitForCiel
-  Delete "$INSTDIR\DirectML.dll"
   Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\NOTICES.txt"
   RMDir "$INSTDIR\resources"

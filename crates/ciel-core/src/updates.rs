@@ -165,12 +165,24 @@ fn nightly_version(release: &Value) -> Option<String> {
     Some(format!("{version}-nightly.{number}"))
 }
 
+/// The tag of the release that a build at `version` came out in.
+pub fn release_tag(version: &str) -> String {
+    match version.split_once("-nightly.") {
+        Some((base, number)) => format!("nightly-{base}-{number}"),
+        None => format!("v{version}"),
+    }
+}
+
+/// The version of a published test build, or None for any other release.
+fn test_build(release: &Value) -> Option<String> {
+    let published = release["draft"] != true && release["prerelease"] == true;
+    published.then(|| nightly_version(release)).flatten()
+}
+
 /// The newest test build, if it is newer than a copy at `current`.
 pub fn read_nightly(releases: &Value, current: &str, ends: &[&str]) -> Option<Update> {
     let releases = releases.as_array()?.iter();
-    let nightlies = releases
-        .filter(|release| release["draft"] != true && release["prerelease"] == true)
-        .filter_map(|release| Some((nightly_version(release)?, release)));
+    let nightlies = releases.filter_map(|release| Some((test_build(release)?, release)));
     let (version, newest) = nightlies.max_by_key(|(version, _)| parts(version))?;
     if !is_newer(&version, current) {
         return None;
@@ -242,22 +254,24 @@ pub fn check(current: &str, nightly: bool) -> Result<Option<Update>> {
 
 /// Every version with an installer for this computer other than current, newest first:
 /// this app's, then version 2's. Installing an older one goes back to it, settings and all.
-pub fn versions(current: &str) -> Result<Vec<Update>> {
+/// With `nightly`, test builds are listed too.
+pub fn versions(current: &str, nightly: bool) -> Result<Vec<Update>> {
     let mut all = Vec::new();
     for repository in [REPOSITORY, ELECTRON_REPOSITORY] {
         if let Some(releases) = ask_github(&format!("{repository}/releases?per_page=30"))? {
-            all.extend(read_versions(&releases, current, THIS_COMPUTER));
+            all.extend(read_versions(&releases, current, THIS_COMPUTER, nightly));
         }
     }
     Ok(all)
 }
 
-pub fn read_versions(releases: &Value, current: &str, ends: &[&str]) -> Vec<Update> {
+pub fn read_versions(releases: &Value, current: &str, ends: &[&str], nightly: bool) -> Vec<Update> {
     let releases = releases.as_array().map(Vec::as_slice).unwrap_or_default();
     // Any full release counts, older or newer, so long as it has an installer.
-    let usable = releases
-        .iter()
-        .filter_map(|release| read_release(release, "0", ends));
+    let usable = releases.iter().filter_map(|release| {
+        let test = || test_build(release).filter(|_| nightly);
+        read_release(release, "0", ends).or_else(|| Some(offered(release, test()?, ends)))
+    });
     let usable = usable.filter(|update| update.asset.is_some());
     usable
         .filter(|update| parts(&update.version) != parts(current))

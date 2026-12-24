@@ -74,7 +74,14 @@ pub fn package() -> Result<()> {
             dist.join(model.file_name().context("a model has a name")?),
         )?;
     }
-    println!("> target/dist holds release v{version}: the installer and its AI models");
+    // Windows downloads the engine, so it goes on the release beside the models.
+    if cfg!(all(windows, target_arch = "x86_64")) {
+        let engine = super::engine::fetch()?;
+        for file in ["onnxruntime.dll", "ENGINE_LICENSES.txt"] {
+            fs::copy(engine.join(file), dist.join(file))?;
+        }
+    }
+    println!("> target/dist holds release v{version}: the installer and what Ciel downloads");
     Ok(())
 }
 

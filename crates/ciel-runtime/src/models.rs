@@ -1,6 +1,7 @@
-//! The AI models, the same set the phone uses. They are not bundled: each is downloaded
-//! from this version's release, checked against a built-in size and SHA-256, and kept in
-//! the profile's `models` folder. Each downloads by itself when a feature first needs it.
+//! The AI models, the same set the phone uses, and on Windows the engine that runs them.
+//! They are not bundled: each is downloaded from this build's release, checked against a
+//! built-in size and SHA-256, and kept in the profile's `models` folder. Each downloads by
+//! itself when a feature first needs it.
 
 use std::{
     fs,
@@ -11,7 +12,9 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use ciel_audio::analysis::{MODEL_FILES, Model as Runner, ModelFile, find_models_with};
+use ciel_audio::analysis::{
+    ENGINE, ENGINE_FOLDER, MODEL_FILES, Model as Runner, ModelFile, find_models_with,
+};
 use ciel_core::updates::{self, Asset, REPOSITORY};
 
 /// One model as Settings lists it, in the phone's words.
@@ -128,10 +131,11 @@ pub fn download(at: usize) {
         asked[at] = Some(Ok(0.0));
     }
     thread::spawn(move || {
-        let model = &MODELS[at];
-        let total = bytes(model) as f64;
+        // The engine too, so that a model fetched ahead of time works offline.
+        let files = || ENGINE.iter().chain(MODELS[at].files).copied();
+        let total = files().map(|file| file.size).sum::<u64>() as f64;
         let mut before = 0;
-        let done = model.files.iter().try_for_each(|file| {
+        let done = files().try_for_each(|file| {
             let start = before;
             before += file.size;
             if is_kept(folder, file) {
@@ -200,30 +204,42 @@ pub fn is_kept(folder: &Path, file: &ModelFile) -> bool {
         && updates::file_sum(&path).is_ok_and(|sum| sum == file.sha256)
 }
 
-/// Fetches one file from this version's release, telling `progress` how far it got.
+/// Fetches one file from this build's release, telling `progress` how far it got.
 pub fn fetch(
     folder: &Path,
     file: &ModelFile,
     cancel: &AtomicBool,
     progress: impl FnMut(f64),
 ) -> Result<PathBuf> {
-    let version = env!("CARGO_PKG_VERSION");
-    let from = |release: String| Asset {
-        name: file.name.into(),
-        url: format!("https://github.com/{release}/{}", file.name),
-        size: Some(file.size),
-        sha256: file.sha256.into(),
-    };
-    eprintln!("models: fetching {} from v{version}", file.name);
+    // Every model needs the engine, so two may ask for it at once and write over each other.
+    static ENGINE_FETCH: Mutex<()> = Mutex::new(());
+    let engine = ENGINE.iter().any(|engine| engine.name == file.name);
+    let _one = engine.then(|| ENGINE_FETCH.lock().unwrap_or_else(PoisonError::into_inner));
+    if engine && is_kept(folder, file) {
+        return Ok(folder.join(file.name));
+    }
+    let tag = updates::release_tag(updates::VERSION);
+    eprintln!("models: fetching {} from {tag}", file.name);
     let mut progress = progress;
-    let own = from(format!("{REPOSITORY}/releases/download/v{version}"));
-    updates::download(&own, folder, cancel, &mut progress).or_else(|first| {
+    let mut get = |release: String| {
+        let asset = Asset {
+            name: file.name.into(),
+            url: format!("https://github.com/{release}/{}", file.name),
+            size: Some(file.size),
+            sha256: file.sha256.into(),
+        };
+        updates::download(&asset, folder, cancel, &mut progress)
+    };
+    get(format!("{REPOSITORY}/releases/download/{tag}")).or_else(|first| {
         if cancel.load(std::sync::atomic::Ordering::Relaxed) {
             return Err(first);
         }
-        // The phone's public release holds the same files, for when this app's release
-        // can't be read (a private repository).
-        updates::download(&from(AIMODELS.into()), folder, cancel, &mut progress).map_err(|_| first)
+        // A nightly's release is taken down once the next is out: the newest stable
+        // carries the same files. The phone's public release of the models comes last,
+        // for when this app's releases can't be read (a private repository).
+        get(format!("{REPOSITORY}/releases/latest/download"))
+            .or_else(|_| get(AIMODELS.into()))
+            .map_err(|_| first)
     })
 }
 
@@ -235,10 +251,14 @@ fn find(folder: &Path, file: &ModelFile) -> Result<PathBuf> {
         return Ok(folder.join(file.name));
     }
     // shortcut: a build from source has no release of its own, so it uses the
-    // repository's copy; a release build of a -dev version finds nothing.
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ciel-audio/models");
-    if cfg!(debug_assertions) && is_kept(&source, file) {
-        return Ok(source.join(file.name));
+    // repository's copy (the engine: the one `cargo xtask check` fetched); a release build
+    // of a -dev version finds nothing.
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let engine = format!("../../target/{ENGINE_FOLDER}");
+    for source in [here.join("../ciel-audio/models"), here.join(engine)] {
+        if cfg!(debug_assertions) && is_kept(&source, file) {
+            return Ok(source.join(file.name));
+        }
     }
     fetch(folder, file, &AtomicBool::new(false), |_| {})
 }
