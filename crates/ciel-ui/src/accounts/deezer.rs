@@ -5,7 +5,8 @@ use crate::web_player::Site;
 pub const SITE: Site = Site {
     key: "deezer",
     name: "Deezer",
-    url: "https://www.deezer.com/",
+    // Signed out, the front page leaves for another host, where the script doesn't run.
+    url: "https://www.deezer.com/channels/explore",
     host: "www.deezer.com",
     script: script!(
         "https://www.deezer.com",
