@@ -14,7 +14,7 @@ use std::{
 use ciel_core::updates::{self, Asset, RELEASES_PAGE, Update};
 use ciel_platform::open;
 use ciel_runtime::online::Online;
-use dioxus::{core::spawn_forever, desktop::window, prelude::*};
+use dioxus::{core::spawn_forever, prelude::*};
 
 use crate::i18n::{fill, tr};
 use crate::{
@@ -23,7 +23,7 @@ use crate::{
     ui::dialog::{Dialog, DialogButton},
 };
 
-pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
+pub const CURRENT: &str = updates::VERSION;
 /// The build number, set in `.cargo/config.toml`.
 pub const CODE: &str = env!("CIEL_VERSION_CODE");
 const FIRST_CHECK: Duration = Duration::from_secs(10);
@@ -64,7 +64,7 @@ pub const NIGHTLY_UPDATES: &str = "nightlyUpdates";
 
 pub fn wants_nightly(online: &Online) -> bool {
     let chosen = online.desktop_switch(NIGHTLY_UPDATES);
-    chosen.unwrap_or(updates::NIGHTLY.is_some())
+    chosen.unwrap_or(CURRENT.contains("-nightly."))
 }
 
 /// The newer release found, or chosen in Settings.
@@ -213,8 +213,7 @@ pub fn UpdateDialog() -> Element {
         notes,
         asset,
     } = offer.update;
-    // A test build is "nightly 12", which is not a version number to compare.
-    let older = !version.starts_with("nightly") && updates::is_newer(CURRENT, &version);
+    let older = updates::is_newer(CURRENT, &version);
     let title = match older {
         true => fill("Go back to Ciel {version}?", &[("version", &version)]),
         false => fill("Ciel {version} is available", &[("version", &version)]),
@@ -256,8 +255,7 @@ pub fn UpdateDialog() -> Element {
                             onclick: move |()| match updates::install(&file) {
                                 // Ciel then closes as usual, saving its place, before it is replaced.
                                 Ok(()) => {
-                                    tray::set_close_to_tray(false);
-                                    window().close();
+                                    tray::quit();
                                 }
                                 Err(problem) => updates.stage(Stage::Failed(
                                     fill("The installer didn’t start: {problem}", &[("problem", &problem)]),

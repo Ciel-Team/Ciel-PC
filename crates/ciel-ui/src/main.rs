@@ -101,6 +101,8 @@ fn run() -> Result<()> {
             "../assets/brand/snow.png"
         ))?)
         .with_menu(None)
+        // It would show every window, the hidden ones too; the tray does its own.
+        .with_tray_icon_show_window_on_click(false)
         .with_data_directory(profile.join("webview"))
         .with_custom_event_handler(move |event, _| {
             // The event loop exits without dropping anything, so save here.

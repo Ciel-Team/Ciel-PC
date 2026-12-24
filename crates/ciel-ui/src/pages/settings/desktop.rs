@@ -69,7 +69,6 @@ pub fn Desktop() -> Element {
                     checked: hides(),
                     onchange: move |on| {
                         runtime.online().keep_desktop_switch(tray::CLOSE_TO_TRAY, on);
-                        tray::set_close_to_tray(on);
                         hides.set(on);
                     },
                 }

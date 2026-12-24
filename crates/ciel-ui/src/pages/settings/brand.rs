@@ -51,6 +51,8 @@ pub fn Glyph(brand: Brand) -> Element {
     };
     rsx! {
         span { class: INTEGRATION_ICON, style: colours, "aria-hidden": "true",
+            // Spotify's tile gives up its green to Appearance -> Tint icons.
+            "data-tinted": (brand == Brand::Spotify).then_some("true"),
             svg { width: "15", height: "15", view_box: "0 0 24 24", fill: "currentColor",
                 path { d: path(brand) }
             }

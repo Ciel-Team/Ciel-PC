@@ -116,6 +116,9 @@ there, so each can get a screen again.
 - The lossless badge's settling flourish is missing.
 - Exclusive output always runs at 48 kHz.
 - Spotify doesn't work on Linux.
+- Linux needs glibc 2.38 (Ubuntu 24.04 or newer): ONNX Runtime's prebuilt library won't link
+  on older ones.
+- Linux's tray icon opens a menu, not the card: it reports no clicks.
 
 ## Couldn't test here
 
@@ -125,12 +128,11 @@ there, so each can get a screen again.
   Together.
 - **Discord, Last.fm, ListenBrainz, Resonance** with the real services.
 - **By ear:** mixes, karaoke, effects.
-- **macOS (both kinds) and Linux:** never run. GitHub's Linux build of `main` failed on a
-  function only Windows and Mac had (fixed since, not yet run again), which cancelled the Mac
-  builds. Windows passed.
+- **macOS (both kinds) and Linux:** never run on a real computer. GitHub had no Mac machine
+  free for the builds of 24 December, so whether they build is not known until one is.
 - **Installer:** its shortcuts carry no Windows app ID, so notifications may not show, and it
   doesn't check for the WebView2 runtime.
-- **Updater and model downloads:** no release exists yet.
+- **Updater and model downloads:** not yet tried against a published release.
 - Opening a chosen exclusive device, the full-screen window button, the tray icon change,
   Local Music's import and delete dialogs, saving a Wrapped story.
 

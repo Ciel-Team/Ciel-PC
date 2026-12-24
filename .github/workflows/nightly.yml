@@ -3,6 +3,9 @@ name: Nightly
 # A test build of whatever is on main: after every merge, and by hand with "Run workflow".
 # The switch for the automatic ones is the repository variable NIGHTLY: "off" stops them.
 # Nightlies are pre-releases, which Ciel offers only with "Nightly updates" switched on.
+# A nightly carries the number of the stable it leads to, counted from 1: 3.0.0 stable,
+# then 3.0.1-nightly.1 and 3.0.1-nightly.2, then 3.0.1 stable, which installs over both.
+# Each system's files go out as soon as that system has built them.
 on:
   push:
     branches: [main]
@@ -16,41 +19,75 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  package:
+  plan:
     # Only the main copy: the twin gets the same pushes.
     if: github.event_name == 'workflow_dispatch' || (github.repository_owner == 'diimhaze' && vars.NIGHTLY != 'off')
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")
+          version=$(cargo xtask nightly-version <<<"$releases")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: plan
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
         # As in release.yml.
-        system: [windows-latest, ubuntu-22.04, macos-latest, macos-15-intel]
+        system: [windows-latest, ubuntu-24.04, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.system }}
     timeout-minutes: 90
     env:
+      GH_TOKEN: ${{ github.token }}
       CIEL_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
       CIEL_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-      # What a nightly knows itself by, so it is only offered a newer one.
-      CIEL_NIGHTLY: ${{ github.run_number }}
+      # What a nightly knows itself by, so it is only offered something newer.
+      CIEL_VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libasound2-dev libxkbcommon-dev libwayland-dev
+      # windows-latest no longer carries NSIS, which makes the installer.
+      - if: runner.os == 'Windows'
+        run: choco install nsis --no-progress --yes
       - uses: Swatinem/rust-cache@v2
       - run: cargo xtask package
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.system }}
-          path: |
-            target/dist/*.exe
-            target/dist/*.dmg
-            target/dist/*.tar.gz
-          if-no-files-found: error
+      - name: Publish this system's files
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          # 3.0.1-nightly.2 is tagged nightly-3.0.1-2, which Ciel reads back.
+          TAG="nightly-${CIEL_VERSION/-nightly./-}"
+          # The first system to finish makes the release; the others find it there.
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "${CIEL_VERSION/-nightly./ nightly }" \
+              --notes "A test build of main at $GITHUB_SHA." --prerelease --latest=false ||
+            gh release view "$TAG" >/dev/null
+          gh release upload "$TAG" target/dist/*.exe target/dist/*.dmg target/dist/*.tar.gz --clobber
+          # Every release carries the AI models, as release.yml does.
+          if [ "$RUNNER_OS" = Windows ]; then
+            gh release download aimodels -R diimhaze/Ciel -D models \
+              -p '*.onnx' -p '*.data' -p '*vocab.txt' -p MODEL_LICENSES.txt
+            gh release upload "$TAG" models/* --clobber
+          fi
 
-  publish:
-    needs: package
-    # What did build goes out, even if one system did not.
+  tidy:
+    needs: [plan, package]
+    # The nightly before this one goes once every system has had its turn.
     if: ${{ !cancelled() && needs.package.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
@@ -58,21 +95,14 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: nightly-${{ github.run_number }}
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          path: dist
-          merge-multiple: true
-      - name: Publish it in place of the last one
+      - name: Take down the older nightlies
         run: |
           set -euo pipefail
-          # Every release carries the AI models, as release.yml does.
-          gh release download aimodels -R diimhaze/Ciel -D dist \
-            -p '*.onnx' -p '*.data' -p '*vocab.txt' -p MODEL_LICENSES.txt
-          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Nightly $GITHUB_RUN_NUMBER" \
-            --notes "A test build of main at $GITHUB_SHA." --draft --prerelease --latest=false
-          gh release edit "$TAG" --draft=false --prerelease --latest=false
+          TAG="nightly-${VERSION/-nightly./-}"
+          # Nothing built: keep the last one.
+          gh release view "$TAG" >/dev/null 2>&1 || exit 0
           gh release list --limit 100 --json tagName,isPrerelease \
             --jq '.[] | select(.isPrerelease and (.tagName | startswith("nightly-"))) | .tagName' |
             while read -r old; do

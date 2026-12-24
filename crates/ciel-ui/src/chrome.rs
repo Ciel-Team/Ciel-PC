@@ -14,6 +14,7 @@ use dioxus::{
 
 use crate::i18n::tr;
 use crate::icons::Icon;
+use crate::{state::use_runtime, tray};
 
 const MAC: bool = cfg!(target_os = "macos");
 
@@ -59,6 +60,7 @@ pub fn Chrome() -> Element {
 /// Minimise, maximise and close.
 #[component]
 fn WindowButtons() -> Element {
+    let closing = use_runtime();
     let mut maximized = use_signal(|| window().window.is_maximized());
     let desktop = window();
     use_wry_event_handler(move |event, _| {
@@ -94,7 +96,7 @@ fn WindowButtons() -> Element {
             button {
                 class: CLOSE,
                 "aria-label": tr("Close"),
-                onclick: move |_| window().close(),
+                onclick: move |_| tray::close_window(closing.online()),
                 Icon { name: "Xmark", size: 16 }
             }
         }

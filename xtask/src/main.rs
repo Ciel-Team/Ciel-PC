@@ -1,5 +1,5 @@
 //! `cargo xtask check` runs every check a change must pass; `cargo xtask package` builds
-//! a release (package.rs).
+//! a release (package.rs); `cargo xtask nightly-version` names the next nightly.
 
 use std::{
     env, fs,
@@ -22,7 +22,8 @@ fn main() -> Result<()> {
     match env::args().nth(1).as_deref() {
         Some("check") => {}
         Some("package") => return package::package(),
-        _ => bail!("the commands are: cargo xtask check, cargo xtask package"),
+        Some("nightly-version") => return nightly_version(),
+        _ => bail!("the commands are: check, package and nightly-version"),
     }
     tidy()?;
     cargo(&["fmt", "--all", "--check"])?;
@@ -36,6 +37,14 @@ fn main() -> Result<()> {
     ])?;
     cargo(&["test", "--locked"])?;
     println!("Everything is in order.");
+    Ok(())
+}
+
+/// Prints what the nightly workflow builds next, given GitHub's list of releases on stdin.
+fn nightly_version() -> Result<()> {
+    let releases = std::io::read_to_string(std::io::stdin())?;
+    let next = ciel_core::updates::next_nightly(&releases, ciel_core::updates::VERSION)?;
+    println!("{next}");
     Ok(())
 }
 

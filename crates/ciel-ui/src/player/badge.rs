@@ -76,8 +76,9 @@ pub fn QualityBadge(
             }
         },
         Some(Quality::Dolby) if !wave => rsx! {
-            svg { view_box: "12.882 9.987 83.288 56.625", width: "13", height: "9", "aria-hidden": "true", class: "animate-enter motion-reduce:animate-none {tone}",
-                path { fill: "currentColor", d: DOLBY }
+            // The fill sits on the picture and "data-symbol" marks it, so Tint icons reaches it.
+            svg { view_box: "12.882 9.987 83.288 56.625", width: "13", height: "9", fill: "currentColor", "data-symbol": "brand", "aria-hidden": "true", class: "animate-enter motion-reduce:animate-none {tone}",
+                path { d: DOLBY }
             }
         },
         Some(Quality::High) if !wave => rsx! {

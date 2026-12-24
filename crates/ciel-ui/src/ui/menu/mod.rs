@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 pub use account::{rate, remove};
 pub use extras::{Back, Playlists};
+pub use pages::{album as open_album, artist as open_artist};
 pub use playing::leave_full_screen;
 
 use ciel_core::model::Track;

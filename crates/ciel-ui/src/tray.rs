@@ -1,16 +1,31 @@
-//! The tray icon and menu, and closing the window to the tray.
+//! The tray icon and what it opens, and closing the window to the tray.
+//!
+//! Windows and macOS show a card drawn like the old desktop app's. Linux reports no clicks on
+//! a tray icon, so it keeps a menu.
+
+mod card;
+mod glyph;
+mod lists;
+mod popup;
+mod style;
 
 use ciel_core::player::Repeat;
 use ciel_runtime::{Runtime, online::Online};
 use dioxus::desktop::{
-    WindowCloseBehaviour,
+    DesktopContext, WindowCloseBehaviour, app,
+    tao::event::{Event, WindowEvent},
     trayicon::{
         DioxusTray, MouseButton, MouseButtonState, TrayIconEvent, init_tray_icon,
-        menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
+        menu::{
+            CheckMenuItem, ContextMenu, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu,
+        },
     },
-    use_tray_icon_event_handler, use_tray_menu_event_handler, window,
+    use_tray_icon_event_handler, use_tray_menu_event_handler, use_wry_event_handler, window,
 };
 use dioxus::prelude::*;
+
+pub use popup::TrayPopup;
+use popup::{Press, Space, TrayAsked};
 
 use crate::i18n::tr;
 use crate::{
@@ -22,11 +37,16 @@ use crate::{
 pub const CLOSE_TO_TRAY: &str = "closeToTray";
 /// Menu headers longer than this are cut.
 const LONGEST: usize = 48;
+#[cfg(windows)]
+const HINTED: &str = "trayHintShown";
+/// The song in the icon's tooltip is cut at this.
+const TIP: usize = 96;
 
 /// What the menu shows.
 #[derive(Clone, PartialEq, Default)]
 struct Shown {
     header: Option<String>,
+    tip: String,
     playing: bool,
     has_next: bool,
     shuffle: bool,
@@ -38,33 +58,73 @@ pub fn closes_to_tray(online: &Online) -> bool {
     online.desktop_switch(CLOSE_TO_TRAY).unwrap_or(true)
 }
 
-/// Whether closing the window hides it or ends Ciel.
-pub fn set_close_to_tray(on: bool) {
-    window().set_close_behavior(if on {
-        WindowCloseBehaviour::WindowHides
-    } else {
-        WindowCloseBehaviour::WindowCloses
-    });
+/// Ends Ciel, whichever of its windows are open.
+pub fn quit() {
+    app().shutdown();
 }
 
-fn come_forward() {
-    let window = window();
-    window.set_minimized(false);
-    window.set_visible(true);
-    window.set_focus();
+/// The title bar's close button.
+pub fn close_window(online: &Online) {
+    if !closes_to_tray(online) {
+        return quit();
+    }
+    window().window.set_visible(false);
+    hint(online);
 }
 
-fn header(title: &str, artist: &str) -> String {
-    let both = match artist.is_empty() {
+/// Once, on Windows: says that closing the window left Ciel playing beside the clock.
+fn hint(online: &Online) {
+    #[cfg(windows)]
+    if online.desktop_switch(HINTED) != Some(true)
+        && let Some(tray) = dioxus::prelude::try_consume_context::<DioxusTray>()
+    {
+        ciel_platform::shell::tray::balloon(
+            tray.window_handle() as isize,
+            // The tray library numbers its icons from 1, and Ciel has one.
+            1,
+            tr("Ciel is still running"),
+            tr(
+                "Music keeps playing. Click the tray icon to bring Ciel back, or right-click it to quit.",
+            ),
+        );
+        online.keep_desktop_switch(HINTED, true);
+    }
+    #[cfg(not(windows))]
+    let _ = online;
+}
+
+fn come_forward(window: &DesktopContext) {
+    window.window.set_minimized(false);
+    window.window.set_visible(true);
+    window.window.set_focus();
+}
+
+fn cut(text: &str, longest: usize) -> String {
+    match text.chars().count() > longest {
+        true => text.chars().take(longest - 1).chain(['…']).collect(),
+        false => text.to_owned(),
+    }
+}
+
+fn both(title: &str, artist: &str) -> String {
+    match artist.is_empty() {
         true => title.to_owned(),
         false => format!("{title} — {artist}"),
-    };
-    let both = match both.chars().count() > LONGEST {
-        true => both.chars().take(LONGEST - 1).chain(['…']).collect(),
-        false => both,
-    };
+    }
+}
+
+/// The Linux menu's first line.
+fn header(title: &str, artist: &str) -> String {
     // A single `&` would underline the next letter.
-    both.replace('&', "&&")
+    cut(&both(title, artist), LONGEST).replace('&', "&&")
+}
+
+/// What the pointer resting on the icon reads.
+fn tooltip(song: Option<(&str, &str)>) -> String {
+    match song.filter(|(title, _)| !title.is_empty()) {
+        Some((title, artist)) => format!("{} • Ciel", cut(&both(title, artist), TIP)),
+        None => "Ciel".to_owned(),
+    }
 }
 
 fn menu(shown: &Shown) -> Menu {
@@ -122,11 +182,8 @@ fn choose(runtime: &Runtime, id: &str) {
         "next" => runtime.next(),
         "shuffle" => runtime.toggle_shuffle(),
         "mute" => runtime.player().mute(),
-        "open" => come_forward(),
-        "quit" => {
-            set_close_to_tray(false);
-            window().close();
-        }
+        "open" => come_forward(&window()),
+        "quit" => quit(),
         _ => {
             // Repeat cycles off, all, one, so press until it matches.
             let order = [Repeat::Off, Repeat::All, Repeat::One];
@@ -151,20 +208,33 @@ pub fn use_tray() {
     let runtime = use_runtime();
     let heard = use_context::<Heard>();
     let AppIcon(icon) = use_context();
+    let mut asked = use_signal(|| None::<Press>);
+    use_context_provider(move || TrayAsked(asked));
+    let menus = cfg!(target_os = "linux");
     let tray = use_hook(|| {
-        set_close_to_tray(closes_to_tray(runtime.online()));
+        // Closing only hides: `close_window` and the handler below decide whether to end.
+        window().set_close_behavior(WindowCloseBehaviour::WindowHides);
         let icon = app_icon::tray_icon(*icon.peek(), window().scale_factor());
-        init_tray_icon(menu(&Shown::default()), icon)
+        let tray = init_tray_icon(menu(&Shown::default()), icon);
+        if !menus {
+            tray.set_menu(None::<Box<dyn ContextMenu>>);
+        }
+        tray
     });
     follow_icon(&tray);
     let shown = use_memo(move || {
         let now = heard.now.read();
         let (entries, at) = &*heard.queue.read();
+        let song = now
+            .track
+            .as_ref()
+            .map(|t| (t.title.as_str(), t.artist_line()));
         Shown {
-            header: now
-                .track
-                .as_ref()
-                .map(|t| header(&t.title, &t.artist_line())),
+            header: song.as_ref().map(|(title, artist)| header(title, artist)),
+            tip: tooltip(
+                song.as_ref()
+                    .map(|(title, artist)| (*title, artist.as_str())),
+            ),
             playing: now.playing,
             has_next: at + 1 < entries.len() || now.repeat == Repeat::All,
             shuffle: now.shuffle,
@@ -174,21 +244,59 @@ pub fn use_tray() {
     });
     use_effect(move || {
         let shown = shown.read();
-        tray.set_menu(Some(Box::new(menu(&shown))));
-        let tip = shown.header.clone().unwrap_or_else(|| "Ciel".to_owned());
-        if let Err(problem) = tray.set_tooltip(Some(tip)) {
+        if menus {
+            tray.set_menu(Some(Box::new(menu(&shown))));
+        }
+        if let Err(problem) = tray.set_tooltip(Some(&shown.tip)) {
             eprintln!("tray: {problem}");
         }
     });
-    use_tray_menu_event_handler(move |event| choose(&runtime, &event.id.0));
-    use_tray_icon_event_handler(|event| {
-        if let TrayIconEvent::Click {
-            button: MouseButton::Left,
-            button_state: MouseButtonState::Up,
+    let main = use_hook(window);
+    let online = runtime.online().clone();
+    let id = main.window.id();
+    use_wry_event_handler(move |event, _| {
+        if let Event::WindowEvent {
+            window_id,
+            event: WindowEvent::CloseRequested,
             ..
         } = event
+            && *window_id == id
         {
-            come_forward();
+            match closes_to_tray(&online) {
+                true => hint(&online),
+                false => quit(),
+            }
+        }
+    });
+    use_tray_menu_event_handler(move |event| choose(&runtime, &event.id.0));
+    use_tray_icon_event_handler(move |event| {
+        let TrayIconEvent::Click {
+            button,
+            button_state: MouseButtonState::Up,
+            rect,
+            ..
+        } = event
+        else {
+            return;
+        };
+        let for_card = match cfg!(target_os = "macos") {
+            true => MouseButton::Left,
+            false => MouseButton::Right,
+        };
+        let turn = asked.peek().map_or(1, |press| press.turn.wrapping_add(1));
+        if *button == for_card {
+            let icon = Some(Space {
+                x: rect.position.x,
+                y: rect.position.y,
+                width: rect.size.width.into(),
+                height: rect.size.height.into(),
+            });
+            asked.set(Some(Press { turn, icon }));
+        } else if *button == MouseButton::Left {
+            if asked.peek().is_some() {
+                asked.set(Some(Press { turn, icon: None }));
+            }
+            come_forward(&main);
         }
     });
 }
@@ -212,6 +320,16 @@ fn follow_icon(tray: &DioxusTray) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tooltip_names_the_song_and_ciel() {
+        assert_eq!(tooltip(Some(("Song", "A & B"))), "Song — A & B • Ciel");
+        assert_eq!(tooltip(Some(("Song", ""))), "Song • Ciel");
+        assert_eq!(tooltip(Some(("", ""))), "Ciel");
+        assert_eq!(tooltip(None), "Ciel");
+        let long = tooltip(Some((&"x".repeat(200), "")));
+        assert_eq!(long.chars().count(), TIP + " • Ciel".chars().count());
+    }
 
     #[test]
     fn long_headers_are_cut_and_ampersands_kept() {

@@ -19,8 +19,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ubuntu-22.04 is the oldest with WebKitGTK 4.1, so the build runs on more systems.
-        system: [windows-latest, ubuntu-22.04, macos-latest, macos-15-intel]
+        # ONNX Runtime's prebuilt library needs glibc 2.38, which 22.04 lacks.
+        # shortcut: the Linux build needs Ubuntu 24.04 or newer; loading ONNX Runtime at run
+        # time would let it run on older systems.
+        system: [windows-latest, ubuntu-24.04, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.system }}
     timeout-minutes: 90
     env:
@@ -37,17 +39,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libasound2-dev libxkbcommon-dev libwayland-dev
+      # windows-latest no longer carries NSIS, which makes the installer.
+      - if: runner.os == 'Windows'
+        run: choco install nsis --no-progress --yes
       - uses: Swatinem/rust-cache@v2
+      # A release is the version its tag says, whatever Cargo.toml still reads.
+      - shell: bash
+        run: echo "CIEL_VERSION=${TAG#v}" >> "$GITHUB_ENV"
       - run: cargo xtask package
       - shell: bash
         run: |
           shopt -s nullglob
-          files=(target/dist/*.exe target/dist/*.dmg target/dist/*.tar.gz)
+          # Out as soon as this system has built, whatever the others are still doing.
+          gh release upload "$TAG" target/dist/*.exe target/dist/*.dmg target/dist/*.tar.gz --clobber
           # Every release carries every AI model, copied from the phone's public release of
           # them. They are the same for every system, so one job sends them.
           if [ "$RUNNER_OS" = Windows ]; then
-            gh release download aimodels -R diimhaze/Ciel -D target/dist --clobber \
+            gh release download aimodels -R diimhaze/Ciel -D models \
               -p '*.onnx' -p '*.data' -p '*vocab.txt' -p MODEL_LICENSES.txt
-            files+=(target/dist/*.onnx target/dist/*.data target/dist/*vocab.txt target/dist/MODEL_LICENSES.txt)
+            gh release upload "$TAG" models/* --clobber
           fi
-          gh release upload "$TAG" "${files[@]}" --clobber

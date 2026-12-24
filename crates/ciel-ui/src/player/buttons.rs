@@ -1,10 +1,10 @@
 //! Buttons at the end of the player bar: favourite, more, lyrics, Up Next, devices,
 //! the mini player and volume.
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use ciel_core::{model::Track, player::Repeat};
-use ciel_runtime::{own_library, player::local};
+use ciel_runtime::{Runtime, own_library, player::local};
 use dioxus::prelude::*;
 
 use crate::i18n::{fill, tr};
@@ -18,7 +18,7 @@ use crate::{
         controls::{LevelSlider, PillLoader},
         devices::DevicesButton,
         menu::{rate, use_menu},
-        toast::use_toasts,
+        toast::{Toasts, use_toasts},
     },
 };
 
@@ -179,27 +179,49 @@ pub(super) fn Volume(
     }
 }
 
+/// Whether `track` is liked: on YouTube Music when signed in, else in the local library.
+/// `None` until that is known.
+pub fn use_liked(track: &Track) -> Resource<Option<bool>> {
+    let runtime = use_runtime();
+    let changed = use_context::<SavedChanged>().0;
+    let account = runtime.online().cookies().is_some();
+    let id = track.video_id.clone();
+    use_resource(move || {
+        changed();
+        let (online, id) = (runtime.online().clone(), id.clone());
+        async move {
+            if !account {
+                let kept = own_library::read(&online).liked;
+                return Some(kept.iter().any(|one| one.video_id == id));
+            }
+            let asked = tokio::task::spawn_blocking(move || online.youtube()?.like(&id));
+            asked.await.ok()?.ok()?
+        }
+    })
+}
+
+/// Likes `track`, or takes the like away.
+pub fn toggle_like(
+    runtime: Arc<Runtime>,
+    track: Track,
+    liked: bool,
+    toasts: Toasts,
+    mut changed: Signal<u32>,
+) {
+    if runtime.online().cookies().is_some() {
+        rate(runtime, track, (!liked).then_some(true), toasts, changed);
+    } else {
+        own_library::toggle_liked(runtime.online(), track);
+        *changed.write() += 1;
+    }
+}
+
 #[component]
 pub(super) fn Favorite(track: Track, #[props(default = FAVORITE)] class: &'static str) -> Element {
     let runtime = use_runtime();
     let toasts = use_toasts();
-    let mut changed = use_context::<SavedChanged>().0;
-    let account = runtime.online().cookies().is_some();
-    let fetched = use_resource({
-        let (runtime, id) = (runtime.clone(), track.video_id.clone());
-        move || {
-            changed();
-            let (online, id) = (runtime.online().clone(), id.clone());
-            async move {
-                if !account {
-                    let kept = own_library::read(&online).liked;
-                    return Some(kept.iter().any(|one| one.video_id == id));
-                }
-                let asked = tokio::task::spawn_blocking(move || online.youtube()?.like(&id));
-                asked.await.ok()?.ok()?
-            }
-        }
-    });
+    let changed = use_context::<SavedChanged>().0;
+    let fetched = use_liked(&track);
     let liked = fetched() == Some(Some(true));
     let (symbol, label) = match liked {
         true => ("StarFill", tr("Unfavorite")),
@@ -211,14 +233,7 @@ pub(super) fn Favorite(track: Track, #[props(default = FAVORITE)] class: &'stati
             "aria-label": label,
             "aria-pressed": "{liked}",
             disabled: fetched().is_none(),
-            onclick: move |_| {
-                if account {
-                    rate(runtime.clone(), track.clone(), (!liked).then_some(true), toasts, changed);
-                } else {
-                    own_library::toggle_liked(runtime.online(), track.clone());
-                    *changed.write() += 1;
-                }
-            },
+            onclick: move |_| toggle_like(runtime.clone(), track.clone(), liked, toasts, changed),
             Icon { name: symbol, size: 18 }
         }
     }

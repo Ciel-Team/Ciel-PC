@@ -37,8 +37,13 @@ pub fn package() -> Result<()> {
     }
     // The installers take it from beside the program.
     fs::write(release.join("NOTICES.txt"), notices)?;
-    let version =
-        version(&fs::read_to_string("Cargo.toml")?).context("no version in Cargo.toml")?;
+    // Named as the app names itself (ciel-core's updates::VERSION).
+    let version = match env::var("CIEL_VERSION") {
+        Ok(named) => named,
+        Err(_) => {
+            version(&fs::read_to_string("Cargo.toml")?).context("no version in Cargo.toml")?
+        }
+    };
     #[cfg(target_os = "macos")]
     super::mac::package(&release, &dist, &version)?;
     #[cfg(not(target_os = "macos"))]

@@ -8,9 +8,9 @@ use windows_sys::Win32::{
     System::LibraryLoader::GetModuleHandleW,
     UI::{
         Shell::{
-            NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_LARGE_ICON, NIIF_USER,
-            NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION, NIN_BALLOONUSERCLICK, NIN_SELECT,
-            NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
+            NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_DELETE,
+            NIM_MODIFY, NIM_SETVERSION, NIN_BALLOONUSERCLICK, NIN_SELECT, NOTIFYICON_VERSION_4,
+            NOTIFYICONDATAW, Shell_NotifyIconW,
         },
         WindowsAndMessaging::{
             CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW,
@@ -116,15 +116,6 @@ impl Tray {
         }
     }
 
-    /// A message beside the clock.
-    pub fn say(&self, title: &str, text: &str) {
-        let mut about = self.about(NIF_INFO);
-        fill(&mut about.szInfoTitle, title);
-        fill(&mut about.szInfo, text);
-        about.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
-        tell(NIM_MODIFY, &about);
-    }
-
     fn about(&self, parts: u32) -> NOTIFYICONDATAW {
         NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
@@ -146,6 +137,21 @@ impl Drop for Tray {
             drop(Box::from_raw(self.ears));
         }
     }
+}
+
+/// A message beside the clock, from the icon `window` put there as its number `id`.
+pub fn balloon(window: isize, id: u32, title: &str, text: &str) {
+    let mut about = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: window as HWND,
+        uID: id,
+        uFlags: NIF_INFO,
+        dwInfoFlags: NIIF_INFO,
+        ..Default::default()
+    };
+    fill(&mut about.szInfoTitle, title);
+    fill(&mut about.szInfo, text);
+    tell(NIM_MODIFY, &about);
 }
 
 fn tell(what: u32, about: &NOTIFYICONDATAW) -> bool {

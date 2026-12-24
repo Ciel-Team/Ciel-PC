@@ -25,8 +25,12 @@ pub const RELEASES_PAGE: &str = "https://github.com/diimhaze/Ciel-PC/releases/la
 /// uninstalling.
 pub const ELECTRON_REPOSITORY: &str = "diimhaze/Ciel-Desktop";
 const PATIENCE: Duration = Duration::from_secs(15);
-/// Which nightly build this is, for one the nightly workflow made.
-pub const NIGHTLY: Option<&str> = option_env!("CIEL_NIGHTLY");
+/// The version of this copy. The release workflows name it (a nightly is
+/// "3.0.1-nightly.2"); a build by hand takes Cargo.toml's.
+pub const VERSION: &str = match option_env!("CIEL_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
 
 /// The installer this computer takes from a release.
 #[derive(Clone, Debug, PartialEq)]
@@ -47,23 +51,29 @@ pub struct Update {
     pub asset: Option<Asset>,
 }
 
-fn parts(version: &str) -> (Vec<u64>, bool) {
+/// The numbers, then the place among versions with the same numbers: a beta first, then
+/// each nightly by its own number, then the release.
+fn parts(version: &str) -> (Vec<u64>, u64) {
     let version = version.trim().trim_start_matches(['v', 'V']);
-    let (base, pre) = version
-        .split_once('-')
-        .map_or((version, false), |(base, _)| (base, true));
+    let (base, place) = match version.split_once('-') {
+        None => (version, u64::MAX),
+        Some((base, pre)) => {
+            let nightly = pre.strip_prefix("nightly.");
+            (base, nightly.and_then(|n| n.parse().ok()).unwrap_or(0))
+        }
+    };
     (
         base.split('.')
             .map(|part| part.parse().unwrap_or(0))
             .collect(),
-        pre,
+        place,
     )
 }
 
 /// Numbers dot by dot, so 1.10 outranks 1.9 and 1.11 equals 1.11.0; as on the phone, a
 /// `-beta` counts as older than the release with the same numbers.
 pub fn is_newer(latest: &str, current: &str) -> bool {
-    let ((l, l_pre), (c, c_pre)) = (parts(latest), parts(current));
+    let ((l, l_place), (c, c_place)) = (parts(latest), parts(current));
     for i in 0..l.len().max(c.len()) {
         let (a, b) = (
             l.get(i).copied().unwrap_or(0),
@@ -73,7 +83,7 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
             return a > b;
         }
     }
-    c_pre && !l_pre
+    l_place > c_place
 }
 
 /// The installer file types this computer accepts, best first. An ARM computer prefers an
@@ -147,21 +157,58 @@ fn offered(release: &Value, version: String, ends: &[&str]) -> Update {
     }
 }
 
-/// The newest test build after `running`, this copy's nightly number if it is one.
-pub fn read_nightly(releases: &Value, running: Option<u64>, ends: &[&str]) -> Option<Update> {
+/// A nightly release's version from its tag: `nightly-3.0.1-2` is "3.0.1-nightly.2".
+fn nightly_version(release: &Value) -> Option<String> {
+    let tag = release["tag_name"].as_str()?.strip_prefix("nightly-")?;
+    let (version, number) = tag.rsplit_once('-')?;
+    let number: u64 = number.parse().ok()?;
+    Some(format!("{version}-nightly.{number}"))
+}
+
+/// The newest test build, if it is newer than a copy at `current`.
+pub fn read_nightly(releases: &Value, current: &str, ends: &[&str]) -> Option<Update> {
     let releases = releases.as_array()?.iter();
     let nightlies = releases
         .filter(|release| release["draft"] != true && release["prerelease"] == true)
-        .filter_map(|release| {
-            let number = release["tag_name"].as_str()?.strip_prefix("nightly-")?;
-            Some((number.parse::<u64>().ok()?, release))
-        });
-    let (number, newest) = nightlies.max_by_key(|(number, _)| *number)?;
-    if running.is_some_and(|running| running >= number) {
+        .filter_map(|release| Some((nightly_version(release)?, release)));
+    let (version, newest) = nightlies.max_by_key(|(version, _)| parts(version))?;
+    if !is_newer(&version, current) {
         return None;
     }
-    let update = offered(newest, format!("nightly {number}"), ends);
+    let update = offered(newest, version, ends);
     update.asset.is_some().then_some(update)
+}
+
+/// The version the next nightly is built as, from GitHub's list of releases. It carries
+/// the number of the stable it leads to (`source` once that is ahead of the last one,
+/// else the next patch), and counts from 1.
+pub fn next_nightly(releases: &str, source: &str) -> Result<String> {
+    let releases: Value = serde_json::from_str(releases)?;
+    let releases = releases.as_array().map(Vec::as_slice).unwrap_or_default();
+    let published = releases.iter().filter(|release| release["draft"] != true);
+    let stable = published
+        .clone()
+        .filter(|release| release["prerelease"] != true)
+        .filter_map(|release| release["tag_name"].as_str())
+        .map(|tag| tag.trim_start_matches(['v', 'V']))
+        .filter(|tag| tag.starts_with(|c: char| c.is_ascii_digit()))
+        .reduce(|a, b| if is_newer(b, a) { b } else { a });
+    let target = match stable {
+        Some(stable) if !is_newer(source, stable) => {
+            let mut numbers = parts(stable).0;
+            numbers.resize(3, 0);
+            format!("{}.{}.{}", numbers[0], numbers[1], numbers[2] + 1)
+        }
+        _ => source.to_owned(),
+    };
+    let last = published
+        .filter_map(nightly_version)
+        .filter_map(|version| {
+            let (base, number) = version.split_once("-nightly.")?;
+            (base == target).then(|| number.parse::<u64>().ok())?
+        })
+        .max();
+    Ok(format!("{target}-nightly.{}", last.unwrap_or(0) + 1))
 }
 
 /// GitHub's answer at path, or None when there is nothing there (no release yet).
@@ -190,8 +237,7 @@ pub fn check(current: &str, nightly: bool) -> Result<Option<Update>> {
         return Ok(update);
     }
     let releases = ask_github(&format!("{REPOSITORY}/releases?per_page=30"))?;
-    let running = NIGHTLY.and_then(|number| number.parse().ok());
-    Ok(releases.and_then(|releases| read_nightly(&releases, running, THIS_COMPUTER)))
+    Ok(releases.and_then(|releases| read_nightly(&releases, current, THIS_COMPUTER)))
 }
 
 /// Every version with an installer for this computer other than current, newest first:

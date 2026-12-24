@@ -36,7 +36,7 @@ fn obey(runtime: &Runtime, press: Press) {
             window.set_visible(true);
             window.set_focus();
         }
-        Press::Quit => dioxus::desktop::window().close(),
+        Press::Quit => crate::tray::quit(),
     }
 }
 

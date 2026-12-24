@@ -31,6 +31,8 @@ pub const TINT: &str = r#"
 :root[data-tint-icons] svg[data-symbol] { color: var(--keyColor, var(--ciel-key)); }
 :root[data-tint-icons=picture] svg[data-symbol] { fill: url(#ciel-tint); }
 :root[data-tint-icons=picture] svg[data-symbol] path[stroke=currentColor]:not(mask path) { stroke: url(#ciel-tint); }
+:root[data-tint-icons] [data-tinted] { background-color: transparent !important; color: var(--keyColor, var(--ciel-key)); }
+:root[data-tint-icons=picture] [data-tinted] svg { fill: url(#ciel-tint); }
 /* On an accent fill, or where an icon is white over artwork or a colour, a tinted one would vanish. */
 :root[data-tint-icons] :is(.bg-key, .bg-key-bg, .ciel-switch-on, .home-chips button[aria-pressed=true], .text-white) svg[data-symbol] { color: inherit; fill: currentColor; }
 :root[data-tint-icons] svg[data-symbol].text-white { color: #fff; fill: currentColor; }

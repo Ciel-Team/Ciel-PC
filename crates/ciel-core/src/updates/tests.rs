@@ -1,4 +1,4 @@
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::*;
 
@@ -73,21 +73,49 @@ fn a_release_offers_this_computers_checked_installer() {
 }
 
 #[test]
+fn a_nightly_sits_between_the_stables_around_it() {
+    assert!(is_newer("3.0.1-nightly.1", "3.0.0"));
+    assert!(is_newer("3.0.1-nightly.10", "3.0.1-nightly.9"));
+    assert!(is_newer("3.0.1", "3.0.1-nightly.10"));
+    assert!(!is_newer("3.0.1-nightly.2", "3.0.1"));
+}
+
+#[test]
+fn nightlies_are_numbered_by_the_stable_they_lead_to() {
+    let release = |tag: &str, pre: bool| json!({ "tag_name": tag, "prerelease": pre });
+    let next = |releases: Value, source| next_nightly(&releases.to_string(), source).unwrap();
+    // Nothing published yet: the source's own version.
+    assert_eq!(next(json!([]), "3.0.0"), "3.0.0-nightly.1");
+    let one = json!([release("nightly-3.0.0-1", true)]);
+    assert_eq!(next(one, "3.0.0"), "3.0.0-nightly.2");
+    // Once 3.0.0 is out, the next patch, counted from 1 again.
+    let out = json!([release("v3.0.0", false), release("nightly-3.0.0-7", true)]);
+    assert_eq!(next(out, "3.0.0"), "3.0.1-nightly.1");
+    // A version raised in the source is the next stable.
+    let raised = json!([release("v3.0.0", false), release("aimodels", true)]);
+    assert_eq!(next(raised, "3.1.0"), "3.1.0-nightly.1");
+}
+
+#[test]
 fn the_newest_nightly_is_offered_to_a_copy_behind_it() {
     let digest = format!("sha256:{}", "c".repeat(64));
     let release = |tag: &str, pre: bool| json!({ "tag_name": tag, "prerelease": pre, "assets": [{ "name": "Ciel-3.0.0-win-x64.exe", "browser_download_url": "https://x", "digest": digest }] });
     let releases = json!([
-        release("nightly-41", true),
-        release("nightly-43", true),
-        release("v9.0.0", false),
+        release("nightly-3.0.1-9", true),
+        release("nightly-3.0.1-10", true),
+        release("v3.0.0", false),
         release("aimodels", true),
     ]);
-    let found = |running| read_nightly(&releases, running, WINDOWS).map(|u| u.version);
-    // A nightly behind it, and a release that was never a nightly, are both offered it.
-    assert_eq!(found(Some(42)).as_deref(), Some("nightly 43"));
-    assert_eq!(found(None).as_deref(), Some("nightly 43"));
-    assert_eq!(found(Some(43)), None);
-    assert_eq!(read_nightly(&releases, None, MAC), None);
+    let found = |current| read_nightly(&releases, current, WINDOWS).map(|u| u.version);
+    assert_eq!(
+        found("3.0.1-nightly.9").as_deref(),
+        Some("3.0.1-nightly.10")
+    );
+    assert_eq!(found("3.0.0").as_deref(), Some("3.0.1-nightly.10"));
+    // Not to the same nightly, nor to the stable that came after it.
+    assert_eq!(found("3.0.1-nightly.10"), None);
+    assert_eq!(found("3.0.1"), None);
+    assert_eq!(read_nightly(&releases, "3.0.0", MAC), None);
 }
 
 #[test]

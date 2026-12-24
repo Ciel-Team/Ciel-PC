@@ -29,7 +29,7 @@ use crate::{
     sidebar::Sidebar,
     spotify::use_spotify,
     state::{SavedChanged, SearchText, use_heard, use_runtime},
-    tray::use_tray,
+    tray::{TrayPopup, use_tray},
     ui::devices::use_phones,
     ui::downloading::use_downloading,
     ui::link::use_link,
@@ -78,6 +78,7 @@ pub fn App() -> Element {
             Chrome {}
             Welcome { ondone: welcome }
             ToastHost {}
+            TrayPopup {}
         };
     }
     rsx! {
@@ -99,6 +100,7 @@ pub fn App() -> Element {
             Middle { collapsed }
             FullScreen {}
             Mini {}
+            TrayPopup {}
             if cfg!(windows) {
                 TaskbarPlayer {}
             }
