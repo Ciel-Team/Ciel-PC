@@ -29,6 +29,7 @@ mod style;
 mod tray;
 mod ui;
 mod update;
+mod web_player;
 mod welcome;
 
 use std::{env, sync::Arc};
