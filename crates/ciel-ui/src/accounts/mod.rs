@@ -37,11 +37,12 @@ macro_rules! script {
 
 mod apple;
 mod deezer;
+mod qobuz;
 #[cfg(test)]
 mod tests;
 
 /// Every service Ciel reads besides Spotify.
-pub const SITES: &[&Site] = &[&apple::SITE, &deezer::SITE];
+pub const SITES: &[&Site] = &[&apple::SITE, &deezer::SITE, &qobuz::SITE];
 
 /// Each service's page, in the order of `SITES`.
 #[derive(Clone)]

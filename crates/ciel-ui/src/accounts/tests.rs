@@ -8,7 +8,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-use super::{apple, deezer};
+use super::{apple, deezer, qobuz};
 
 /// Runs `script` as `origin`'s page, after `page` has set up that site's globals, asks it
 /// `asks` in turn, and gives what it posted back. Nothing, with a note, without Node.
@@ -186,6 +186,72 @@ fn apple_gives_the_library_first_and_reads_its_songs() {
 #[test]
 fn apple_says_when_nobody_is_signed_in() {
     let Some(said) = ask_apple(false, &[("lists", json!({}))]) else {
+        return;
+    };
+    assert_eq!(reply(&said, 0)["status"], 401);
+}
+
+/// Qobuz's API, which wants both headers. The player sends them itself once `signed` in.
+fn qobuz_page(signed: bool) -> String {
+    let player = match signed {
+        true => {
+            r#"setTimeout(() => {
+  new XMLHttpRequest().setRequestHeader('X-App-Id', 'app');
+  window.fetch(API + 'user/login', { headers: { 'X-User-Auth-Token': 'secret-token' } });
+}, 10);"#
+        }
+        false => "globalThis.setTimeout = (done) => Promise.resolve().then(done);",
+    };
+    format!(
+        r#"
+const API = 'https://www.qobuz.com/api.json/0.2/';
+window.XMLHttpRequest = class {{ setRequestHeader() {{}} }};
+const track = {{ id: 5, title: 'A', duration: 200, album: {{ title: 'L', artist: {{ name: 'X' }} }} }};
+window.fetch = async (url, init) => {{
+  const sent = init?.headers ?? {{}};
+  const ok = sent['X-User-Auth-Token'] === 'secret-token' && sent['X-App-Id'] === 'app';
+  const json = async () => url.includes('getUserPlaylists')
+    ? {{ playlists: {{ items: [{{ id: 7, name: 'Road', images300: ['p.jpg'] }}] }} }}
+    : {{ tracks: {{ total: 2, items: [track] }} }};
+  return {{ ok, status: ok ? 200 : 401, json }};
+}};
+{player}
+"#
+    )
+}
+
+fn ask_qobuz(signed: bool, asks: &[(&str, Value)]) -> Option<Vec<Value>> {
+    let origin = "https://play.qobuz.com";
+    run(origin, &qobuz_page(signed), qobuz::SITE.script, asks)
+}
+
+#[test]
+fn qobuz_reads_with_the_headers_its_own_page_sends() {
+    let asks = [
+        ("lists", json!({})),
+        ("songs", json!({"id": "7", "from": 0})),
+        ("songs", json!({"id": "liked", "from": 1})),
+    ];
+    let Some(said) = ask_qobuz(true, &asks) else {
+        return;
+    };
+    assert_eq!(ids(&body(&said, 0)["lists"]), ["liked", "7"]);
+    assert_eq!(body(&said, 0)["lists"][1]["picture"], "p.jpg");
+    let song = &body(&said, 1)["songs"][0];
+    assert_eq!(
+        (&song["id"], &song["artist"], &song["album"]),
+        (&json!("5"), &json!("X"), &json!("L"))
+    );
+    assert_eq!(song["seconds"], 200);
+    assert_eq!(body(&said, 1)["next"], 1);
+    assert!(body(&said, 2)["next"].is_null());
+    // The token stays in the page.
+    assert!(!json!(said).to_string().contains("secret-token"));
+}
+
+#[test]
+fn qobuz_says_when_no_sign_in_was_seen() {
+    let Some(said) = ask_qobuz(false, &[("lists", json!({}))]) else {
         return;
     };
     assert_eq!(reply(&said, 0)["status"], 401);
